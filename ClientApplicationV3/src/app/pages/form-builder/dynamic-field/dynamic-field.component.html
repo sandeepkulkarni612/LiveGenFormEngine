@@ -1,0 +1,136 @@
+
+<div class="field-wrapper space-y-2" [formGroup]="group">
+  <label class="block text-sm font-medium text-gray-700">
+    {{ field.label }}
+    <span *ngIf="field.isRequired" class="text-red-500">*</span>
+  </label>
+
+  <!-- Text Input -->
+  <input *ngIf="field.type === 'text'" 
+         type="text"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+
+  <!-- Email Input -->
+  <input *ngIf="field.type === 'email'" 
+         type="email"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+
+  <!-- Password Input -->
+  <input *ngIf="field.type === 'password'" 
+         type="password"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+
+  <!-- URL Input -->
+  <input *ngIf="field.type === 'url'" 
+         type="url"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+
+  <!-- Number Input -->
+  <input *ngIf="field.type === 'number'" 
+         type="number"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+
+  <!-- Telephone Input -->
+  <input *ngIf="field.type === 'tel'" 
+         type="tel"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+         
+  <!-- Date Input -->
+  <input *ngIf="field.type === 'date'" 
+         type="date"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+
+  <!-- Time Input -->
+  <input *ngIf="field.type === 'time'" 
+         type="time"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+
+  <!-- Textarea -->
+  <textarea *ngIf="field.type === 'textarea'"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 min-h-24"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}"></textarea>
+
+  <!-- Select Dropdown -->
+  <select *ngIf="field.type === 'select'"
+         [formControlName]="field.name"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}">
+    <option value="">-- Select --</option>
+    <option *ngFor="let option of field.options" [value]="option">{{ option }}</option>
+  </select>
+
+  <!-- Radio Buttons - 3 Column Grid -->
+  <div *ngIf="field.type === 'radio'" class="grid grid-cols-3 gap-4">
+    <label *ngFor="let option of field.options" class="flex items-center space-x-2">
+      <input type="radio"
+             [formControlName]="field.name"
+             [value]="option"
+             class="w-4 h-4 border border-gray-300 rounded-full cursor-pointer" />
+      <span class="text-sm text-gray-700 cursor-pointer">{{ option }}</span>
+    </label>
+  </div>
+
+  <!-- Checkbox Single -->
+  <label *ngIf="field.type === 'checkbox'" class="flex items-center space-x-2">
+    <input type="checkbox"
+           [formControlName]="field.name"
+           class="w-4 h-4 border border-gray-300 rounded" />
+    <span class="text-sm text-gray-700">{{ field.label }}</span>
+  </label>
+
+  <!-- Toggle Switch -->
+  <div *ngIf="field.type === 'toggle'" class="flex items-center space-x-3">
+    <div class="relative">
+      <input type="checkbox"
+             [formControlName]="field.name"
+             class="sr-only peer"
+             id="toggle-{{ field.name }}" />
+      <label [for]="'toggle-' + field.name"
+             class="relative w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full cursor-pointer transition peer-checked:bg-blue-600"
+             [ngClass]="{'ring-2 ring-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}">
+        <span class="absolute left-1 top-0.5 bg-white w-5 h-5 rounded-full transition peer-checked:translate-x-5"></span>
+      </label>
+    </div>
+    <span class="text-sm text-gray-700">{{ field.label }}</span>
+  </div>
+
+  <!-- Multi-Select Checkboxes - 3 Column Grid -->
+  <div *ngIf="field.type === 'multiselect'" class="grid grid-cols-3 gap-4">
+    <label *ngFor="let option of field.options" class="flex items-center space-x-2">
+      <input type="checkbox"
+             [formControl]="getMultiSelectControl(field.name, option)"
+             class="w-4 h-4 border border-gray-300 rounded cursor-pointer" />
+      <span class="text-sm text-gray-700 cursor-pointer">{{ option }}</span>
+    </label>
+  </div>
+
+  <!-- File Upload -->
+  <input *ngIf="field.type === 'file'"
+         type="file"
+         (change)="onFileSelected($event, field.name)"
+         [multiple]="field.multiple || false"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+
+  <!-- Error Message -->
+  <div class="error-text text-red-500 text-sm" *ngIf="group.get(field.name)?.invalid && group.get(field.name)?.touched">
+    {{ getErrorMessage() }}
+  </div>
+</div>

@@ -1,0 +1,21 @@
+
+<div class="section-box p-4 border border-gray-300 rounded-lg mb-4" [formGroup]="group">
+  <h3 class="text-lg font-semibold mb-4 text-gray-800">{{ section.title }}</h3>
+
+  <div class="space-y-4">
+    <app-dynamic-field
+      *ngFor="let field of section.fields"
+      [field]="field"
+      [group]="group">
+    </app-dynamic-field>
+  </div>
+
+  <div class="mt-4 space-y-4">
+    <app-dynamic-section
+      *ngFor="let child of section.children"
+      [section]="child"
+      [group]="getChildGroup(child.id)">
+    </app-dynamic-section>
+  </div>
+</div>
+

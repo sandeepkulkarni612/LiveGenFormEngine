@@ -1,0 +1,360 @@
+﻿using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Models;
+using LiveGenFormEngineServer.Services;
+using LiveGenFormEngineServer.Utilities;
+using LiveGenFormEngineServer.UtilityHelper;
+using Npgsql;
+using System.Data;
+using System.Security.Cryptography;
+
+namespace LiveGenFormEngineServer.Repositories
+{
+    public class LoginRepository
+    {
+
+        private readonly string _connectionString;
+        private readonly DataConversionHelper _dataConversionHelper;
+        private readonly JwtTokenGenerationService _tokenGenerationService;
+        private readonly PasswordHashService _passwordHashService;
+        private readonly IHeaderTokenValidationService _headerTokenValidationService;
+        private readonly PgSqlQueryExecutor _pgSqlQueryExecutor;
+
+
+        public LoginRepository(SqlConnectionService sqlConnectionService, JwtTokenGenerationService tokenGenerationService, PasswordHashService passwordHashService,
+            IHeaderTokenValidationService headerTokenValidationService, DataConversionHelper dataConversionHelper, PgSqlQueryExecutor pgSqlQueryExecutor)
+        {
+            _connectionString = sqlConnectionService.GetConnectionString();
+            _tokenGenerationService = tokenGenerationService;
+            _passwordHashService = passwordHashService;
+            _headerTokenValidationService = headerTokenValidationService;
+            _dataConversionHelper = dataConversionHelper;
+            _pgSqlQueryExecutor = pgSqlQueryExecutor;   
+        }
+
+        public async Task<object> LoginAsyncRepository(Login login)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(login.UserEmail) || string.IsNullOrWhiteSpace(login.Password))
+                {
+                    return new { Message = "Please enter user details" };
+                }
+
+                using var connection = new NpgsqlConnection(_connectionString);
+                await connection.OpenAsync();
+
+                // -----------------------------
+                // 1️⃣ Fetch login details
+                // -----------------------------
+                string loginSql;
+
+                if (login.LoginType == "OTP")
+                {
+                    loginSql = @"
+                                SELECT client_id, client_code, email, login_with_otp, user_schema_name
+                                FROM livegen.user_registration
+                                WHERE (email = @user OR mobile_number = @user)
+                                  AND login_with_otp = @password;
+                            ";
+                }
+                else // Password
+                {
+                    loginSql = @"
+                                SELECT client_id, client_code, email, login_with_otp, password_hash, salt, user_schema_name
+                                FROM livegen.user_registration
+                                WHERE (email = @user OR mobile_number = @user);
+                            ";
+                }
+
+                using var loginCmd = new NpgsqlCommand(loginSql, connection);
+                loginCmd.Parameters.AddWithValue("@user", login.UserEmail);
+                loginCmd.Parameters.AddWithValue("@password", login.Password);
+
+                string? email = null;
+                string? passwordHash = null;
+                string? salt = null;
+
+                using var reader = await loginCmd.ExecuteReaderAsync();
+
+                Dictionary<string, object> row = await _dataConversionHelper.ConvertReaderToSingleRowAsync(reader);
+
+                await reader.CloseAsync();
+
+                if (row == null || row.Count == 0)
+                {
+                    return new { Message = "Unauthorized user" };
+                }
+
+                // Safe access helpers
+                string GetString(Dictionary<string, object> r, string key) =>
+                    r.TryGetValue(key, out var v) ? v?.ToString() ?? string.Empty : string.Empty;
+
+                email = GetString(row, "Email"); // use PascalCase if you converted column names
+
+                if (string.Equals(login.LoginType, "Password", StringComparison.OrdinalIgnoreCase))
+                {
+                    passwordHash = GetString(row, "PasswordHash");
+                    salt = GetString(row, "Salt");
+                }
+
+
+                // -----------------------------
+                // 2️⃣ Verify credentials
+                // -----------------------------
+                bool isMatch = login.LoginType == "OTP" || _passwordHashService.VerifyPassword(login.Password, passwordHash!, salt!);
+
+                if (!isMatch)
+                    return new { Message = "Unauthorized user" };
+
+                // -----------------------------
+                // 3️⃣ Generate tokens
+                // -----------------------------
+                string accessToken = _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString());
+                string refreshToken = _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString());
+
+                // -----------------------------
+                // 4️⃣ Store tokens (transaction)
+                // -----------------------------
+                using var tx = await connection.BeginTransactionAsync();
+
+                string storeTokenSql = @"
+                                        UPDATE livegen.user_registration
+                                        SET login_token = @accessToken,
+                                            refresh_token = @refreshToken,
+                                            updated_date = NOW()
+                                        WHERE email = @email;
+                                    ";
+
+                using var tokenCmd = new NpgsqlCommand(storeTokenSql, connection, tx);
+                tokenCmd.Parameters.AddWithValue("@accessToken", accessToken);
+                tokenCmd.Parameters.AddWithValue("@refreshToken", refreshToken);
+                tokenCmd.Parameters.AddWithValue("@email", email!);
+
+                await tokenCmd.ExecuteNonQueryAsync();
+
+                // Remember Me (optional)
+                //if (login.RememberMe)
+                {
+                    string rememberToken =
+                        _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString());
+
+                    string rememberSql = @"
+                                          UPDATE livegen.user_registration
+                                          SET remember_me_token = @rememberToken
+                                          WHERE email = @email;
+                                      ";
+
+                    using var rememberCmd = new NpgsqlCommand(rememberSql, connection, tx);
+                    rememberCmd.Parameters.AddWithValue("@rememberToken", rememberToken);
+                    rememberCmd.Parameters.AddWithValue("@email", email!);
+
+                    await rememberCmd.ExecuteNonQueryAsync();
+                }
+
+                await tx.CommitAsync();
+
+                // -----------------------------
+                // 5️⃣ Return response
+                // -----------------------------
+                return new
+                {
+                    AccessToken = accessToken,
+                    RefreshToken = refreshToken,
+                    UserEmail = email
+                };
+            }catch(Exception ex)
+            {
+                Console.WriteLine("Error -:${ex.Message}");
+                return ex.Message;
+            }
+        }
+
+
+
+        public async Task<object> IsPasswordSetOrNotRepository(Login login)
+        {
+            try
+            {
+
+                var apiResult = new Object();
+                bool isMatch = false;
+                string userEmail = String.Empty;
+                string passwordHash = String.Empty;
+                string passwordSalt = String.Empty;
+
+                if (login.UserEmail != null)
+                {
+
+                    List<Dictionary<string, object>> dataList = new List<Dictionary<string, object>>();
+
+                    using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
+                    {
+                        await connection.OpenAsync();
+
+                        using (NpgsqlCommand command = new NpgsqlCommand("SP_Login", connection))
+                        {
+                            command.CommandType = CommandType.StoredProcedure;
+                            command.Parameters.Add(new NpgsqlParameter("@LoginType", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "IsPasswordSetOrNot" });
+                            command.Parameters.Add(new NpgsqlParameter("@UserEmail", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = login.UserEmail });
+                            command.Parameters.Add(new NpgsqlParameter("@Password", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = login.Password });
+
+                            using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
+                            {
+                                DataSet ds = new DataSet();
+                                da.Fill(ds);
+                                dataList = _dataConversionHelper.ConvertDataTableToList(ds.Tables[0]);
+                            }
+                        }
+
+                        await connection.CloseAsync();
+
+                        if (login.LoginType == "Password" && dataList.Count > 0)
+                        {
+                            foreach (var kvp in dataList[0]) // First row example
+                            {
+                                if (kvp.Key == "Email")
+                                {
+                                    userEmail = (string)kvp.Value;
+                                }
+                                else
+                                if (kvp.Key == "PasswordHash")
+                                {
+                                    if (kvp.Value != null && kvp.Value != "")
+                                    {
+                                        isMatch = true;
+                                        passwordHash = (string)kvp.Value;
+                                    }
+                                    else
+                                    {
+                                        isMatch = false;
+                                    }
+
+                                }
+                                //Console.WriteLine($"Key: {kvp.Key}, Value: {kvp.Value}");
+                            }
+
+
+                        }
+
+                        if (isMatch)
+                        {
+                            apiResult = new { apidata = "Success" };
+                            return apiResult;
+                        }
+                        else
+                        {
+                            apiResult = new { apidata = "Please set not password" };
+                            return apiResult;
+                        }
+                    }
+                }
+                else
+                {
+                    return ("Please Enter The User Details");
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                return (ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return (500, $"Internal server error: {ex.Message}");
+            }
+        }
+
+        public async Task<object> LoginUsingEmailOTP(SendEmail sendEmail)
+        {
+            try
+            {
+                string subject = "Login OTP";
+
+                string generatedOtp = GenerateSecureOtp();
+
+                // Generate the email body
+                string bodyText = $@"Hi <a href='#'>{sendEmail.ToEmail}</a>,<br><br>
+                                We received your sign-in request for our account.<br><br>
+                                Your sign-in code is: {generatedOtp}<br><br>
+                                If you didn't request this code, you can safely ignore this email. Someone else might have typed your email address by mistake.<br><br>
+                                ";
+                sendEmail.Subject = subject;
+                sendEmail.Body = bodyText;
+
+                if (!string.IsNullOrWhiteSpace(sendEmail.ToEmail) && !string.IsNullOrWhiteSpace(sendEmail.Subject) && !string.IsNullOrWhiteSpace(sendEmail.Body))
+                {
+                    var data = new Dictionary<string, object>
+                                    {
+                                        { "ToEmail", sendEmail.ToEmail },
+                                        { "CcEmail", sendEmail.EmailCC },
+                                        { "BccEmail", sendEmail.EmailBCC },
+                                        { "EmailSubject", sendEmail.Subject },
+                                        { "EmailBody", sendEmail.Body },
+                                        { "EmailType", sendEmail.EmailType },
+                                        { "Otp", generatedOtp },
+                                        { "FromEmail", "livegenformengine@gmail.com" }
+                                    };
+
+
+                    // Safe to insert
+                    //_pgSqlQueryExecutor.ApplyPasswordRule(data);
+                    _pgSqlQueryExecutor.ApplyCommonDefaults(data, true);
+
+                    string insertResult = await _pgSqlQueryExecutor.DynamicInsertAsync("livegen", "email_jobs", data);
+
+                    if (insertResult != null)
+                    {
+
+                        return new Dictionary<string, object>
+                             {
+                                 { ApiResultKeys.ResultStatus, ResultStatus.Success.ToString() },
+                                 { ApiResultKeys.ResultMessage, "Email job created successfully" },
+                                 { ApiResultKeys.ResultGuid, insertResult }
+                             };
+                    }
+                    else
+                    {
+                            return new Dictionary<string, object>
+                            {
+                                { ApiResultKeys.ResultStatus, ResultStatus.Error.ToString() },
+                                { ApiResultKeys.ResultMessage, "Email job already exists" },
+                                { ApiResultKeys.ResultGuid, insertResult }
+                            };
+                    }
+                }
+                else
+                {
+                    return "Column name and table name is missing";
+                }
+
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+
+        }
+
+        private string GenerateSecureOtp()
+        {
+            byte[] randomNumber = new byte[10];
+            using (var rng = RandomNumberGenerator.Create())
+            {
+                rng.GetBytes(randomNumber);
+            }
+            // Convert bytes to a 10-digit numeric string
+            string otp = string.Concat(randomNumber.Select(b => (b % 10).ToString()));
+
+            return otp;
+        }
+    }
+}
+
+
+
+//{
+//    "loginType": "password",
+//  "userEmail": "dnyanada.kulkarni@livegenformengine.com",
+//  "password": "8275251186"
+//}
+
+

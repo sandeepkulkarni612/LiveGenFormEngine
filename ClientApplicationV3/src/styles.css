@@ -1,0 +1,49 @@
+/* You can add global styles to this file, and also import other style files */
+
+@import "tailwindcss";
+
+/* Global styles */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    @apply bg-gray-50;
+}
+
+#app-root,
+app-root {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Scrollbar styling for forms list */
+.forms-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.forms-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.forms-scroll::-webkit-scrollbar-thumb {
+    background: #4b5563;
+    border-radius: 3px;
+}
+
+.forms-scroll::-webkit-scrollbar-thumb:hover {
+    background: #6b7280;
+}
+
+/* Firefox scrollbar */
+.forms-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #4b5563 transparent;
+}

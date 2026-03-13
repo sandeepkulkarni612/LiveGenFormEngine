@@ -1,0 +1,1312 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\utilityhelper\\appsettingutilityservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:utilityhelper\\appsettingutilityservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\formcssrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\formcssrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\formcssservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\formcssservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\formcsscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\formcsscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\background_workers\\emailbounceworker.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:background_workers\\emailbounceworker.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\registerservices.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:registerservices.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\background_workers\\emailsendworker.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:background_workers\\emailsendworker.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\appsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:appsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\logincontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\logincontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\loginrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\loginrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\program - copy.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:program - copy.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\program _working_copy.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:program _working_copy.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\program_5.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:program_5.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\connections\\pgsqlqueryexecutor.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:connections\\pgsqlqueryexecutor.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\formoperationsrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\formoperationsrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\pdfgenerationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\pdfgenerationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\formoperationscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\formoperationscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\formoperationsservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\formoperationsservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\headertokenvalidationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\headertokenvalidationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\jwttokengenerationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\jwttokengenerationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\fileuploadcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\fileuploadcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\fileuploadservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\fileuploadservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\fileuploadrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\fileuploadrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\emailrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\emailrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\mobileusersrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\mobileusersrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\mobileusersservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\mobileusersservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\mobileuserscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\mobileuserscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\jwtserviceextensions.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\jwtserviceextensions.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\utilityhelper\\dataconversionhelper.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:utilityhelper\\dataconversionhelper.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\utilityhelper\\clienthelperuitilityservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:utilityhelper\\clienthelperuitilityservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\sendemailservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\sendemailservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\emailservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\emailservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\emailcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\emailcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\reportservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\reportservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\background_workers\\backgroundprocessor1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:background_workers\\backgroundprocessor1.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\background_workers\\cronjobbackgroundservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:background_workers\\cronjobbackgroundservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\background_workers\\backgroundprocessor2.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:background_workers\\backgroundprocessor2.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\databaserepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\databaserepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\databaseservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\databaseservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\databasecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\databasecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\checkboxlistservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\checkboxlistservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\checkboxlistrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\checkboxlistrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\utilityhelper\\keycaseconverter.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:utilityhelper\\keycaseconverter.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\formgridsettingsrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\formgridsettingsrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\reportcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\reportcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\commondataupdaterepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\commondataupdaterepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\formfieldsettingrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\formfieldsettingrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\formfieldsettingservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\formfieldsettingservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\formfieldsettingcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\formfieldsettingcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\formgridsettingsservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\formgridsettingsservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\formgridsettingscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\formgridsettingscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\commondataupdatecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\commondataupdatecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\commondataupdateservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\commondataupdateservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\aesfileencryptionutilityservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\aesfileencryptionutilityservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\passwordhashservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\passwordhashservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\utilityhelper\\secretskeygenerator.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:utilityhelper\\secretskeygenerator.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\models\\userregistration.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:models\\userregistration.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\emailcontrollerv3.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\emailcontrollerv3.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\utilityhelper\\postgresqldatatypehelper.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:utilityhelper\\postgresqldatatypehelper.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\sharingcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\sharingcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\formgenerationcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\formgenerationcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\services\\formgenerationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:services\\formgenerationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\formgenerationrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\formgenerationrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\utilityhelper\\stringutilityservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:utilityhelper\\stringutilityservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\MSBuild\\Current\\Bin\\amd64\\Microsoft.Common.CurrentVersion.targets||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\models\\formoperation.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:models\\formoperation.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\userregistrationrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\userregistrationrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\clientrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\clientrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\connections\\sqlconnectionservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:connections\\sqlconnectionservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\checkboxlistcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\checkboxlistcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\controllers\\clouddrivecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:controllers\\clouddrivecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\utilityhelper\\dboutputconversion.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:utilityhelper\\dboutputconversion.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\databasebackuprepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\databasebackuprepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\models\\loaddropdown.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:models\\loaddropdown.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\models\\controltype.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:models\\controltype.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\models\\commonpayload.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:models\\commonpayload.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\sharingrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\sharingrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|e:\\dynamicformengineproject\\livegenformengineserver\\repository\\reportrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CBC18367-DE5D-191A-794B-62EB3A22F92F}|LiveGenFormEngineServer.csproj|solutionrelative:repository\\reportrepository.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 143,
+          "SelectedChildIndex": 12,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:128:0:{13b12e3e-c1b4-4539-9371-4fe9a0d523fc}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:129:0:{13b12e3e-c1b4-4539-9371-4fe9a0d523fc}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:131:0:{13b12e3e-c1b4-4539-9371-4fe9a0d523fc}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:132:0:{13b12e3e-c1b4-4539-9371-4fe9a0d523fc}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "FormCSSService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormCSSService.cs",
+              "RelativeDocumentMoniker": "Services\\FormCSSService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormCSSService.cs",
+              "RelativeToolTip": "Services\\FormCSSService.cs",
+              "ViewState": "AgIAAA4AAAAAAAAAAAAhwB8AAAA/AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T08:30:54.636Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 10,
+              "Title": "LoginRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\LoginRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\LoginRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\LoginRepository.cs",
+              "RelativeToolTip": "Repository\\LoginRepository.cs",
+              "ViewState": "AgIAAI0AAAAAAAAAAAAvwKkAAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-27T15:02:43.899Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "EmailSendWorker.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\EmailSendWorker.cs",
+              "RelativeDocumentMoniker": "Background_Workers\\EmailSendWorker.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\EmailSendWorker.cs",
+              "RelativeToolTip": "Background_Workers\\EmailSendWorker.cs",
+              "ViewState": "AgIAAC8AAAAAAAAAAAD4v0IAAAAMAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T18:08:01.802Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 18,
+              "Title": "FormOperationsService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormOperationsService.cs",
+              "RelativeDocumentMoniker": "Services\\FormOperationsService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormOperationsService.cs",
+              "RelativeToolTip": "Services\\FormOperationsService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABcAAAAMAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T08:39:59.031Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "EmailBounceWorker.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\EmailBounceWorker.cs",
+              "RelativeDocumentMoniker": "Background_Workers\\EmailBounceWorker.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\EmailBounceWorker.cs",
+              "RelativeToolTip": "Background_Workers\\EmailBounceWorker.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABMAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T18:08:00.374Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "RegisterServices.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\RegisterServices.cs",
+              "RelativeDocumentMoniker": "RegisterServices.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\RegisterServices.cs",
+              "RelativeToolTip": "RegisterServices.cs",
+              "ViewState": "AgIAAA4AAAAAAAAAAAAAwB0AAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T04:39:07.21Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "FormCSSRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormCSSRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\FormCSSRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormCSSRepository.cs",
+              "RelativeToolTip": "Repository\\FormCSSRepository.cs",
+              "ViewState": "AgIAABYAAAAAAAAAAAAtwCEAAABHAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-08T15:41:48.803Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "appsettings.json",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\appsettings.json",
+              "RelativeDocumentMoniker": "appsettings.json",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\appsettings.json",
+              "RelativeToolTip": "appsettings.json",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAwAAAARAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001642|",
+              "WhenOpened": "2026-02-18T14:44:30.401Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "AppSettingUtilityService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\AppSettingUtilityService.cs",
+              "RelativeDocumentMoniker": "UtilityHelper\\AppSettingUtilityService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\AppSettingUtilityService.cs",
+              "RelativeToolTip": "UtilityHelper\\AppSettingUtilityService.cs",
+              "ViewState": "AgIAAMgAAAAAAAAAAAAvwM4AAABNAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-20T18:05:13.738Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
+              "Title": "LoginController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\LoginController.cs",
+              "RelativeDocumentMoniker": "Controllers\\LoginController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\LoginController.cs",
+              "RelativeToolTip": "Controllers\\LoginController.cs",
+              "ViewState": "AgIAABYAAAAAAAAAAAAQwB0AAAARAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-13T09:14:44.689Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "FormCSSController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormCSSController.cs",
+              "RelativeDocumentMoniker": "Controllers\\FormCSSController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormCSSController.cs",
+              "RelativeToolTip": "Controllers\\FormCSSController.cs",
+              "ViewState": "AgIAAA4AAAAAAAAAAAAnwCoAAABDAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-08T15:41:44.147Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 9,
+              "Title": "Program.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Program.cs",
+              "RelativeDocumentMoniker": "Program.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Program.cs",
+              "RelativeToolTip": "Program.cs",
+              "ViewState": "AgIAAHcAAAAAAAAAAAAvwJ8AAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T17:18:07.781Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 15,
+              "Title": "FormOperationsRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormOperationsRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\FormOperationsRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormOperationsRepository.cs",
+              "RelativeToolTip": "Repository\\FormOperationsRepository.cs",
+              "ViewState": "AgIAAAsAAAAAAAAAAAAhwCcAAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-07T16:18:26.34Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 17,
+              "Title": "FormOperationsController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormOperationsController.cs",
+              "RelativeDocumentMoniker": "Controllers\\FormOperationsController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormOperationsController.cs",
+              "RelativeToolTip": "Controllers\\FormOperationsController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABoAAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-19T12:30:18.651Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 13,
+              "Title": "Program_5.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Program_5.cs",
+              "RelativeDocumentMoniker": "Program_5.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Program_5.cs",
+              "RelativeToolTip": "Program_5.cs",
+              "ViewState": "AgIAAD8AAAAAAAAAAAAAABkAAAARAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-03-07T04:11:38.142Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 12,
+              "Title": "Program _working_copy.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Program _working_copy.cs",
+              "RelativeDocumentMoniker": "Program _working_copy.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Program _working_copy.cs",
+              "RelativeToolTip": "Program _working_copy.cs",
+              "ViewState": "AgIAAA8AAAAAAAAAAAAAABcAAAA1AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-03-07T04:11:45.229Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 11,
+              "Title": "Program - Copy.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Program - Copy.cs",
+              "RelativeDocumentMoniker": "Program - Copy.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Program - Copy.cs",
+              "RelativeToolTip": "Program - Copy.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-03-07T04:11:47.295Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 22,
+              "Title": "FileUploadService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FileUploadService.cs",
+              "RelativeDocumentMoniker": "Services\\FileUploadService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FileUploadService.cs",
+              "RelativeToolTip": "Services\\FileUploadService.cs",
+              "ViewState": "AgIAAE8AAAAAAAAAAAAtwOQAAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-19T14:42:19.406Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 14,
+              "Title": "PgSqlQueryExecutor.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Connections\\PgSqlQueryExecutor.cs",
+              "RelativeDocumentMoniker": "Connections\\PgSqlQueryExecutor.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Connections\\PgSqlQueryExecutor.cs",
+              "RelativeToolTip": "Connections\\PgSqlQueryExecutor.cs",
+              "ViewState": "AgIAAMoCAAAAAAAAAAAtwNACAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-07T17:22:15.458Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 16,
+              "Title": "PdfGenerationService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\PdfGenerationService.cs",
+              "RelativeDocumentMoniker": "Services\\PdfGenerationService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\PdfGenerationService.cs",
+              "RelativeToolTip": "Services\\PdfGenerationService.cs",
+              "ViewState": "AgIAAEIFAAAAAAAAAAAvwFcFAAAPAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-07T17:22:15.383Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 19,
+              "Title": "HeaderTokenValidationService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\HeaderTokenValidationService.cs",
+              "RelativeDocumentMoniker": "Services\\HeaderTokenValidationService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\HeaderTokenValidationService.cs",
+              "RelativeToolTip": "Services\\HeaderTokenValidationService.cs",
+              "ViewState": "AgIAADcAAAAAAAAAAAAuwEgAAAAJAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-27T15:27:33.733Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 21,
+              "Title": "FileUploadController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FileUploadController.cs",
+              "RelativeDocumentMoniker": "Controllers\\FileUploadController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FileUploadController.cs",
+              "RelativeToolTip": "Controllers\\FileUploadController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAkAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-19T12:30:18.665Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 20,
+              "Title": "JwtTokenGenerationService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\JwtTokenGenerationService.cs",
+              "RelativeDocumentMoniker": "Services\\JwtTokenGenerationService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\JwtTokenGenerationService.cs",
+              "RelativeToolTip": "Services\\JwtTokenGenerationService.cs",
+              "ViewState": "AgIAAB0AAAAAAAAAAAD4vyIAAAANAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-23T09:42:18.994Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 24,
+              "Title": "EmailRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\EmailRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\EmailRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\EmailRepository.cs",
+              "RelativeToolTip": "Repository\\EmailRepository.cs",
+              "ViewState": "AgIAAD0AAAAAAAAAAAAYwFEAAABUAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-18T18:15:40.729Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 26,
+              "Title": "MobileUsersService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\MobileUsersService.cs",
+              "RelativeDocumentMoniker": "Services\\MobileUsersService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\MobileUsersService.cs",
+              "RelativeToolTip": "Services\\MobileUsersService.cs",
+              "ViewState": "AgIAAFAAAAAAAAAAAAA8wGsAAAAMAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T18:34:45.806Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 23,
+              "Title": "FileUploadRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FileUploadRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\FileUploadRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FileUploadRepository.cs",
+              "RelativeToolTip": "Repository\\FileUploadRepository.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-26T18:31:49.71Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 27,
+              "Title": "MobileUsersController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\MobileUsersController.cs",
+              "RelativeDocumentMoniker": "Controllers\\MobileUsersController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\MobileUsersController.cs",
+              "RelativeToolTip": "Controllers\\MobileUsersController.cs",
+              "ViewState": "AgIAADwBAAAAAAAAAAAUwFoBAAAQAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T16:00:08.061Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 25,
+              "Title": "MobileUsersRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\MobileUsersRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\MobileUsersRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\MobileUsersRepository.cs",
+              "RelativeToolTip": "Repository\\MobileUsersRepository.cs",
+              "ViewState": "AgIAAL4DAAAAAAAAAAAYwOwDAAAYAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-20T15:22:36.744Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 28,
+              "Title": "JwtServiceExtensions.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\JwtServiceExtensions.cs",
+              "RelativeDocumentMoniker": "Services\\JwtServiceExtensions.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\JwtServiceExtensions.cs",
+              "RelativeToolTip": "Services\\JwtServiceExtensions.cs",
+              "ViewState": "AgIAABYAAAAAAAAAAAAQwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-23T09:45:58.526Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 29,
+              "Title": "DataConversionHelper.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\DataConversionHelper.cs",
+              "RelativeDocumentMoniker": "UtilityHelper\\DataConversionHelper.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\DataConversionHelper.cs",
+              "RelativeToolTip": "UtilityHelper\\DataConversionHelper.cs",
+              "ViewState": "AgIAAGEAAAAAAAAAAAASwGAAAAA8AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T13:03:36.208Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 30,
+              "Title": "ClientHelperUitilityService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\ClientHelperUitilityService.cs",
+              "RelativeDocumentMoniker": "UtilityHelper\\ClientHelperUitilityService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\ClientHelperUitilityService.cs",
+              "RelativeToolTip": "UtilityHelper\\ClientHelperUitilityService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAACkAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-10T10:47:02.117Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 32,
+              "Title": "EmailService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\EmailService.cs",
+              "RelativeDocumentMoniker": "Services\\EmailService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\EmailService.cs",
+              "RelativeToolTip": "Services\\EmailService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAuwBQAAAAwAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T14:32:30.515Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 33,
+              "Title": "EmailController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\EmailController.cs",
+              "RelativeDocumentMoniker": "Controllers\\EmailController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\EmailController.cs",
+              "RelativeToolTip": "Controllers\\EmailController.cs",
+              "ViewState": "AgIAACQAAAAAAAAAAAAYwEIAAAA5AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-20T15:22:36.764Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 34,
+              "Title": "ReportService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\ReportService.cs",
+              "RelativeDocumentMoniker": "Services\\ReportService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\ReportService.cs",
+              "RelativeToolTip": "Services\\ReportService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-09T14:53:36.988Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 37,
+              "Title": "BackgroundProcessor2.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\BackgroundProcessor2.cs",
+              "RelativeDocumentMoniker": "Background_Workers\\BackgroundProcessor2.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\BackgroundProcessor2.cs",
+              "RelativeToolTip": "Background_Workers\\BackgroundProcessor2.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T18:11:43.81Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 31,
+              "Title": "SendEmailService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\SendEmailService.cs",
+              "RelativeDocumentMoniker": "Services\\SendEmailService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\SendEmailService.cs",
+              "RelativeToolTip": "Services\\SendEmailService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T18:35:38.868Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 39,
+              "Title": "DatabaseService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\DatabaseService.cs",
+              "RelativeDocumentMoniker": "Services\\DatabaseService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\DatabaseService.cs",
+              "RelativeToolTip": "Services\\DatabaseService.cs",
+              "ViewState": "AgIAAAoAAAAAAAAAAIAywBwAAABLAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-08T16:00:15.817Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 40,
+              "Title": "DatabaseController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\DatabaseController.cs",
+              "RelativeDocumentMoniker": "Controllers\\DatabaseController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\DatabaseController.cs",
+              "RelativeToolTip": "Controllers\\DatabaseController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABgAAAArAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-07T17:22:15.465Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 35,
+              "Title": "BackgroundProcessor1.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\BackgroundProcessor1.cs",
+              "RelativeDocumentMoniker": "Background_Workers\\BackgroundProcessor1.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\BackgroundProcessor1.cs",
+              "RelativeToolTip": "Background_Workers\\BackgroundProcessor1.cs",
+              "ViewState": "AgIAABsAAAAAAAAAAAAAAC8AAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T18:11:40.954Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 36,
+              "Title": "CronJobBackgroundService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\CronJobBackgroundService.cs",
+              "RelativeDocumentMoniker": "Background_Workers\\CronJobBackgroundService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Background_Workers\\CronJobBackgroundService.cs",
+              "RelativeToolTip": "Background_Workers\\CronJobBackgroundService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T18:11:44.719Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 38,
+              "Title": "DatabaseRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\DatabaseRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\DatabaseRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\DatabaseRepository.cs",
+              "RelativeToolTip": "Repository\\DatabaseRepository.cs",
+              "ViewState": "AgIAAK4CAAAAAAAAAAASwMcCAAArAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-20T15:22:36.794Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 41,
+              "Title": "CheckBoxListService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\CheckBoxListService.cs",
+              "RelativeDocumentMoniker": "Services\\CheckBoxListService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\CheckBoxListService.cs",
+              "RelativeToolTip": "Services\\CheckBoxListService.cs",
+              "ViewState": "AgIAAIAAAAAAAAAAAAAiwDQAAAA+AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-30T18:12:48.411Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 43,
+              "Title": "KeyCaseConverter.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\KeyCaseConverter.cs",
+              "RelativeDocumentMoniker": "UtilityHelper\\KeyCaseConverter.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\KeyCaseConverter.cs",
+              "RelativeToolTip": "UtilityHelper\\KeyCaseConverter.cs",
+              "ViewState": "AgIAABEAAAAAAAAAAAArwCoAAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-13T06:09:56.256Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 42,
+              "Title": "CheckBoxListRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\CheckBoxListRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\CheckBoxListRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\CheckBoxListRepository.cs",
+              "RelativeToolTip": "Repository\\CheckBoxListRepository.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-22T14:44:21.888Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 45,
+              "Title": "ReportController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\ReportController.cs",
+              "RelativeDocumentMoniker": "Controllers\\ReportController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\ReportController.cs",
+              "RelativeToolTip": "Controllers\\ReportController.cs",
+              "ViewState": "AgIAAHYAAAAAAAAAAAAEwIYAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-09T13:46:43.246Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 44,
+              "Title": "FormGridSettingsRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormGridSettingsRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\FormGridSettingsRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormGridSettingsRepository.cs",
+              "RelativeToolTip": "Repository\\FormGridSettingsRepository.cs",
+              "ViewState": "AgIAAAsAAAAAAAAAAAAjwBwAAAAHAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T08:13:38.472Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 47,
+              "Title": "FormFieldSettingRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormFieldSettingRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\FormFieldSettingRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormFieldSettingRepository.cs",
+              "RelativeToolTip": "Repository\\FormFieldSettingRepository.cs",
+              "ViewState": "AgIAACIAAAAAAAAAAADgvzAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-14T16:02:21.532Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 48,
+              "Title": "FormFieldSettingService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormFieldSettingService.cs",
+              "RelativeDocumentMoniker": "Services\\FormFieldSettingService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormFieldSettingService.cs",
+              "RelativeToolTip": "Services\\FormFieldSettingService.cs",
+              "ViewState": "AgIAAA0AAAAAAAAAAIA6wCUAAABMAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T05:46:43.065Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 49,
+              "Title": "FormFieldSettingController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormFieldSettingController.cs",
+              "RelativeDocumentMoniker": "Controllers\\FormFieldSettingController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormFieldSettingController.cs",
+              "RelativeToolTip": "Controllers\\FormFieldSettingController.cs",
+              "ViewState": "AgIAACEAAAAAAAAAAAAuwEsAAABdAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T05:46:38.499Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 46,
+              "Title": "CommonDataUpdateRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\CommonDataUpdateRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\CommonDataUpdateRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\CommonDataUpdateRepository.cs",
+              "RelativeToolTip": "Repository\\CommonDataUpdateRepository.cs",
+              "ViewState": "AgIAAAQAAAAAAAAAAAAvwKIAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-23T18:21:49.91Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 50,
+              "Title": "FormGridSettingsService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormGridSettingsService.cs",
+              "RelativeDocumentMoniker": "Services\\FormGridSettingsService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormGridSettingsService.cs",
+              "RelativeToolTip": "Services\\FormGridSettingsService.cs",
+              "ViewState": "AgIAAAQAAAAAAAAAAAAewBoAAABDAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T08:12:23.84Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 51,
+              "Title": "FormGridSettingsController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormGridSettingsController.cs",
+              "RelativeDocumentMoniker": "Controllers\\FormGridSettingsController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormGridSettingsController.cs",
+              "RelativeToolTip": "Controllers\\FormGridSettingsController.cs",
+              "ViewState": "AgIAABEAAAAAAAAAAAAkwB0AAABSAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T08:11:19.17Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 52,
+              "Title": "CommonDataUpdateController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\CommonDataUpdateController.cs",
+              "RelativeDocumentMoniker": "Controllers\\CommonDataUpdateController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\CommonDataUpdateController.cs",
+              "RelativeToolTip": "Controllers\\CommonDataUpdateController.cs",
+              "ViewState": "AgIAAAYAAAAAAAAAAAAAABoAAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T09:18:24.232Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 53,
+              "Title": "CommonDataUpdateService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\CommonDataUpdateService.cs",
+              "RelativeDocumentMoniker": "Services\\CommonDataUpdateService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\CommonDataUpdateService.cs",
+              "RelativeToolTip": "Services\\CommonDataUpdateService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAuwBUAAAAQAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-23T18:29:15.755Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 54,
+              "Title": "AESFileEncryptionUtilityService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\AESFileEncryptionUtilityService.cs",
+              "RelativeDocumentMoniker": "Services\\AESFileEncryptionUtilityService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\AESFileEncryptionUtilityService.cs",
+              "RelativeToolTip": "Services\\AESFileEncryptionUtilityService.cs",
+              "ViewState": "AgIAAAcAAAAAAAAAAADgvx0AAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-20T18:04:08.315Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 56,
+              "Title": "SecretsKeyGenerator.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\SecretsKeyGenerator.cs",
+              "RelativeDocumentMoniker": "UtilityHelper\\SecretsKeyGenerator.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\SecretsKeyGenerator.cs",
+              "RelativeToolTip": "UtilityHelper\\SecretsKeyGenerator.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAwwAwAAAAfAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T17:45:06.287Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 55,
+              "Title": "PasswordHashService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\PasswordHashService.cs",
+              "RelativeDocumentMoniker": "Services\\PasswordHashService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\PasswordHashService.cs",
+              "RelativeToolTip": "Services\\PasswordHashService.cs",
+              "ViewState": "AgIAACoAAAAAAAAAAAAYwEcAAABKAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T18:02:51.769Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 57,
+              "Title": "UserRegistration.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\UserRegistration.cs",
+              "RelativeDocumentMoniker": "Models\\UserRegistration.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\UserRegistration.cs",
+              "RelativeToolTip": "Models\\UserRegistration.cs",
+              "ViewState": "AgIAAAIAAAAAAAAAAAAxwAYAAAAqAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T16:26:28.346Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 59,
+              "Title": "PostgreSqlDataTypeHelper.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\PostgreSqlDataTypeHelper.cs",
+              "RelativeDocumentMoniker": "UtilityHelper\\PostgreSqlDataTypeHelper.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\PostgreSqlDataTypeHelper.cs",
+              "RelativeToolTip": "UtilityHelper\\PostgreSqlDataTypeHelper.cs",
+              "ViewState": "AgIAAHwAAAAAAAAAAAAvwJ4AAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-18T14:07:24.935Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 60,
+              "Title": "SharingController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\SharingController.cs",
+              "RelativeDocumentMoniker": "Controllers\\SharingController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\SharingController.cs",
+              "RelativeToolTip": "Controllers\\SharingController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAADcAAAAyAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-10T08:33:47.84Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 58,
+              "Title": "EmailControllerV3.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\EmailControllerV3.cs",
+              "RelativeDocumentMoniker": "Controllers\\EmailControllerV3.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\EmailControllerV3.cs",
+              "RelativeToolTip": "Controllers\\EmailControllerV3.cs",
+              "ViewState": "AgIAACcAAAAAAAAAAAAqwFQAAAADAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T14:31:36.312Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 61,
+              "Title": "FormGenerationController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormGenerationController.cs",
+              "RelativeDocumentMoniker": "Controllers\\FormGenerationController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\FormGenerationController.cs",
+              "RelativeToolTip": "Controllers\\FormGenerationController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAACQAAAAhAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-14T15:15:19.564Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 62,
+              "Title": "FormGenerationService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormGenerationService.cs",
+              "RelativeDocumentMoniker": "Services\\FormGenerationService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Services\\FormGenerationService.cs",
+              "RelativeToolTip": "Services\\FormGenerationService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T08:28:27.823Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 63,
+              "Title": "FormGenerationRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormGenerationRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\FormGenerationRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\FormGenerationRepository.cs",
+              "RelativeToolTip": "Repository\\FormGenerationRepository.cs",
+              "ViewState": "AgIAAAsAAAAAAAAAAAAxwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-21T08:25:11.032Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 64,
+              "Title": "StringUtilityService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\StringUtilityService.cs",
+              "RelativeDocumentMoniker": "UtilityHelper\\StringUtilityService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\StringUtilityService.cs",
+              "RelativeToolTip": "UtilityHelper\\StringUtilityService.cs",
+              "ViewState": "AgIAAEEAAAAAAAAAAAD4v1cAAAA3AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-13T09:09:52.151Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 65,
+              "Title": "Microsoft.Common.CurrentVersion.targets",
+              "DocumentMoniker": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\MSBuild\\Current\\Bin\\amd64\\Microsoft.Common.CurrentVersion.targets",
+              "ToolTip": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\MSBuild\\Current\\Bin\\amd64\\Microsoft.Common.CurrentVersion.targets",
+              "ViewState": "AgIAAPcUAAAAAAAAAAAnwBAVAAALAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003801|",
+              "WhenOpened": "2026-02-21T05:22:39.666Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 66,
+              "Title": "FormOperation.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\FormOperation.cs",
+              "RelativeDocumentMoniker": "Models\\FormOperation.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\FormOperation.cs",
+              "RelativeToolTip": "Models\\FormOperation.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAYAAAAuAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-09T13:54:45.677Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 67,
+              "Title": "UserRegistrationRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\UserRegistrationRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\UserRegistrationRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\UserRegistrationRepository.cs",
+              "RelativeToolTip": "Repository\\UserRegistrationRepository.cs",
+              "ViewState": "AgIAAJcAAAAAAAAAAAAkwK8AAAAkAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-18T14:44:52.711Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 68,
+              "Title": "ClientRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\ClientRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\ClientRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\ClientRepository.cs",
+              "RelativeToolTip": "Repository\\ClientRepository.cs",
+              "ViewState": "AgIAAKgAAAAAAAAAAAAmwLsAAAAjAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-18T14:44:52.733Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 69,
+              "Title": "SqlConnectionService.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Connections\\SqlConnectionService.cs",
+              "RelativeDocumentMoniker": "Connections\\SqlConnectionService.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Connections\\SqlConnectionService.cs",
+              "RelativeToolTip": "Connections\\SqlConnectionService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABAAAAAyAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-18T09:39:57.413Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 72,
+              "Title": "DbOutputConversion.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\DbOutputConversion.cs",
+              "RelativeDocumentMoniker": "UtilityHelper\\DbOutputConversion.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\UtilityHelper\\DbOutputConversion.cs",
+              "RelativeToolTip": "UtilityHelper\\DbOutputConversion.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAACcAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-13T06:09:57.897Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 71,
+              "Title": "CloudDriveController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\CloudDriveController.cs",
+              "RelativeDocumentMoniker": "Controllers\\CloudDriveController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\CloudDriveController.cs",
+              "RelativeToolTip": "Controllers\\CloudDriveController.cs",
+              "ViewState": "AgIAACgAAAAAAAAAAAAcwF4AAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-02-13T09:16:51.825Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 70,
+              "Title": "CheckBoxListController.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\CheckBoxListController.cs",
+              "RelativeDocumentMoniker": "Controllers\\CheckBoxListController.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Controllers\\CheckBoxListController.cs",
+              "RelativeToolTip": "Controllers\\CheckBoxListController.cs",
+              "ViewState": "AgIAADsAAAAAAAAAAAAAwFcAAAAuAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-30T18:11:42.066Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 73,
+              "Title": "DatabaseBackupRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\DatabaseBackupRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\DatabaseBackupRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\DatabaseBackupRepository.cs",
+              "RelativeToolTip": "Repository\\DatabaseBackupRepository.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-14T16:41:45.77Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 74,
+              "Title": "LoadDropdown.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\LoadDropdown.cs",
+              "RelativeDocumentMoniker": "Models\\LoadDropdown.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\LoadDropdown.cs",
+              "RelativeToolTip": "Models\\LoadDropdown.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-14T15:18:48.883Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 76,
+              "Title": "CommonPayload.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\CommonPayload.cs",
+              "RelativeDocumentMoniker": "Models\\CommonPayload.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\CommonPayload.cs",
+              "RelativeToolTip": "Models\\CommonPayload.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-14T15:20:05.722Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 75,
+              "Title": "ControlType.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\ControlType.cs",
+              "RelativeDocumentMoniker": "Models\\ControlType.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Models\\ControlType.cs",
+              "RelativeToolTip": "Models\\ControlType.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-14T15:20:09.866Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 78,
+              "Title": "ReportRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\ReportRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\ReportRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\ReportRepository.cs",
+              "RelativeToolTip": "Repository\\ReportRepository.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-10T10:52:03.38Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 77,
+              "Title": "SharingRepository.cs",
+              "DocumentMoniker": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\SharingRepository.cs",
+              "RelativeDocumentMoniker": "Repository\\SharingRepository.cs",
+              "ToolTip": "E:\\DynamicFormEngineProject\\LiveGenFormEngineServer\\Repository\\SharingRepository.cs",
+              "RelativeToolTip": "Repository\\SharingRepository.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-01-10T11:09:48.34Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
