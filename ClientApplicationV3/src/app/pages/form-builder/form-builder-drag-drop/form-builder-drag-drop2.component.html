@@ -1,0 +1,110 @@
+<div class="grid grid-cols-3 gap-6 p-6">
+
+  <!-- LEFT PANEL : CONTROLS -->
+
+  <div class="bg-gray-100 p-4 rounded">
+
+    <h2 class="text-xl font-bold mb-4">
+      Controls
+    </h2>
+
+    <div cdkDropList id="controlsList" [cdkDropListConnectedTo]="['formList']" class="space-y-4">
+
+      <div *ngFor="let group of controlGroups">
+
+        <h3 class="font-semibold text-gray-700">
+          {{group.title}}
+        </h3>
+
+        <div class="space-y-2 mt-2">
+
+          <div *ngFor="let control of group.fields" cdkDrag [cdkDragData]="control"
+            class="p-2 bg-white border rounded cursor-move hover:bg-blue-50">
+
+            {{control.icon}} {{control.label}}
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- RIGHT PANEL : FORM BUILDER -->
+
+  <div class="col-span-2">
+
+    <h2 class="text-xl font-bold mb-4">
+      Form Designer
+    </h2>
+
+    <div cdkDropList id="formList" [cdkDropListData]="designedFields" [cdkDropListConnectedTo]="['controlsList']"
+      (cdkDropListDropped)="onDrop($event)" class="border-2 border-dashed min-h-[400px] p-4 rounded space-y-4">
+
+      <div *ngFor="let field of designedFields" cdkDrag class="bg-white p-4 border rounded">
+
+        <label class="font-semibold">
+          {{field.label}}
+        </label>
+
+
+        <!-- TEXT -->
+        <input *ngIf="field.type==='text'" type="text" class="border p-2 w-full" />
+
+        <!-- EMAIL -->
+        <input *ngIf="field.type==='email'" type="email" class="border p-2 w-full" />
+
+        <!-- PASSWORD -->
+        <input *ngIf="field.type==='password'" type="password" class="border p-2 w-full" />
+
+        <!-- TEXTAREA -->
+        <textarea *ngIf="field.type==='textarea'" class="border p-2 w-full"></textarea>
+
+        <!-- NUMBER -->
+        <input *ngIf="field.type==='number'" type="number" class="border p-2 w-full" />
+
+        <!-- DATE -->
+        <input *ngIf="field.type==='date'" type="date" class="border p-2 w-full" />
+
+        <!-- RANGE -->
+        <input *ngIf="field.type==='range'" type="range" [min]="field.min" [max]="field.max" class="w-full" />
+
+        <!-- SELECT -->
+        <select *ngIf="field.type==='select'" class="border p-2 w-full">
+          <option *ngFor="let opt of field.options">{{opt}}</option>
+        </select>
+
+
+        <!-- REPEATER PANEL -->
+
+        <div *ngIf="field.type==='repeater'" class="border mt-4 p-4 bg-gray-50 rounded">
+
+          <h4 class="font-bold mb-3">
+            🔁 Child Form
+          </h4>
+
+          <div cdkDropList [cdkDropListData]="field.children" [cdkDropListConnectedTo]="['controlsList']"
+            (cdkDropListDropped)="dropChild($event, field)"
+            class="border-2 border-dashed p-4 min-h-[120px] rounded space-y-3">
+
+            <div *ngFor="let child of field.children" cdkDrag class="bg-white border p-3 rounded">
+
+              {{child.icon}} {{child.label}}
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>

@@ -1,0 +1,50 @@
+### Step 0: Get Help with Client ID Setup (Check current configuration status)
+GET http://localhost:5187/api/ZohoWorkDrive/getClientIdHelp
+Accept: application/json
+
+### Step 1: Generate Authorization URL (Will work after fixing redirect URI and Client ID)
+GET http://localhost:5187/api/ZohoWorkDrive/generateAuthUrl
+Accept: application/json
+
+### Step 2: OAuth Callback (This is where Zoho will redirect after authorization)
+# This endpoint will be called automatically by Zoho after user authorization
+# GET http://localhost:5187/api/ZohoWorkDrive/callback?code=AUTHORIZATION_CODE
+
+### Step 2: Exchange Authorization Code for Tokens
+POST http://localhost:5187/api/ZohoWorkDrive/exchangeCode
+Content-Type: application/json
+
+{
+    "authCode": "PASTE_AUTHORIZATION_CODE_HERE"
+}
+
+### Step 3: Test Zoho Connection (After getting new token)
+GET http://localhost:5187/api/ZohoWorkDrive/testConnection
+Accept: application/json
+
+### Alternative: Refresh Zoho Access Token (if you have refresh token)
+POST http://localhost:5187/api/ZohoWorkDrive/refreshToken
+Content-Type: application/json
+
+{
+    "refreshToken": "YOUR_REFRESH_TOKEN_HERE"
+}
+
+### Step 4: Test File Upload to Zoho (After token is valid)
+POST http://localhost:5187/api/ZohoWorkDrive/uploadFile
+Content-Type: multipart/form-data; boundary=boundary123
+
+--boundary123
+Content-Disposition: form-data; name="file"; filename="test.txt"
+Content-Type: text/plain
+
+This is a test file for Zoho upload
+--boundary123
+Content-Disposition: form-data; name="accessToken"
+
+--boundary123
+Content-Disposition: form-data; name="parentId"
+
+--boundary123--
+
+###

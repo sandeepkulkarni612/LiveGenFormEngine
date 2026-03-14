@@ -1,0 +1,2 @@
+import './polyfills.server.mjs';
+import{e,f as t,h as o,i as p,k as m}from"./chunk-PXLKFXGK.mjs";import"./chunk-7LOS6BXM.mjs";import"./chunk-2KQF7ZJA.mjs";import{Lc as r}from"./chunk-XYPHRRMU.mjs";import"./chunk-H4UZCO6D.mjs";import a from"./angular-app-manifest.mjs";e(a);export{m as default,p as \u0275destroyAngularServerApp,t as \u0275extractRoutesAndCreateRouteTree,o as \u0275getOrCreateAngularServerApp,r as \u0275resetCompiledComponents};

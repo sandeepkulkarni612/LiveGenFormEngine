@@ -1,0 +1,205 @@
+﻿
+//using LiveGenFormEngineServer.Background_Workers;
+using EmailBackgroundWorkerOnly.Services;
+using EmailBackgroundWorkerOnly.WebSockets;
+using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Repositories;
+using LiveGenFormEngineServer.Repository;
+using LiveGenFormEngineServer.Services;
+using LiveGenFormEngineServer.Utilities;
+using LiveGenFormEngineServer.UtilityHelper;
+
+
+public class RegisterServices
+{
+    public static void Register(IServiceCollection services)
+    {
+        // Application Run time Make a Single Tone Instance 
+        // SQL Connection Service
+        services.AddSingleton<SqlConnectionService>();
+
+        // PostgreSQL Query Executor
+        services.AddScoped<PgSqlQueryExecutor, PgSqlQueryExecutor>();
+
+        //// Background workers
+        //services.AddHostedService<EmailSendWorker>();
+        //services.AddHostedService<EmailBounceWorker>();
+
+        // Key Case Converter
+        services.AddSingleton<KeyCaseConverter>();
+
+        // Data Conversion Helper
+        services.AddSingleton<DataConversionHelper>();
+
+        // Angular Hosted Service
+        services.AddSingleton<AngularHostedService>();
+
+        // PostgreSQL Data Type Helper
+        services.AddSingleton<PostgreSqlDataTypeHelper>();
+
+        // WebSocket connection manager
+        services.AddSingleton<WebSocketConnectionManager>();
+
+        // File Path Service
+        services.AddSingleton<AppSettingUtilityService>();
+
+        // Hash and Salt PAssword Service
+        services.AddSingleton<PasswordHashService>();
+
+        services.AddSingleton<SecretsKeyGenerator>();
+
+        services.AddSingleton<ClientHelperUitilityService>();
+
+        // JWT Token Generation 
+        services.AddScoped<JwtTokenGenerationService>();    
+
+        // Register DatabaseService and DatabaseRepository
+        //services.AddScoped<LiveGenFormEngineServer.Repository.IDatabaseRepository>(provider =>
+        //{
+        //    var sqlConnService = provider.GetRequiredService<SqlConnectionService>();
+        //    return new LiveGenFormEngineServer.Repository.DatabaseRepository(sqlConnService.GetConnectionString());
+        //});
+        services.AddScoped<IDatabaseService, DatabaseService>();
+        services.AddScoped<IDatabaseRepository, DatabaseRepository>();
+
+        //// Start Angular Service
+
+
+        // Autometic Backup Service for Database and Uploaded Files
+        // services.AddHostedService<PowerShellBackupService>();
+
+        // Autometic  Uploaded files convert to base64 for Restored files when path change
+        // services.AddScoped<CronJobBackgroundService>();
+
+        ////Background Worker
+        //// For Email Sending and Status Updating
+        //services.AddSingleton<BackgroundData1>();
+        //services.AddHostedService<BackgroundProcessor1>();
+
+        //// For Email Sended Status Update
+        //services.AddSingleton<BackgroundData2>();
+        //services.AddHostedService<BackgroundProcessor2>();
+
+     
+
+        services.AddScoped<IFileService, FileService>();
+
+        services.AddScoped<FileUploadService>();
+        services.AddScoped<IFileUploadService, FileUploadService>();
+
+        // Token Validation Service
+        services.AddScoped<IHeaderTokenValidationService, HeaderTokenValidationService>();
+
+        services.AddScoped<StringUtilityService>();
+
+        services.AddScoped<IClientService, ClientService>();
+        services.AddScoped<ClientRepository>();
+
+        services.AddScoped<LoginService>();
+        services.AddScoped<LoginRepository>();
+
+        services.AddScoped<UserRegistrationService>();
+        services.AddScoped<UserRegistrationRepository>();
+
+        services.AddScoped<EmailService>();
+        services.AddScoped<EmailRepository>();
+
+        services.AddScoped<CommonDataUpdateService>();
+        services.AddScoped<CommonDataUpdateRepository>();
+
+        services.AddScoped<IFormCSSService, FormCSSService>();
+        services.AddScoped<IFormCSSRepository, FormCSSRepository>();
+
+        services.AddScoped<IFormFieldSettingService, FormFieldSettingService>();
+        services.AddScoped<IFormFieldSettingRepository, FormFieldSettingRepository>();
+
+        services.AddScoped<IFormGridSettingsService, FormGridSettingsService>();
+        services.AddScoped<IFormGridSettingsRepository, FormGridSettingsRepository>();
+
+        services.AddScoped<IFormGenerationService, FormGenerationService>();
+        services.AddScoped<IFormGenerationRepository, FormGenerationRepository>();
+
+        services.AddScoped<FormOperationsService>();
+        services.AddScoped<FormOperationsRepository>();
+
+        services.AddScoped<IMobileUsersService, MobileUsersService>();
+        services.AddScoped<IMobileUsersRepository, MobileUsersRepository>();
+
+        services.AddScoped<CommonDataUpdateService>();
+        services.AddScoped<CommonDataUpdateRepository>();
+
+        // Notifications
+        services.AddScoped<NotificationsServices>();
+        services.AddScoped<NotificationsRepository>();
+
+        services.AddScoped<DocumentExpirtionCheckService>();
+
+        //Update the mail delivery status for bounce notification
+        // services.AddScoped<MailDeliveryStatus>();
+
+        // PDF Services
+        services.AddScoped<PdfGenerationService>();
+
+
+        // String Uitility Service
+        services.AddScoped<StringUtilityService>();
+
+        // CheckBox List Upload Service
+        services.AddScoped<ICheckBoxListService, CheckBoxListService>();
+
+        // Base 64 File Conversion Service
+        services.AddScoped<FileConvertToBase64Service>();
+
+        // AES File Encryption Utility Service
+        services.AddScoped<AESFileEncryptionUtilityService>();
+
+
+        //services.AddHostedService<ICheckBoxListService>();
+
+        // Background Worker
+        //builder.Services.AddSingleton<BackgroundData>();
+        //builder.Services.AddHostedService<BackgroundProcessor1>();
+
+        //// PDF Services
+        //services.AddSingleton<DinkToPdf.Contracts.ITools, DinkToPdf.PdfTools>();
+        //services.AddSingleton<DinkToPdf.Contracts.IConverter, DinkToPdf.SynchronizedConverter>();
+        //services.AddSingleton<PdfGenerationService>();
+
+        //services.AddScoped<JwtTokenGenerationService>();
+
+        //services.AddScoped<IEmailService, SmtpEmailService>();
+
+        //services.AddDbContext<TaskDbContext>(options =>
+        //options.UseSqlServer("name=ConnectionStrings:DefaultConnection"));
+
+        //  services.AddDbContext<NotificationDbContext>(options =>
+        //       options.UseSqlServer("name=ConnectionStrings:QJobsSQLDBConnection"));
+
+        //services.AddDbContext<VetsDbContext>(options =>
+        //     options.UseSqlServer("name=ConnectionStrings:CoreSQLDBConnection"));
+
+        // services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+
+        //services.AddScoped<IUserRepository, UserRepository>();
+        //services.AddScoped<IUserService, UserService>();
+
+        //services.AddScoped<IHotelRepository, HotelRepository>();
+        //services.AddScoped<IHotelService, HotelService>();
+
+        //services.AddScoped<IJsonFormsRepository, JsonFormsRepository>();
+        //services.AddScoped<IJsonFormsService, JsonFormsService>();
+
+        //services.AddScoped<PasswordHasher, PasswordHasher>();
+
+
+
+        //services.AddScoped<TableColumnEntityService, TableColumnEntityService>();
+
+        ///services.AddScoped<PDFReportsService, PDFReportsService>();
+        ///services.AddWebSocketManager();
+        // services.AddControllers();
+
+    }
+}
+
+

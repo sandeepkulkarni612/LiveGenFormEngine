@@ -1,0 +1,4544 @@
+{
+  "x-generator": "NSwag v14.6.1.0 (NJsonSchema v11.5.1.0 (Newtonsoft.Json v13.0.0.0))",
+  "openapi": "3.0.0",
+  "info": {
+    "title": "LiveGen Form Engine API",
+    "description": "API for LiveGen Form Engine Server with JWT Authentication",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/instance-info": {
+      "get": {
+        "tags": [
+          "Diagnostics"
+        ],
+        "operationId": "InstanceInfo",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "HealthCheck",
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "operationId": "Get",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Email/CreateSendEmailJob": {
+      "post": {
+        "tags": [
+          "Email"
+        ],
+        "operationId": "Email_CreateSendEmailJob",
+        "requestBody": {
+          "x-name": "sendEmail",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendEmail"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CheckBoxList/InsertCheckBoxList": {
+      "post": {
+        "tags": [
+          "CheckBoxList"
+        ],
+        "operationId": "CheckBoxList_InsertCheckBoxList",
+        "requestBody": {
+          "x-name": "commonPayload",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommonPayload"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CheckBoxList/GenerateUniqueGuid": {
+      "get": {
+        "tags": [
+          "CheckBoxList"
+        ],
+        "operationId": "CheckBoxList_GenerateUniqueGuid",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CheckBoxList/GetSelectedCheckBoxList": {
+      "post": {
+        "tags": [
+          "CheckBoxList"
+        ],
+        "operationId": "CheckBoxList_GetSelectedCheckBoxList",
+        "requestBody": {
+          "x-name": "commonPayload",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommonPayload"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CheckBoxList/GetAllCheckBoxList": {
+      "post": {
+        "tags": [
+          "CheckBoxList"
+        ],
+        "operationId": "CheckBoxList_GetAllCheckBoxList",
+        "requestBody": {
+          "x-name": "commonPayload",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommonPayload"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CloudFile/files": {
+      "get": {
+        "tags": [
+          "CloudFile"
+        ],
+        "operationId": "CloudFile_ListFiles",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/CloudFile/upload": {
+      "post": {
+        "tags": [
+          "CloudFile"
+        ],
+        "operationId": "CloudFile_UploadFile",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "ContentType": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "ContentDisposition": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "Headers": {
+                    "type": "array",
+                    "nullable": true,
+                    "items": {}
+                  },
+                  "Length": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "Name": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "FileName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "path": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/CloudFile/delete": {
+      "delete": {
+        "tags": [
+          "CloudFile"
+        ],
+        "operationId": "CloudFile_DeleteFile",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/CloudFile/create-folder": {
+      "post": {
+        "tags": [
+          "CloudFile"
+        ],
+        "operationId": "CloudFile_CreateFolder",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/CommonDataUpdate/UpdateApplicatinFormFieldData": {
+      "post": {
+        "tags": [
+          "CommonDataUpdate"
+        ],
+        "operationId": "CommonDataUpdate_UpdateApplicatinFormFieldData",
+        "requestBody": {
+          "x-name": "formOperation",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormOperation"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/CreateForm": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_CreateForm",
+        "requestBody": {
+          "x-name": "createForm",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateForm"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/AddColumns": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_AddColumn",
+        "requestBody": {
+          "x-name": "createForm",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateForm"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/RemoveColumns": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_RemoveColumns",
+        "requestBody": {
+          "x-name": "createForm",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateForm"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/DeleteTable": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_DeleteTable",
+        "requestBody": {
+          "x-name": "createForm",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateForm"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/GetTableColumn/{formCode}": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_GetTableColumnsInfo",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TableColumnInfo"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/GetAllDataTypes": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_GetAllDataTypes",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DataType"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/GetAllForms": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_GetAllForms",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FormNames"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/FormFieldInformation/{tableName}": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_FormFieldInformation",
+        "parameters": [
+          {
+            "name": "tableName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/FormFieldInformationForMobile/{tableName}": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_FormFieldInformationForMobile",
+        "parameters": [
+          {
+            "name": "tableName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/GetAllFormControls": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_GetAllFormControls",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DataType"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/GetAllValidationPatterns": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_GetAllValidationPatterns",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TableColumnInfo"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/LoadAllTableColumnListForDropDown": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_LoadAllTableColumnListForDropDown",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LoadDropdown2"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/GetFormFieldSettingsInformation": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_UpdateFormFieldSettings",
+        "requestBody": {
+          "x-name": "formOperation",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormOperation"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TableColumnInfo"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FileConvertToBase64/UploadFileForBase64Conversion": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_UploadFileForBase64Conversion",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileConvertToBase64/RestoreFileUsingBase64": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_RestoreFileFromBase64",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Base64FileRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileConvertToBase64/AllFilesConvertToBase64": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_ConvertAllFileToBase64",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileConvertToBase64/BackupAllFiles": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_BackupAllFiles",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileConvertToBase64/RestoreAllFiles": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_RestoreAllFiles",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileUpload/UploadFile": {
+      "post": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_UploadFile",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "nullable": true
+                  },
+                  "FormCode": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "UserEmail": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "RecordId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "FileUploadColumnName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "RecordGuid": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FileUpload/GetListOfAllDocumentsByContainerGuid/{formCode}/{recordId}": {
+      "get": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_GetListOfAllDocumentsByContainerGuid",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FileUpload/DownloadFile/{formCode}/{recordId}": {
+      "get": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_DownloadFile",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileUpload/DeleteDataByRecordId/{recordId}/{formCode}": {
+      "get": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_DeleteDataByRecordId",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FileUpload/OpenFiles/{formCode}/{formName}/{recordId}/{fileUploadedColumnName}": {
+      "get": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_OpenFileContainer",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "formName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 3
+          },
+          {
+            "name": "fileUploadedColumnName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 4
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FileUpload/SavePhotoComment/{PhotoCommentControlName}/{dataUpdateHeader}/{dataText}": {
+      "post": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_SavePhotoComment",
+        "parameters": [
+          {
+            "name": "PhotoCommentControlName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "dataUpdateHeader",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          },
+          {
+            "name": "dataText",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 3
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FileUpload/GetUniqueGuid/{formCode}/{ColumnHeader}": {
+      "post": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_GetUniqueGuid",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "ColumnHeader",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FileUpload/LoadAllDocumentFileList/{formCode}": {
+      "get": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_LoadAllDocumentFileList",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FileUpload/InsertOrUpdateRepeterUploadFile": {
+      "post": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_InsertOrUpdateRepeterUploadFile",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "nullable": true
+                  },
+                  "formCode": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "userEmail": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "onEditRecordId": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "fileUploadColumnName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "fileUploadControlName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "textCommentControlName": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "textCommentData": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "formControlRecordId": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileUpload/InsertOrUpdateRepeterFormData": {
+      "post": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_InsertOrUpdateRepeterFormData",
+        "requestBody": {
+          "x-name": "repeterFormData",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepeterFormData"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileUpload/GetRepeterControlPhotoViewUrl/{formCode}/{recordId}": {
+      "get": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_GetRepeterControlPhotoViewUrl",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "RecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileUpload/LoadAllRepeterFileList/{formCode}/{editModeRecordId}": {
+      "get": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_LoadAllRepeterFileList",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "editModeRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileUpload/DeleteRepeterControlPhoto/{formCode}/{recordId}": {
+      "delete": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_DeleteRepeterControlPhoto",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FormCSS/FormDesignCSSAndControlLabels/{formCode}": {
+      "get": {
+        "tags": [
+          "FormCSS"
+        ],
+        "operationId": "FormCSS_GetFormDesignCSSAndControlLabels",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FormCSS"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormCSS/ListOfAllFormNames": {
+      "get": {
+        "tags": [
+          "FormCSS"
+        ],
+        "operationId": "FormCSS_GetListOfAllFormNames",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FormNames"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormFieldSetting/FormFieldInformation/{formCode}": {
+      "get": {
+        "tags": [
+          "FormFieldSetting"
+        ],
+        "operationId": "FormFieldSetting_FormFieldInformation",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormGeneration/GetFormDesignCSSAndControlLabels/{formCode}": {
+      "get": {
+        "tags": [
+          "FormGeneration"
+        ],
+        "operationId": "FormGeneration_GetFormDesignCSSAndControlLabels",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormGeneration/GetFormGridColumnsInformation/{formCode}": {
+      "get": {
+        "tags": [
+          "FormGeneration"
+        ],
+        "operationId": "FormGeneration_GetFormGridColumnsInformation",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormGeneration/GetFormFieldInformation/{formCode}": {
+      "get": {
+        "tags": [
+          "FormGeneration"
+        ],
+        "operationId": "FormGeneration_FormFieldInformation",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormGeneration/LoadDropDownValues": {
+      "post": {
+        "tags": [
+          "FormGeneration"
+        ],
+        "operationId": "FormGeneration_LoadDropDownValues",
+        "requestBody": {
+          "x-name": "loadDropdown",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadDropdown"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormGridSettings/GetFormGridColumnsList/{formCode}": {
+      "get": {
+        "tags": [
+          "FormGridSettings"
+        ],
+        "operationId": "FormGridSettings_GetFormGridColumnsList",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormOperations/ExecuteOperation": {
+      "post": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_ExecuteOperation",
+        "requestBody": {
+          "x-name": "formOperation",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormOperation"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormOperations/UpdateFieldData": {
+      "post": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_UpdateFieldData",
+        "requestBody": {
+          "x-name": "formOperation",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormOperation"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormOperations/LoadDropDownValues": {
+      "post": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_LoadDropDownValues",
+        "requestBody": {
+          "x-name": "loadDropdown",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadDropdown"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormOperations/LoadDropDownValuesForMobile": {
+      "post": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_LoadDropDownValuesForMobile",
+        "requestBody": {
+          "x-name": "loadDropdown",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadDropdown"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormOperations/GetTableColumnsNameForMobileOnEditList/{tableName}": {
+      "get": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_GetTableColumnsNameForMobileOnEditList",
+        "parameters": [
+          {
+            "name": "tableName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormOperations/ListOFAllFormsForMobile": {
+      "get": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_ListOFAllFormsForMobile",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FormNames"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormOperations/GetReportData": {
+      "post": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_GetReportData",
+        "requestBody": {
+          "x-name": "formOperation",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormOperation"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/FormOperations/ExecuteOperationByLink": {
+      "get": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_ExecuteOperationByLink",
+        "parameters": [
+          {
+            "name": "TableName",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 1
+          },
+          {
+            "name": "Action",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 2
+          },
+          {
+            "name": "RecordId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 3
+          },
+          {
+            "name": "JsonData",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 4
+          },
+          {
+            "name": "ClientCode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 5
+          },
+          {
+            "name": "FormCode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 6
+          },
+          {
+            "name": "UserEmail",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 7
+          },
+          {
+            "name": "FromDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 8
+          },
+          {
+            "name": "ToDate",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 9
+          },
+          {
+            "name": "FromRowNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "nullable": true
+            },
+            "x-position": 10
+          },
+          {
+            "name": "ToRowNumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "nullable": true
+            },
+            "x-position": 11
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Login/UserLogin": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "operationId": "Login_UserLogin",
+        "requestBody": {
+          "x-name": "login",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Login/IsPasswordSetOrNot": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "operationId": "Login_IsPasswordSetOrNot",
+        "requestBody": {
+          "x-name": "login",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Login/LoginUsingEmailOTP": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "operationId": "Login_LoginUsingEmailOTP",
+        "requestBody": {
+          "x-name": "otpEmail",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendEmail"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/MobileUsers/GetListOfAllMobileUsers": {
+      "get": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_GetListOfAllMobileUsers",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/GetByRecordId/{RecordId}": {
+      "get": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_GetByRecordId",
+        "parameters": [
+          {
+            "name": "RecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/InsertNewMobileUser": {
+      "post": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_InsertNewMobileUser",
+        "requestBody": {
+          "x-name": "userRegistration",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRegistration"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/UpdateMobileUserByRecordId": {
+      "put": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_UpdateMobileUserByRecordId",
+        "requestBody": {
+          "x-name": "userRegistration",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRegistration"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/DeleteMobileUserByRecordId/{RecordId}": {
+      "delete": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_DeleteMobileUserByRecordId",
+        "parameters": [
+          {
+            "name": "RecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/GetListOfAllMobileJobs": {
+      "get": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_GetListOfAllMobileJobs",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/GetListOfAllMobileJobsAssignedByUser/{User}": {
+      "get": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_GetListOfAllMobileJobsAssignedByUser",
+        "parameters": [
+          {
+            "name": "User",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/GetMobileJobByRecordId/{RecordId}": {
+      "get": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_GetMobileJobByRecordId",
+        "parameters": [
+          {
+            "name": "RecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/InsertNewMobileJob": {
+      "post": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_InsertNewMobileJob",
+        "requestBody": {
+          "x-name": "commonPayload",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommonPayload"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/UpdateMobileJobByRecordId": {
+      "put": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_UpdateMobileJobByRecordId",
+        "requestBody": {
+          "x-name": "commonPayload",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommonPayload"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/UpdateMobileJobUserOnlyByRecordId": {
+      "put": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_UpdateMobileJobUserOnlyByRecordId",
+        "requestBody": {
+          "x-name": "commonPayload",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommonPayload"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/DeleteMobileJobByRecordId/{RecordId}": {
+      "delete": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_DeleteMobileJobByRecordId",
+        "parameters": [
+          {
+            "name": "RecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/MobileUsers/RegisterLicensesCode/{RegisterCode}": {
+      "get": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_RegisterLicensesCode",
+        "parameters": [
+          {
+            "name": "RegisterCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Notifications/GetAll": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_GetAll",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Notifications/Insert": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_Insert",
+        "requestBody": {
+          "x-name": "notification",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Notifications"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Notifications/Update": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_Update",
+        "requestBody": {
+          "x-name": "notification",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Notifications"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Notifications/Delete/{notificationId}/{userEmail}": {
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_Delete",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "userEmail",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Notifications/MarkAsRead/{notificationId}/{userEmail}": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_MarkAsRead",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "userEmail",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Report/Generate-Html-To-pdf": {
+      "get": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "Report_GenerateHtmlToPdf",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Report/ExportToImage": {
+      "post": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "Report_ExportToImage",
+        "requestBody": {
+          "x-name": "report",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Report/ExportToPDF": {
+      "post": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "Report_ExportToPDF",
+        "requestBody": {
+          "x-name": "report",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Report/ExportToWord": {
+      "post": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "Report_ExportToWord",
+        "requestBody": {
+          "x-name": "report",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Report/ExportToRTF": {
+      "post": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "Report_ExportToRTF",
+        "requestBody": {
+          "x-name": "report",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Report/ExportToExcel": {
+      "post": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "Report_ExportToExcel",
+        "requestBody": {
+          "x-name": "report",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Sharing/ShareFileLink/{formCode}/{formName}/{recordId}": {
+      "get": {
+        "tags": [
+          "Sharing"
+        ],
+        "operationId": "Sharing_ShareFileLink",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "formName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 3
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/UserRegistration/ProfileUpdate": {
+      "post": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_ProfileUpdate",
+        "requestBody": {
+          "x-name": "userRegistration",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRegistration"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/UserRegistration/GetUserDetailsById/{userEmail}": {
+      "get": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_GetUserDetailsById",
+        "parameters": [
+          {
+            "name": "userEmail",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/ZohoWorkDrive/uploadFile": {
+      "post": {
+        "tags": [
+          "ZohoWorkDrive"
+        ],
+        "operationId": "ZohoWorkDrive_UploadFileToTempAndZoho",
+        "parameters": [
+          {
+            "name": "accessToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SendEmail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "toEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "retryCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileAttachmentLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailCC": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailBCC": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailType": {
+            "type": "string",
+            "nullable": true
+          },
+          "formName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CommonPayload": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "toEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "retryCount": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileAttachmentLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailCC": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailBCC": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailType": {
+            "type": "string",
+            "nullable": true
+          },
+          "formName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "otp": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkBoxListColumnName": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkBoxListSelectedValues": {
+            "type": "string",
+            "nullable": true
+          },
+          "operationMode": {
+            "type": "string",
+            "nullable": true
+          },
+          "loginType": {
+            "type": "string",
+            "nullable": true
+          },
+          "loginEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "password": {
+            "type": "string",
+            "nullable": true
+          },
+          "passwordHash": {
+            "type": "string",
+            "nullable": true
+          },
+          "passwordSalt": {
+            "type": "string",
+            "nullable": true
+          },
+          "selectedItemList": {
+            "type": "string",
+            "nullable": true
+          },
+          "photoCommentControlName": {
+            "type": "string",
+            "nullable": true
+          },
+          "photoComment": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "jobInformation": {
+            "type": "string",
+            "nullable": true
+          },
+          "jobNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "jobAssignedUser": {
+            "type": "string",
+            "nullable": true
+          },
+          "jobLink": {
+            "type": "string",
+            "nullable": true
+          },
+          "fromDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "toDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "jobSubmitionStartDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "jobSubmitionEndDate": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "FormOperation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tableName": {
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "jsonData": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "fromDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "toDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "fromRowNumber": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "toRowNumber": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        }
+      },
+      "CreateForm": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tableName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formName": {
+            "type": "string",
+            "nullable": true
+          },
+          "columnNames": {
+            "type": "string",
+            "nullable": true
+          },
+          "formControls": {
+            "type": "string",
+            "nullable": true
+          },
+          "refrenceColumns": {
+            "type": "string",
+            "nullable": true
+          },
+          "refrenceColumnValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "gridColumnInJsonFormat": {
+            "type": "string",
+            "nullable": true
+          },
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "TableColumnInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ordinalPosition": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "columnName": {
+            "type": "string",
+            "nullable": true
+          },
+          "dataType": {
+            "type": "string",
+            "nullable": true
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "isVisible": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "placeHolder": {
+            "type": "string",
+            "nullable": true
+          },
+          "controlType": {
+            "type": "string",
+            "nullable": true
+          },
+          "regxPattern": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachedTable": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachedColumn": {
+            "type": "string",
+            "nullable": true
+          },
+          "controlCSS": {
+            "type": "string",
+            "nullable": true
+          },
+          "isRequired": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "loadDataInDropdown": {
+            "type": "string",
+            "nullable": true
+          },
+          "positionInForm": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "dataFormat": {
+            "type": "string",
+            "nullable": true
+          },
+          "fieldLock": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "field9": {
+            "type": "string",
+            "nullable": true
+          },
+          "field10": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientFormName": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "attachedColumnNamesForValues": {
+            "type": "string",
+            "nullable": true
+          },
+          "patternType": {
+            "type": "string"
+          },
+          "recordId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "dataText": {
+            "type": "string",
+            "nullable": true
+          },
+          "dataValue": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "DataType": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dataTypeID": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dataTypeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "sampleValues": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "FormNames": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "icon": {
+            "type": "string",
+            "nullable": true
+          },
+          "tableName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formName": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientFormName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formActive": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "roleName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "formInformation": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "LoadDropdown2": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "dataValue": {
+            "type": "string",
+            "nullable": true
+          },
+          "dataText": {
+            "type": "string",
+            "nullable": true
+          },
+          "checked": {
+            "type": "boolean",
+            "nullable": true
+          }
+        }
+      },
+      "Base64FileRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "base64Data": {
+            "type": "string"
+          }
+        }
+      },
+      "RepeterFormData": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "parentFormRecordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileUploadColumnName": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileUploadControlName": {
+            "type": "string",
+            "nullable": true
+          },
+          "textCommentControlName": {
+            "type": "string",
+            "nullable": true
+          },
+          "textCommentData": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "FormCSS": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clientCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "formName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mainForm": {
+            "type": "string",
+            "nullable": true
+          },
+          "formHeaderBackground": {
+            "type": "string",
+            "nullable": true
+          },
+          "formHeader": {
+            "type": "string",
+            "nullable": true
+          },
+          "formValidButtonActive": {
+            "type": "string",
+            "nullable": true
+          },
+          "formInValidButtonActive": {
+            "type": "string",
+            "nullable": true
+          },
+          "backgroundPannel": {
+            "type": "string",
+            "nullable": true
+          },
+          "addButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "saveButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "updateButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "closeButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "table": {
+            "type": "string",
+            "nullable": true
+          },
+          "tableHeader": {
+            "type": "string",
+            "nullable": true
+          },
+          "rowHover": {
+            "type": "string",
+            "nullable": true
+          },
+          "tableData": {
+            "type": "string",
+            "nullable": true
+          },
+          "editButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "shareButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "copyButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "deleteButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordID": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "exportToPDFButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "exportToExcelButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "exportToWordButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "generateQRButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "addButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "saveButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "updateButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "editButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "shareButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "copyButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "deleteButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "pdfButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "excelButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "wordButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "qrButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "icon": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientFormName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formActive": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "roleName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formActiveForMobile": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "dataListColumnForMobileOnEdit": {
+            "type": "string",
+            "nullable": true
+          },
+          "exportToImageButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "exportToRTFButton": {
+            "type": "string",
+            "nullable": true
+          },
+          "imageButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "rtfButtonText": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "information": {
+            "type": "string",
+            "nullable": true
+          },
+          "formInformation": {
+            "type": "string",
+            "nullable": true
+          },
+          "isError": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "LoadDropdown": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fieldName": {
+            "type": "string"
+          },
+          "tableName": {
+            "type": "string"
+          },
+          "refrenceColumnName": {
+            "type": "string",
+            "nullable": true
+          },
+          "dataValue": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "dataText": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "checked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Login": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "loginType": {
+            "type": "string",
+            "nullable": true
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "password": {
+            "type": "string",
+            "nullable": true
+          },
+          "passwordHash": {
+            "type": "string",
+            "nullable": true
+          },
+          "passwordSalt": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "nullable": true
+          },
+          "isActive": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "lastLogin": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "otp": {
+            "type": "string",
+            "nullable": true
+          },
+          "rememberMe": {
+            "type": "boolean",
+            "nullable": true
+          }
+        }
+      },
+      "UserRegistration": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "mobileNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "nullable": true
+          },
+          "gender": {
+            "type": "string",
+            "nullable": true
+          },
+          "permanentAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "currentAddress": {
+            "type": "string",
+            "nullable": true
+          },
+          "city": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "nullable": true
+          },
+          "country": {
+            "type": "string",
+            "nullable": true
+          },
+          "zipCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "profilePicture": {
+            "type": "string",
+            "nullable": true
+          },
+          "webLogin": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "appLogin": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "password": {
+            "type": "string",
+            "nullable": true
+          },
+          "conformPassword": {
+            "type": "string",
+            "nullable": true
+          },
+          "passwordHash": {
+            "type": "string",
+            "nullable": true
+          },
+          "passwordSalt": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Notifications": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "recordGuid": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientName": {
+            "type": "string",
+            "nullable": true
+          },
+          "clientCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "formName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "modifiedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "notificationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "notificationType": {
+            "type": "string",
+            "nullable": true
+          },
+          "notificationTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "notificationMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "notificationStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "notificationSentTo": {
+            "type": "string",
+            "nullable": true
+          },
+          "notificationSentAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "notificationIsRead": {
+            "type": "boolean",
+            "nullable": true
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "formName": {
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "jsonData": {
+            "type": "string",
+            "nullable": true
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "JWT Authorization header using the Bearer scheme. Enter 'Bearer' [space] and then your token in the text input below.",
+        "name": "Authorization",
+        "in": "header",
+        "scheme": "Bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}
