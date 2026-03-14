@@ -1,0 +1,11 @@
+{
+  "routes": {
+    "/": {},
+    "/document-viewer": {},
+    "/file-explorer": {},
+    "/lock-screen": {},
+    "/login": {},
+    "/main-form": {},
+    "/server-details": {}
+  }
+}

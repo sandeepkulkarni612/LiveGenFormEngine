@@ -1,0 +1,16 @@
+{
+    "sqltools.connections": [
+        {
+            "ssh": "Disabled",
+            "previewLimit": 50,
+            "server": "192.168.1.34",
+            "port": 5432,
+            "driver": "PostgreSQL",
+            "name": "Postgre SQL Server",
+            "database": "livegenformenginedb_dev",
+            "username": "postgres",
+            "password": "shri",
+            "connectionTimeout": 50
+        }
+    ]
+}

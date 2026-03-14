@@ -1,0 +1,28 @@
+
+Steps to publish site on Nginx server with ngrok
+
+
+Step 1 
+
+Run the ngrok application and copy the https link
+
+Step 2 
+
+update in angular environment.prod.ts file
+
+
+Step 3
+
+Run the build command the angular project
+
+Step 4
+
+Run the .net publish project
+
+Step 5
+
+Run the nginx server
+
+Step 6
+
+Visit the ngrok link in browser
