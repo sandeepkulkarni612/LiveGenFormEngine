@@ -16,6 +16,13 @@ namespace LiveGenFormEngineServer.UtilityHelper
         private string _sharedFilePath;
         private string _cloudDrive;
         private string _clientIcons;
+        private string _tempFilesPath;
+
+        private string _cloudDriveHost = string.Empty;
+        private string _cloudDrivePort = string.Empty;
+        private string _cloudDriveUserName = string.Empty;
+        private string _cloudDrivePassword = string.Empty;
+        private string _cloudDriveEncryptionKey = string.Empty;
         
 
         private string _imap;
@@ -46,8 +53,8 @@ namespace LiveGenFormEngineServer.UtilityHelper
         public AppSettingUtilityService(SqlConnectionService sqlConnectionService, DataConversionHelper dataConversionHelper)
         {
             _connectionString = sqlConnectionService.GetConnectionString();
-            GetAppSettingValues("1001");
             _dataConversionHelper = dataConversionHelper;
+            GetAppSettingValues("1001").GetAwaiter().GetResult();
 
         }
 
@@ -74,6 +81,36 @@ namespace LiveGenFormEngineServer.UtilityHelper
         public string GetCloudDrivePath()
         {
             return _cloudDrive;
+        }
+
+        public string GetTempFilesPath()
+        {
+            return _tempFilesPath;
+        }
+
+        public string GetCloudDriveHost()
+        {
+            return _cloudDriveHost;
+        }
+
+        public string GetCloudDrivePort()
+        {
+            return _cloudDrivePort;
+        }
+
+        public string GetCloudDriveUserName()
+        {
+            return _cloudDriveUserName;
+        }
+
+        public string GetCloudDrivePassword()
+        {
+            return _cloudDrivePassword;
+        }
+
+        public string GetCloudDriveEncryptionKey()
+        {
+            return _cloudDriveEncryptionKey;
         }
 
         //// Optional: Utility to combine path with file name
@@ -212,7 +249,7 @@ namespace LiveGenFormEngineServer.UtilityHelper
         //    // return dataList;
         //}
 
-        public async void GetAppSettingValues(string clientId)
+        public async Task GetAppSettingValues(string clientId)
         {
             List<Dictionary<string, object>> dataList;
 
@@ -234,7 +271,6 @@ namespace LiveGenFormEngineServer.UtilityHelper
             }
 
             InitializeSettings(dataList);
-            //return dataList;
         }
 
 
@@ -249,18 +285,42 @@ namespace LiveGenFormEngineServer.UtilityHelper
                 {
                     JObject fileUploadSettings = JObject.Parse(fileUploadJson);
 
-                    _fileUploadPath = fileUploadSettings["FileUploadPath"]?.ToString() + "/" ?? string.Empty;
+                    var siteUploadRootRaw = fileUploadSettings["SiteUploadFolderPath"]?.ToString() ?? string.Empty;
+                    _siteUploadFolderPath = EnsureTrailingSeparator(siteUploadRootRaw);
 
-                    _reportFilePath = fileUploadSettings["ReportFilePath"]?.ToString() + "/" ?? string.Empty;
+                    var fileUploadRaw = fileUploadSettings["FileUploadPath"]?.ToString() ?? string.Empty;
+                    _fileUploadPath = NormalizeStoragePath(fileUploadRaw, _siteUploadFolderPath, "UploadedFiles");
 
-                    _sharedFilePath = fileUploadSettings["SharedFilePath"]?.ToString() + "/" ?? string.Empty;
+                    var reportRaw = fileUploadSettings["ReportFilePath"]?.ToString() ?? string.Empty;
+                    _reportFilePath = NormalizeStoragePath(reportRaw, _siteUploadFolderPath, "ReportFiles");
 
-                    _siteUploadFolderPath = fileUploadSettings["SiteUploadFolderPath"]?.ToString() + "/" ?? string.Empty;
+                    var sharedRaw = fileUploadSettings["SharedFilePath"]?.ToString() ?? string.Empty;
+                    _sharedFilePath = NormalizeStoragePath(sharedRaw, _siteUploadFolderPath, "SharedFiles");
 
-                    _clientIcons = fileUploadSettings["ClientIcons"]?.ToString() + "/" ?? string.Empty;
+                    var clientIconsRaw = fileUploadSettings["ClientIcons"]?.ToString() ?? string.Empty;
+                    _clientIcons = NormalizeStoragePath(clientIconsRaw, _siteUploadFolderPath, "client_icons");
 
-                    _cloudDrive = fileUploadSettings["CloudDrive"]?.ToString() + "/" ?? string.Empty;
+                    var cloudDriveRaw = fileUploadSettings["CloudFileServer"]?.ToString() ?? string.Empty;
+                    _cloudDrive = NormalizeStoragePath(cloudDriveRaw, _siteUploadFolderPath, "cloud_file_server");
 
+                    var tempFilesRaw = fileUploadSettings["TempFiles"]?.ToString() ?? string.Empty;
+                    _tempFilesPath = NormalizeStoragePath(tempFilesRaw, _siteUploadFolderPath, "temp_files");
+
+                }
+
+                // Cloud Drive Settings (DB column: cloud_drive)
+                var cloudDriveJson = GetJsonStringValue(settingsDict, "CloudDrive");
+                if (!string.IsNullOrWhiteSpace(cloudDriveJson))
+                {
+                    JObject cloudDriveSettings = JObject.Parse(cloudDriveJson);
+
+                    _cloudDriveHost = cloudDriveSettings["Host"]?.ToString() ?? string.Empty;
+                    _cloudDrivePort = cloudDriveSettings["Port"]?.ToString() ?? string.Empty;
+                    _cloudDriveUserName = cloudDriveSettings["Username"]?.ToString()
+                                          ?? cloudDriveSettings["UserName"]?.ToString()
+                                          ?? string.Empty;
+                    _cloudDrivePassword = cloudDriveSettings["Password"]?.ToString() ?? string.Empty;
+                    _cloudDriveEncryptionKey = cloudDriveSettings["EncryptionKey"]?.ToString() ?? string.Empty;
                 }
 
 
@@ -271,18 +331,18 @@ namespace LiveGenFormEngineServer.UtilityHelper
                     JObject smtpSettings = JObject.Parse(smtpJson);
 
                     _imap = smtpSettings["Imap"]?.ToString() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(_imap))
+                    {
+                        Console.WriteLine("Warning: IMAP setting is missing in SmtpSettings JSON.");
+                        throw new Exception("IMAP settings are missing in AppSettingUtilityService. Please check your database SmtpSettings JSON.");
+                    }
 
-                    _bouncePort = smtpSettings["BouncePort"]?.ToString() ?? string.Empty;  //fileUploadConfiguration["SmtpSettings:"] ?? string.Empty;
-
-                    _host = smtpSettings["Host"]?.ToString() ?? string.Empty;  //fileUploadConfiguration["SmtpSettings:"] ?? string.Empty;
-
-                    _port = smtpSettings["Port"]?.ToString() ?? string.Empty;  //fileUploadConfiguration["SmtpSettings:"] ?? string.Empty;
-
-                    _userName = smtpSettings["UserName"]?.ToString() ?? string.Empty; // fileUploadConfiguration["SmtpSettings:"] ?? string.Empty;
-
-                    _password = smtpSettings["Password"]?.ToString() ?? string.Empty;  //fileUploadConfiguration["SmtpSettings:"] ?? string.Empty;
-
-                    _enableSsl = smtpSettings["EnableSsl"]?.ToString() ?? string.Empty; //fileUploadConfiguration["SmtpSettings:"] ?? string.Empty;
+                    _bouncePort = smtpSettings["BouncePort"]?.ToString() ?? string.Empty;
+                    _host = smtpSettings["Host"]?.ToString() ?? string.Empty;
+                    _port = smtpSettings["Port"]?.ToString() ?? string.Empty;
+                    _userName = smtpSettings["UserName"]?.ToString() ?? string.Empty;
+                    _password = smtpSettings["Password"]?.ToString() ?? string.Empty;
+                    _enableSsl = smtpSettings["EnableSsl"]?.ToString() ?? string.Empty;
                 }
 
                 // Adobe PDF Report Convert Settings
@@ -334,6 +394,107 @@ namespace LiveGenFormEngineServer.UtilityHelper
 
             }
         }
+
+        private static string NormalizeStoragePath(string configuredPath, string siteUploadRoot, string linuxFolderName)
+        {
+            if (string.IsNullOrWhiteSpace(configuredPath))
+            {
+                if (OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(siteUploadRoot))
+                {
+                    return string.Empty;
+                }
+
+                return EnsureTrailingSeparator(Path.Combine(siteUploadRoot, linuxFolderName));
+            }
+
+            var cleaned = configuredPath.Trim();
+
+            if (!OperatingSystem.IsWindows() && TryMapUncPathForLinux(cleaned, out var linuxMappedPath))
+            {
+                return EnsureTrailingSeparator(linuxMappedPath);
+            }
+
+            if (!OperatingSystem.IsWindows() && IsWindowsStylePath(cleaned) && !string.IsNullOrWhiteSpace(siteUploadRoot))
+            {
+                return EnsureTrailingSeparator(Path.Combine(siteUploadRoot, linuxFolderName));
+            }
+
+            return EnsureTrailingSeparator(cleaned);
+        }
+
+        private static bool IsWindowsStylePath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return false;
+            }
+
+            if (path.StartsWith("\\\\"))
+            {
+                return true;
+            }
+
+            return path.Length > 1 && path[1] == ':';
+        }
+
+        private static bool TryMapUncPathForLinux(string path, out string mappedPath)
+        {
+            mappedPath = string.Empty;
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return false;
+            }
+
+            var normalized = path.Replace('\\', '/');
+            if (!normalized.StartsWith("//"))
+            {
+                return false;
+            }
+
+            var segments = normalized.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (segments.Length < 2)
+            {
+                return false;
+            }
+
+            var mountRoot = Environment.GetEnvironmentVariable("LIVEGEN_UNC_MOUNT_ROOT");
+            if (string.IsNullOrWhiteSpace(mountRoot))
+            {
+                mountRoot = "/mnt";
+            }
+
+            mappedPath = Path.Combine(mountRoot, Path.Combine(segments));
+            return true;
+        }
+
+        private static string EnsureTrailingSeparator(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return string.Empty;
+            }
+
+            var trimmed = path.Trim().TrimEnd('/', '\\');
+            return trimmed + Path.DirectorySeparatorChar;
+        }
+
+        private static string GetJsonStringValue(Dictionary<string, object> settingsDict, string keyName)
+        {
+            if (settingsDict.TryGetValue(keyName, out var directValue) && directValue is string directJson)
+            {
+                return directJson;
+            }
+
+            foreach (var kvp in settingsDict)
+            {
+                if (string.Equals(kvp.Key, keyName, StringComparison.OrdinalIgnoreCase) && kvp.Value is string json)
+                {
+                    return json;
+                }
+            }
+
+            return string.Empty;
+        }
     }
 }
 
@@ -343,5 +504,5 @@ namespace LiveGenFormEngineServer.UtilityHelper
 //{      "Imap": "imap.gmail.com",      "BouncePort": 993,      "Host": "smtp.gmail.com",      "Port": 587,      "UserName": "livegenformengine@gmail.com",      "Password": "yqeo gazs bsuh jxuy",      "EnableSsl": true    }	
 //{ "JwtSecretKey": "shri-mahalaxmi-mata-prasnna-kolhapur",      "Issuer": "JwtIssuer",      "Audience": "JwtAudience",      "Subject": "JwtSubject"    }
 //{ "client_id": "ebbfccf6b2624274958404b660505edd",      "client_secret": "p8e-R4HGpjG4Nv8HgxamHHFNsrhU5O0PtBlk"    }
-//{ "SiteUploadFolderPath": "/var/www/clouduploads",      "FileUploadPath": "E:/CloudFileUploadStorage/UploadedFiles",      "ReportFilePath": "E:/CloudFileUploadStorage/ReportFiles",      "SharedFilePath": "E:/CloudFileUploadStorage/SharedFiles"    }
+//{ "SiteUploadFolderPath": "/var/www/clouduploads",      "FileUploadPath": "E:/CloudFileUploadStorage/UploadedFiles",      "ReportFilePath": "//192.168.0.64/LiveGenStorage/DB_Files/report_files",      "SharedFilePath": "E:/CloudFileUploadStorage/SharedFiles"    }
 

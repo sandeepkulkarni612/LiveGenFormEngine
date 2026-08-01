@@ -27,17 +27,21 @@ namespace LiveGenFormEngineServer.Services
 
         private readonly string _connectionString;
         private PgSqlQueryExecutor _pgSqlQueryExecutor;
+        private IHeaderTokenValidationService _headerTokenValidationService;
 
-        public CheckBoxListService(SqlConnectionService configuration, PgSqlQueryExecutor pgSqlQueryExecutor)
+        public CheckBoxListService(SqlConnectionService configuration, PgSqlQueryExecutor pgSqlQueryExecutor, IHeaderTokenValidationService headerTokenValidationService)
         {
             _connectionString = configuration.GetConnectionString();
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
+            _headerTokenValidationService = headerTokenValidationService;
         }
 
         public async Task<string> InsertCheckBoxList(CommonPayload commonPayload)
         {
             try
             {
+                commonPayload.LoginEmail = _headerTokenValidationService.GetUserEmail();
+
                 if (string.IsNullOrWhiteSpace(commonPayload.selectedItemList))
                     return "No checkbox items selected";
 
@@ -47,7 +51,7 @@ namespace LiveGenFormEngineServer.Services
                 // 1️⃣ Soft delete existing selections
                 string deleteSql = @"
                     UPDATE livegen.check_box_list_data
-                    SET is_delete = true,is_active = false
+                    SET is_delete = true,is_active = false,
                         updated_by = @updatedBy,
                         updated_date = CURRENT_TIMESTAMP
                     WHERE record_id_for_table_join = @recordId

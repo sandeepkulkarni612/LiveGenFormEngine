@@ -1,5 +1,6 @@
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
+using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
 using Npgsql;
 using System.Data;
@@ -18,10 +19,12 @@ namespace LiveGenFormEngineServer.Repositories
     public class FormGridSettingsRepository : IFormGridSettingsRepository
     {
         private readonly PgSqlQueryExecutor _pgSqlQueryExecutor;
+        private readonly IHeaderTokenValidationService _headerTokenValidationService;
 
-        public FormGridSettingsRepository(SqlConnectionService sqlConnectionService,PgSqlQueryExecutor pgSqlQueryExecutor)
+        public FormGridSettingsRepository(SqlConnectionService sqlConnectionService, PgSqlQueryExecutor pgSqlQueryExecutor, IHeaderTokenValidationService headerTokenValidationService)
         {
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
+            _headerTokenValidationService = headerTokenValidationService;
         }
 
         public async Task<List<Dictionary<string, object>>> GetFormGridInformationListRepository(string formCode)

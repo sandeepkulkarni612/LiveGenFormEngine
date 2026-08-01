@@ -29,10 +29,11 @@ namespace LiveGenFormEngineServer.Services
             _configuration = configuration;
         }
 
-        public string GenerateToken(string email, string userId)
+        public string GenerateToken(string email, string userId, string? userSchemaName = null, string? tenantCode = null, string? roleName = null)
         {
             try
             {
+                RefreshAppSettings();
 
                 // Create AppSettingUtilityService class instance to read JWT settings from DB or config
                 //var appSettingUtilityService = new AppSettingUtilityService(_sqlConnectionService, _dataConversionHelper);
@@ -54,12 +55,20 @@ namespace LiveGenFormEngineServer.Services
                 // 1) CREATE JWT CLAIMS
                 // -------------------------------------------------------
 
-                var claims = new[]
+                var claims = new List<Claim>
                 {
                     new Claim("UserId", userId),
-                    new Claim("UserEmail", email),
-                    new Claim("SecretKey", secretKey), 
+                    new Claim("UserEmail", email)
                 };
+
+                if (!string.IsNullOrWhiteSpace(userSchemaName))
+                    claims.Add(new Claim("UserSchemaName", userSchemaName));
+
+                if (!string.IsNullOrWhiteSpace(tenantCode))
+                    claims.Add(new Claim("TenantCode", tenantCode));
+
+                if (!string.IsNullOrWhiteSpace(roleName))
+                    claims.Add(new Claim("RoleName", roleName));
 
 
                 //JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
@@ -135,6 +144,7 @@ namespace LiveGenFormEngineServer.Services
         {
             try
             {
+                RefreshAppSettings();
                 //var appSettingUtilityService = appSettingUtilityService.GetAppSettingValues("1001");
 
                 string secretKey = _appSettingUtilityService.GetJwtSecretKey();
@@ -175,6 +185,90 @@ namespace LiveGenFormEngineServer.Services
             catch (Exception ex)
             {
                 return $"Internal server error: {ex.Message}";
+            }
+        }
+
+        public string GenerateTokenForMobileQrSecrateKey(string qrSecrateKey, string userEmail, string createdBy)
+        {
+            try
+            {
+                RefreshAppSettings();
+                string secretKey = _appSettingUtilityService.GetJwtSecretKey();
+                string issuer = _appSettingUtilityService.GetJwtIssuer();
+                string audience = _appSettingUtilityService.GetJwtAudience();
+                int sessionTime = _appSettingUtilityService.GetSessionTimeInMinute();
+
+                var claims = new[]
+                {
+                    new Claim("UserEmail", userEmail ?? string.Empty),
+                    new Claim("QrSecrateKey", qrSecrateKey ?? string.Empty),
+                    new Claim("CreatedBy", createdBy ?? string.Empty),
+                };
+
+                var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
+                var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+                var token = new JwtSecurityToken(
+                    issuer: issuer,
+                    audience: audience,
+                    claims: claims,
+                    expires: DateTime.UtcNow.AddMinutes(sessionTime),
+                    signingCredentials: creds
+                );
+
+                var tokenHandler = new JwtSecurityTokenHandler();
+                return tokenHandler.WriteToken(token);
+            }
+            catch (Exception ex)
+            {
+                return $"Internal server error: {ex.Message}";
+            }
+        }
+
+        public Dictionary<string, string> ValidateMobileQrSecrateToken(string token)
+        {
+            try
+            {
+                string secretKey = _appSettingUtilityService.GetJwtSecretKey();
+                string issuer = _appSettingUtilityService.GetJwtIssuer();
+                string audience = _appSettingUtilityService.GetJwtAudience();
+
+                var tokenHandler = new JwtSecurityTokenHandler();
+                var key = Encoding.UTF8.GetBytes(secretKey);
+
+                var validationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(key),
+                    ValidateIssuer = true,
+                    ValidIssuer = issuer,
+                    ValidateAudience = true,
+                    ValidAudience = audience,
+                    ValidateLifetime = true,
+                    ClockSkew = TimeSpan.Zero
+                };
+
+                var principal = tokenHandler.ValidateToken(token, validationParameters, out SecurityToken _);
+                var claims = principal.Claims.ToDictionary(c => c.Type, c => c.Value);
+
+                return new Dictionary<string, string>
+                {
+                    { "UserEmail", claims.ContainsKey("UserEmail") ? claims["UserEmail"] : "" },
+                    { "QrSecrateKey", claims.ContainsKey("QrSecrateKey") ? claims["QrSecrateKey"] : "" },
+                    { "CreatedBy", claims.ContainsKey("CreatedBy") ? claims["CreatedBy"] : "" }
+                };
+            }
+            catch (SecurityTokenExpiredException)
+            {
+                return new Dictionary<string, string> { { "Error", "Token has expired" } };
+            }
+            catch (SecurityTokenException ex)
+            {
+                return new Dictionary<string, string> { { "Error", $"Invalid token: {ex.Message}" } };
+            }
+            catch (Exception ex)
+            {
+                return new Dictionary<string, string> { { "Error", $"Internal error: {ex.Message}" } };
             }
         }
 
@@ -230,6 +324,12 @@ namespace LiveGenFormEngineServer.Services
             {
                 return new Dictionary<string, string> { { "Error", $"Internal error: {ex.Message}" } };
             }
+        }
+
+        private void RefreshAppSettings()
+        {
+            // App settings are cached in a singleton, so refresh before issuing a new JWT.
+            _appSettingUtilityService.GetAppSettingValues("1001").GetAwaiter().GetResult();
         }
 
 

@@ -34,8 +34,8 @@ namespace LiveGenFormEngineServer.Utilities
                 "request_complete_time",
                 "is_active",
                 "is_delete",
-                "created_by",
-                "created_date",
+                //"created_by",
+                //"created_date",
                 "updated_by",
                 "updated_date"
         };

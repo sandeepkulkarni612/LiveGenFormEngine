@@ -54,9 +54,7 @@ export class ToastrNotificationService {
         });
     }
 
-    singleLineToasterMessage(sendMeApiResultMessage: string): void {
-        debugger;
-        if (!sendMeApiResultMessage) {
+    singleLineToasterMessage(sendMeApiResultMessage: string): void {        if (!sendMeApiResultMessage) {
             return;
         }
         const messageType = sendMeApiResultMessage.toString().substring(0, sendMeApiResultMessage.lastIndexOf(':')).trim();

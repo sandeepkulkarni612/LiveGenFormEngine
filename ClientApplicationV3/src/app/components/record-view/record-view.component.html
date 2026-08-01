@@ -1,0 +1,265 @@
+﻿<!-- â”€â”€ Embedded mode: renders inline without modal shell â”€â”€ -->
+<ng-container *ngIf="embedded && show && record">
+	<ng-container *ngTemplateOutlet="rvTabNav"></ng-container>
+	<div class="py-3">
+		<ng-container *ngTemplateOutlet="rvTabContent"></ng-container>
+	</div>
+</ng-container>
+
+<!-- â”€â”€ Modal mode: full-screen draggable overlay â”€â”€ -->
+<div *ngIf="!embedded && show && record" class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 py-8" (click)="close()">
+	<div cdkDrag class="w-full max-w-6xl mx-4 my-auto overflow-hidden flex flex-col"
+		[ngClass]="formDesignCSS?.mainForm || 'bg-white rounded-2xl shadow-2xl'"
+		(click)="$event.stopPropagation()">
+		<div cdkDragHandle class="cursor-move select-none flex items-center justify-between gap-4"
+			[ngClass]="formDesignCSS?.formHeaderBackground">
+			<div class="min-w-0">
+				<h3 class="text-lg font-semibold truncate" [ngClass]="formDesignCSS?.formHeader">{{ formTitle || 'Record View' }}</h3>
+				<p class="text-xs text-gray-500 mt-0.5">Form Code: {{ formCode || '-' }} | Record ID: {{ recordId || '-' }}</p>
+			</div>
+			<div class="flex items-center gap-3">
+				<svg class="w-4 h-4 text-gray-400" fill="currentColor" viewBox="0 0 24 24" title="Drag to reposition">
+					<path
+						d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
+				</svg>
+				<button type="button"
+					class="w-9 h-9 rounded-full text-red-500 hover:text-gray-600 transition p-1 hover:bg-white/10"
+					(click)="close()"
+					aria-label="Close">
+					<i class="fa fa-times"></i>
+				</button>
+			</div>
+		</div>
+
+		<!-- Tab nav -->
+		<ng-container *ngTemplateOutlet="rvTabNav"></ng-container>
+
+		<!-- Body -->
+		<div class="px-5 py-5 max-h-[70vh] overflow-y-auto">
+		<ng-container *ngTemplateOutlet="rvTabContent"></ng-container>
+		</div>
+
+		<!-- Footer -->
+		<div class="px-5 py-4 border-t border-gray-200 bg-gray-50 rounded-b-2xl flex items-center justify-end">
+			<button type="button"
+							class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full"
+							  (click)="close()">
+				Close
+			</button>
+		</div>
+	</div>
+</div>
+
+<!-- â”€â”€ Shared tab-nav template â”€â”€ -->
+<ng-template #rvTabNav>
+	<div class="px-5 pt-4 pb-2 border-b border-gray-100 bg-white flex items-center gap-2">
+		<button type="button"
+						class="px-3 py-1.5 rounded-lg text-sm font-medium border transition"
+						[ngClass]="activeTab === 'details' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'"
+						(click)="setTab('details')">
+			Details ({{ totalDetailFields }})
+		</button>
+
+		<button *ngIf="hasMatrixTab"
+						type="button"
+						class="px-3 py-1.5 rounded-lg text-sm font-medium border transition"
+						[ngClass]="activeTab === 'matrix' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'"
+						(click)="setTab('matrix')">
+			Matrix ({{ matrixFields.length }})
+		</button>
+	</div>
+</ng-template>
+
+<!-- â”€â”€ Shared tab-content template â”€â”€ -->
+<ng-template #rvTabContent>
+	<div *ngIf="activeTab === 'details'" class="space-y-5">
+		<div *ngIf="regularFields.length > 0" class="space-y-4">
+			<div class="text-sm font-semibold text-gray-700">Main Parent Fields</div>
+			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+				<div *ngFor="let field of regularFields" class="rounded-lg border border-gray-200 p-3 bg-gray-50/50">
+					<div class="text-xs font-semibold text-gray-500 uppercase tracking-wide">{{ field.label }}</div>
+					<div class="capitalize mt-1 text-sm text-gray-800 wrap-break-word" [title]="formatValue(field.value)">
+						<ng-container *ngIf="!isImageValue(field.value) && !isUrlValue(field.value)">
+							{{ formatValue(field.value) }}
+						</ng-container>
+
+						<ng-container *ngIf="isImageValue(field.value)">
+							<img [src]="field.value" alt="{{ field.label }}" class="max-h-48 rounded border border-gray-200 bg-white" />
+						</ng-container>
+
+						<ng-container *ngIf="isUrlValue(field.value)">
+							<a [href]="field.value" target="_blank" rel="noopener" class="text-blue-600 hover:underline break-all">
+								{{ field.value }}
+							</a>
+						</ng-container>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div *ngIf="fileFields.length > 0" class="space-y-4">
+			<div class="text-sm font-semibold text-gray-700">Attached Files</div>
+
+			<div *ngFor="let fileField of fileFields" class="border border-gray-200 overflow-hidden">
+				<div class="px-4 py-2 bg-gray-300 border-b border-gray-200 text-sm font-medium text-gray-700">
+					{{ fileField.label }}
+				</div>
+
+				<div *ngIf="fileField.files.length; else noFiles" class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead class="bg-gray-50 text-gray-600">
+							<tr>
+								<th class="text-left px-3 py-2 font-medium">File Names</th>
+								<th *ngIf="isCommentType(fileField.schemaType)" class="text-left px-3 py-2 font-medium">Comment</th>
+								<th *ngIf="isExpiryType(fileField.schemaType)" class="text-left px-3 py-2 font-medium">From</th>
+								<th *ngIf="isExpiryType(fileField.schemaType)" class="text-left px-3 py-2 font-medium">To</th>
+								<th *ngIf="isRemarkType(fileField.schemaType)" class="text-left px-3 py-2 font-medium">Remark</th>
+								<th class="text-left px-3 py-2 font-medium w-36">Actions</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr *ngFor="let file of fileField.files" class="border-t border-gray-100">
+								<td class="px-3 py-2 text-gray-700 break-all">{{ file.name || '-' }}</td>
+								<td *ngIf="isCommentType(fileField.schemaType)" class="px-3 py-2 text-gray-700">{{ file.fileComment || '-' }}</td>
+								<td *ngIf="isExpiryType(fileField.schemaType)" class="px-3 py-2 text-gray-700">{{ formatDate(file.fromDate) }}</td>
+								<td *ngIf="isExpiryType(fileField.schemaType)" class="px-3 py-2 text-gray-700">{{ formatDate(file.toDate) }}</td>
+								<td *ngIf="isRemarkType(fileField.schemaType)" class="px-3 py-2 text-gray-700">{{ file.remarkNote || '-' }}</td>
+								<td class="px-3 py-2">
+									<div class="flex items-center gap-4 text-xs">
+										<a [href]="getViewLink(file.link)"
+											 target="_blank"
+											 rel="noopener"
+											 class="inline-flex items-center gap-1.5 text-green-600 hover:text-green-700"
+											 title="View">
+											<mat-icon class="w-4 h-4 text-xl">visibility</mat-icon>
+										</a>
+										<button type="button"
+												class="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-700"
+												(click)="copyFileLink(file.link)"
+												title="Share">
+											<mat-icon class="w-4 h-4 text-xl">share</mat-icon>
+										</button>
+										<a [href]="file.link"
+											 target="_blank"
+											 rel="noopener"
+											 class="inline-flex items-center gap-1.5 text-amber-600 hover:text-amber-700"
+											 title="Download">
+											<mat-icon class="w-4 h-4 text-2xl">download</mat-icon>
+										</a>
+									</div>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+
+				<ng-template #noFiles>
+					<div class="px-4 py-4 text-sm text-gray-500">No files available.</div>
+				</ng-template>
+			</div>
+		</div>
+
+		<div *ngIf="signatureFields.length > 0" class="space-y-4">
+			<div class="text-sm font-semibold text-gray-700">Signatures</div>
+
+			<div *ngFor="let signatureField of signatureFields" class="border border-gray-200 overflow-hidden">
+				<div class="px-4 py-2 bg-gray-300 border-b border-gray-200 text-sm font-medium text-gray-700">
+					{{ signatureField.label }}
+				</div>
+
+				<div class="px-4 py-3 bg-white">
+					<ng-container *ngIf="isImageValue(signatureField.value); else noSignaturePreview">
+						<img [src]="signatureField.value"
+							 alt="{{ signatureField.label }}"
+							 class="max-h-48 rounded border border-gray-200 bg-white" />
+					</ng-container>
+					<ng-template #noSignaturePreview>
+						<span class="text-sm text-gray-500">No signature preview available.</span>
+					</ng-template>
+				</div>
+			</div>
+		</div>
+
+		<div *ngIf="regularFields.length === 0 && nestedFields.length === 0 && fileFields.length === 0 && signatureFields.length === 0" class="text-sm text-gray-500">
+			No record details to display.
+		</div>
+
+		<div *ngIf="nestedFields.length > 0" class="space-y-4">
+			<div class="text-sm font-semibold text-gray-700">Nested Data</div>
+
+			<div *ngFor="let field of nestedFields" class="border-2 overflow-hidden rounded-lg" [ngClass]="getNestedDepthClasses(0)">
+				<div class="px-4 py-2 border-b border-current/20 text-sm font-semibold flex items-center gap-2" [ngClass]="getNestedHeadingClass(0)">
+					<span class="inline-block w-2 h-2 rounded-full shrink-0" [ngClass]="getNestedHeadingClass(0).replace('text-', 'bg-')"></span>
+					{{ field.label }}
+				</div>
+
+				<div class="px-4 py-3 bg-white/70">
+					<ng-container *ngTemplateOutlet="nestedValueTemplate; context: { value: field.value, level: 0 }"></ng-container>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div *ngIf="activeTab === 'matrix'" class="space-y-5">
+		<div *ngIf="matrixFields.length === 0" class="text-sm text-gray-500">No matrix data available.</div>
+
+		<div *ngFor="let field of matrixFields; trackBy: trackByKey" class="border border-gray-200 overflow-hidden">
+			<div class="px-4 py-2 bg-gray-200 border-b border-gray-200 text-sm font-medium text-gray-700">
+				{{ field.label }}
+			</div>
+
+			<div class="overflow-auto">
+				<table class="w-full text-sm border-collapse">
+					<thead class="bg-gray-50 text-gray-700">
+						<tr>
+							<th class="px-3 py-2 border border-gray-200 text-left font-medium">#</th>
+							<th *ngFor="let h of field.colHeaders" class="px-3 py-2 border border-gray-200 text-left font-medium">{{ h }}</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr *ngFor="let rowData of field.data; let r = index">
+							<td class="px-3 py-2 border border-gray-200 bg-gray-50 text-gray-600 font-medium">{{ field.rowHeaders[r] || ('Row ' + (r + 1)) }}</td>
+							<td *ngFor="let cell of rowData" class="px-3 py-2 border border-gray-200 text-gray-800">{{ formatMatrixCellValue(cell) }}</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+</ng-template>
+
+<ng-template #nestedValueTemplate let-value="value" let-level="level">
+	<div class="space-y-3" [ngClass]="level > 0 ? 'pl-4' : ''">
+		<ng-container *ngIf="isNestedPrimitive(value); else complexNestedValue">
+			<div class="text-sm text-gray-800 wrap-break-word">{{ nestedValueSummary(value) }}</div>
+		</ng-container>
+
+		<ng-template #complexNestedValue>
+			<ng-container *ngIf="getNestedValueKind(value) === 'array'; else objectNestedValue">
+				<div *ngIf="getVisibleNestedArrayItems(value).length === 0" class="text-sm text-gray-500">No items.</div>
+				<div *ngFor="let item of getVisibleNestedArrayItems(value)" class="rounded-md border-2 overflow-hidden" [ngClass]="getNestedDepthClasses(level + 1)">
+					<div class="px-3 py-2 border-b border-current/20 text-xs font-semibold flex items-center gap-2" [ngClass]="getNestedHeadingClass(level + 1)">
+						<span class="inline-block w-2 h-2 rounded-full shrink-0" [ngClass]="getNestedHeadingClass(level + 1).replace('text-', 'bg-')"></span>
+						Item {{ item.index + 1 }}
+					</div>
+					<div class="px-3 py-3 bg-white/70">
+						<ng-container *ngTemplateOutlet="nestedValueTemplate; context: { value: item.value, level: level + 1 }"></ng-container>
+					</div>
+				</div>
+			</ng-container>
+		</ng-template>
+
+		<ng-template #objectNestedValue>
+			<div *ngIf="getNestedEntries(value).length === 0" class="text-sm text-gray-500">No nested fields.</div>
+			<div *ngFor="let entry of getNestedEntries(value)" class="rounded-md border-2 overflow-hidden" [ngClass]="getNestedDepthClasses(level + 1)">
+				<div class="px-3 py-2 border-b border-current/20 text-xs font-semibold flex items-center gap-2" [ngClass]="getNestedHeadingClass(level + 1)">
+					<span class="inline-block w-2 h-2 rounded-full shrink-0" [ngClass]="getNestedHeadingClass(level + 1).replace('text-', 'bg-')"></span>
+					{{ entry.label }}
+				</div>
+				<div class="px-3 py-3 bg-white/70">
+					<ng-container *ngTemplateOutlet="nestedValueTemplate; context: { value: entry.value, level: level + 1 }"></ng-container>
+				</div>
+			</div>
+		</ng-template>
+	</div>
+</ng-template>

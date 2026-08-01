@@ -1,110 +1,1411 @@
-<div class="grid grid-cols-3 gap-6 p-6">
+﻿<div class="flex flex-col h-full bg-gray-50 overflow-hidden">
 
-  <!-- LEFT PANEL : CONTROLS -->
-
-  <div class="bg-gray-100 p-4 rounded">
-
-    <h2 class="text-xl font-bold mb-4">
-      Controls
-    </h2>
-
-    <div cdkDropList id="controlsList" [cdkDropListConnectedTo]="['formList']" class="space-y-4">
-
-      <div *ngFor="let group of controlGroups">
-
-        <h3 class="font-semibold text-gray-700">
-          {{group.title}}
-        </h3>
-
-        <div class="space-y-2 mt-2">
-
-          <div *ngFor="let control of group.fields" cdkDrag [cdkDragData]="control"
-            class="p-2 bg-white border rounded cursor-move hover:bg-blue-50">
-
-            {{control.icon}} {{control.label}}
-
-          </div>
-
-        </div>
-
-      </div>
-
+  <!-- ── Operation Progress Overlay ───────────────────────────────── -->
+  <div *ngIf="operationProgressMessage"
+    class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50">
+    <div class="bg-white rounded-2xl shadow-2xl px-12 py-9 flex flex-col items-center gap-5 min-w-80">
+      <svg class="animate-spin w-14 h-14 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+      </svg>
+      <p class="text-gray-700 font-semibold text-center text-base leading-snug">{{ operationProgressMessage }}</p>
+      <p class="text-gray-400 text-sm text-center">This may take a moment...</p>
     </div>
-
   </div>
 
+  <!-- ══════════════════ TOP HEADER BAR ══════════════════ -->
+  <div class="bg-white border-b border-gray-200 px-4 py-2.5 shadow-sm shrink-0">
+    <div class="flex items-center gap-3">
 
-  <!-- RIGHT PANEL : FORM BUILDER -->
-
-  <div class="col-span-2">
-
-    <h2 class="text-xl font-bold mb-4">
-      Form Designer
-    </h2>
-
-    <div cdkDropList id="formList" [cdkDropListData]="designedFields" [cdkDropListConnectedTo]="['controlsList']"
-      (cdkDropListDropped)="onDrop($event)" class="border-2 border-dashed min-h-[400px] p-4 rounded space-y-4">
-
-      <div *ngFor="let field of designedFields" cdkDrag class="bg-white p-4 border rounded">
-
-        <label class="font-semibold">
-          {{field.label}}
-        </label>
-
-
-        <!-- TEXT -->
-        <input *ngIf="field.type==='text'" type="text" class="border p-2 w-full" />
-
-        <!-- EMAIL -->
-        <input *ngIf="field.type==='email'" type="email" class="border p-2 w-full" />
-
-        <!-- PASSWORD -->
-        <input *ngIf="field.type==='password'" type="password" class="border p-2 w-full" />
-
-        <!-- TEXTAREA -->
-        <textarea *ngIf="field.type==='textarea'" class="border p-2 w-full"></textarea>
-
-        <!-- NUMBER -->
-        <input *ngIf="field.type==='number'" type="number" class="border p-2 w-full" />
-
-        <!-- DATE -->
-        <input *ngIf="field.type==='date'" type="date" class="border p-2 w-full" />
-
-        <!-- RANGE -->
-        <input *ngIf="field.type==='range'" type="range" [min]="field.min" [max]="field.max" class="w-full" />
-
-        <!-- SELECT -->
-        <select *ngIf="field.type==='select'" class="border p-2 w-full">
-          <option *ngFor="let opt of field.options">{{opt}}</option>
+      <!-- Load Existing Form -->
+      <div class="w-64 shrink-0">
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Load Form</label>
+        <select [(ngModel)]="selectedFormCode" (ngModelChange)="onSelectedFormChange()"
+          class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none bg-white"
+          [disabled]="isLoadingForms">
+          <option value="">Select Form</option>
+          <option *ngFor="let form of formsList" [value]="form.formCode">
+            {{ form.clientFormName || form.formCode }}
+          </option>
         </select>
+      </div>
 
+      <!-- Form Title -->
+      <div class="w-52 shrink-0">
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Form Title</label>
+        <input type="text" [(ngModel)]="formConfig.title" placeholder="Enter form title..."
+          class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" />
+      </div>
 
-        <!-- REPEATER PANEL -->
+      <!-- Form Description -->
+      <div class="flex-1 min-w-0">
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Form Description</label>
+        <input type="text" [(ngModel)]="formConfig.description" placeholder="Enter a short description..."
+          class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" />
+      </div>
 
-        <div *ngIf="field.type==='repeater'" class="border mt-4 p-4 bg-gray-50 rounded">
+      <!-- Generate JSON -->
+      <button (click)="generateJSON()"
+        class="flex items-center gap-1.5 px-3.5 py-1.5 mt-4 bg-gray-700 hover:bg-gray-800 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+        </svg>
+        Generate JSON
+      </button>
 
-          <h4 class="font-bold mb-3">
-            🔁 Child Form
-          </h4>
+      <!-- Open in AI Editor -->
+      <button (click)="openInAIEditor()"
+        class="flex items-center gap-1.5 px-3.5 py-1.5 mt-4 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+        Open in AI Editor
+      </button>
 
-          <div cdkDropList [cdkDropListData]="field.children" [cdkDropListConnectedTo]="['controlsList']"
-            (cdkDropListDropped)="dropChild($event, field)"
-            class="border-2 border-dashed p-4 min-h-[120px] rounded space-y-3">
+      <!-- Create Form -->
+      <button (click)="createFormOnly()" [disabled]="!!operationProgressMessage"
+        class="flex items-center gap-1.5 px-3.5 py-1.5 mt-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">
+        <svg *ngIf="!operationProgressMessage" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+        </svg>
+        <svg *ngIf="operationProgressMessage" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        {{ selectedFormCode ? 'Copy Form' : 'Create Form' }}
+      </button>
 
-            <div *ngFor="let child of field.children" cdkDrag class="bg-white border p-3 rounded">
+      <!-- Reset Designer -->
+      <button (click)="resetDesigner()"
+        class="flex items-center gap-1.5 px-3.5 py-1.5 mt-4 bg-slate-500 hover:bg-slate-600 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h11M9 21H3V10m18 4a9 9 0 11-9-9 9.75 9.75 0 016.74 2.74L21 10" />
+        </svg>
+        Reset
+      </button>
 
-              {{child.icon}} {{child.label}}
+      <!-- Update Form -->
+      <button (click)="updateSelectedForm()" [disabled]="!selectedFormCode || !!operationProgressMessage"
+        class="flex items-center gap-1.5 px-3.5 py-1.5 mt-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">
+        <svg *ngIf="!operationProgressMessage" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582M20 20v-5h-.581M4.582 9A8.001 8.001 0 0119.418 9M19.418 15A8.001 8.001 0 014.582 15" />
+        </svg>
+        <svg *ngIf="operationProgressMessage" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        Update Form
+      </button>
 
+      <!-- Delete Form -->
+      <button (click)="deleteSelectedForm()" [disabled]="!selectedFormCode || !!operationProgressMessage"
+        class="flex items-center gap-1.5 px-3.5 py-1.5 mt-4 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors shrink-0 disabled:opacity-50 disabled:cursor-not-allowed">
+        <svg *ngIf="!operationProgressMessage" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+        <svg *ngIf="operationProgressMessage" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+        </svg>
+        Delete Form
+      </button>
+
+      <!-- Preview Form -->
+      <button (click)="showPreview = true"
+        class="flex items-center gap-1.5 px-3.5 py-1.5 mt-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        </svg>
+        Preview Form
+      </button>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════ MAIN CONTENT ══════════════════ -->
+  <div class="flex flex-1 overflow-hidden">
+
+    <!-- ─── CENTER : Form Designer Canvas ─── -->
+    <div class="flex-1 overflow-y-auto p-6 bg-gray-50">
+
+      <h2 class="text-base font-semibold text-gray-700 mb-3 flex items-center gap-2">
+        <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0121 9.414V19a2 2 0 01-2 2z" />
+        </svg>
+        Form Designer
+      </h2>
+
+      <!-- Drop Zone -->
+      <div cdkDropList id="formList"
+        [cdkDropListData]="designedFields"
+        [cdkDropListConnectedTo]="['controlsList']"
+        (cdkDropListDropped)="dropRoot($event)"
+        class="border-2 border-dashed border-blue-300 min-h-105 p-4 rounded-xl bg-white space-y-3 transition-colors">
+
+        <!-- Empty State -->
+        <div *ngIf="designedFields.length === 0"
+          class="flex flex-col items-center justify-center py-20 text-gray-400 select-none">
+          <svg class="w-14 h-14 mb-3 text-gray-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+              d="M12 4v16m8-8H4" />
+          </svg>
+          <p class="text-sm font-medium text-gray-400">Drag fields here to build your form</p>
+          <p class="text-xs text-gray-300 mt-1">Controls are listed on the right panel</p>
+        </div>
+
+        <!-- Designed Fields -->
+        <div *ngFor="let field of designedFields; let i = index"
+          cdkDrag [cdkDragData]="field"
+          class="bg-white border border-gray-200 rounded-lg shadow-sm hover:shadow transition-shadow">
+
+          <!-- Field Header -->
+          <div class="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50 rounded-t-lg">
+            <div class="flex items-center gap-2 min-w-0">
+              <svg cdkDragHandle class="w-4 h-4 text-gray-400 cursor-grab shrink-0" fill="none"
+                stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M4 8h16M4 16h16" />
+              </svg>
+              <span class="font-medium text-gray-800 text-sm truncate">{{ field.label }}</span>
+              <span
+                class="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full shrink-0">{{ field.type }}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="max-w-40 truncate text-xs font-mono text-gray-500" [title]="field.name">{{ field.name }}</span>
+              <button (click)="editField(i)"
+                class="px-2.5 py-1 bg-amber-400 hover:bg-amber-500 text-white text-xs font-medium rounded transition-colors">
+                Edit
+              </button>
+              <button (click)="removeField(i)"
+                class="px-2.5 py-1 bg-red-500 hover:bg-red-600 text-white text-xs font-medium rounded transition-colors">
+                Remove
+              </button>
+            </div>
+          </div>
+
+          <!-- Field Preview -->
+          <div class="px-4 py-3">
+
+            <!-- TEXT -->
+            <input *ngIf="field.type==='text'" type="text" [placeholder]="field.placeholder || field.label"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+
+            <!-- EMAIL -->
+            <input *ngIf="field.type==='email'" type="email" [placeholder]="field.placeholder || 'email@example.com'"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+
+            <!-- PASSWORD -->
+            <input *ngIf="field.type==='password'" type="password" placeholder="••••••••"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+
+            <!-- URL -->
+            <input *ngIf="field.type==='url'" type="url" [placeholder]="field.placeholder || 'https://'"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+
+            <!-- PHONE -->
+            <input *ngIf="field.type==='tel'" type="tel" [placeholder]="field.placeholder || '+1 (555) 000-0000'"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+
+            <!-- NUMBER -->
+            <input *ngIf="field.type==='number'" type="number" [placeholder]="field.placeholder || ''"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+
+            <!-- DATE -->
+            <input *ngIf="field.type==='date'" type="date"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+
+            <!-- TIME -->
+            <input *ngIf="field.type==='time'" type="time"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+
+            <!-- DATE WITH TIME -->
+            <div *ngIf="field.type==='datetime'" class="flex gap-2">
+              <input type="date" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+              <input type="time" class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+            </div>
+
+            <!-- PHOTO WITH COMMENT -->
+            <div *ngIf="field.type==='photowithcomment'" class="space-y-2">
+              <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center bg-gray-50">
+                <p class="text-3xl mb-1">📸</p>
+                <p class="text-xs text-gray-500">Click to upload photo</p>
+              </div>
+              <textarea placeholder="Add comment..." rows="2" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none resize-none" readonly></textarea>
+            </div>
+
+            <!-- PHOTO WITH DOCUMENT EXPIRATION -->
+            <div *ngIf="field.type==='documentwithexpiration'" class="space-y-2">
+              <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center bg-gray-50">
+                <p class="text-3xl mb-1">📸</p>
+                <p class="text-xs text-gray-500">Click to upload photo</p>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1">From Date</label>
+                  <input type="date" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1">To Date</label>
+                  <input type="date" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+                </div>
+              </div>
+            </div>
+
+            <!-- DOCUMENT WITH EXPIRATION AND REMARK -->
+            <div *ngIf="field.type==='documentwithexpirationandremarknote'" class="space-y-2">
+              <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center bg-gray-50">
+                <p class="text-3xl mb-1">📄</p>
+                <p class="text-xs text-gray-500">Click to upload document</p>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1">From Date</label>
+                  <input type="date" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+                </div>
+                <div>
+                  <label class="block text-xs text-gray-500 mb-1">To Date</label>
+                  <input type="date" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+                </div>
+              </div>
+              <textarea placeholder="Remark / Notes" rows="2" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none resize-none" readonly></textarea>
+            </div>
+
+            <!-- TEXTAREA -->
+            <textarea *ngIf="field.type==='textarea'" rows="3" [placeholder]="field.placeholder || field.label"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none resize-none" readonly></textarea>
+
+            <!-- SELECT -->
+            <select *ngIf="field.type==='select'"
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none">
+              <option value="">-- Select --</option>
+              <option *ngFor="let opt of field.optionItems" [value]="opt.value">{{ opt.text }}</option>
+              <option *ngIf="!field.optionItems?.length" disabled class="text-gray-400">No options configured yet</option>
+            </select>
+
+            <!-- RADIO -->
+            <div *ngIf="field.type==='radio'" class="space-y-1 mt-1">
+              <label *ngFor="let opt of field.optionItems" class="flex items-center gap-2 text-sm text-gray-700">
+                <input type="radio" [name]="field.name" [value]="opt.value" /> {{ opt.text }}
+              </label>
+              <span *ngIf="!field.optionItems?.length" class="text-xs text-gray-400 italic">No options configured yet</span>
+            </div>
+
+            <!-- CHECKBOX -->
+            <label *ngIf="field.type==='checkbox'" class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+              <input type="checkbox" class="rounded w-4 h-4" /> {{ field.label }}
+            </label>
+
+            <!-- MULTISELECT -->
+            <select *ngIf="field.type==='multiselect'" multiple
+              class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none"
+              style="height:80px">
+              <option *ngFor="let opt of field.optionItems" [value]="opt.value">{{ opt.text }}</option>
+              <option *ngIf="!field.optionItems?.length" disabled>No options configured yet</option>
+            </select>
+
+            <!-- TOGGLE -->
+            <div *ngIf="field.type==='toggle'" class="flex items-center gap-3 mt-1">
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" class="sr-only peer" />
+                <div
+                  class="w-11 h-6 bg-gray-200 peer-focus:ring-2 rounded-full peer after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 peer-checked:after:translate-x-full">
+                </div>
+              </label>
+              <span class="text-sm text-gray-600">{{ field.label }}</span>
+            </div>
+
+            <!-- RANGE SLIDER -->
+            <div *ngIf="field.type==='range'" class="space-y-1">
+              <input type="range" [min]="field.min" [max]="field.max" class="w-full accent-blue-600" />
+              <div class="flex justify-between text-xs text-gray-400">
+                <span>{{ field.min ?? 0 }}</span>
+                <span>{{ field.max ?? 100 }}</span>
+              </div>
+            </div>
+
+            <!-- FILE UPLOAD -->
+            <input *ngIf="field.type==='file'" type="file" [attr.multiple]="field.multiple ? true : null"
+              class="w-full text-sm text-gray-500 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+
+            <!-- GPS LOCATION -->
+            <div *ngIf="field.type==='gps'" class="flex items-center gap-2">
+              <button type="button"
+                class="px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700 hover:bg-blue-100 transition-colors">
+                📍 Get Location
+              </button>
+              <span class="text-xs text-gray-400">Lat / Lng will appear here</span>
+            </div>
+
+            <!-- HIDDEN FIELD -->
+            <div *ngIf="field.type==='hidden'"
+              class="bg-yellow-50 border border-dashed border-yellow-300 px-3 py-2 rounded-lg text-xs text-yellow-700">
+              👁️ Hidden field — not visible to end users
+            </div>
+
+            <!-- ─── INPUT CONTROLS ─── -->
+
+            <!-- COLOR PICKER -->
+            <div *ngIf="field.type==='colorpicker'" class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-md border border-gray-300 bg-blue-500"></div>
+              <span class="text-sm text-gray-500 font-mono">#3b82f6</span>
+            </div>
+
+            <!-- CURRENCY -->
+            <div *ngIf="field.type==='currency'"
+              class="flex items-center border border-gray-200 rounded-lg overflow-hidden bg-gray-50">
+              <span class="px-3 py-2 bg-gray-100 text-gray-500 border-r border-gray-200 text-sm shrink-0">
+                {{ field.currencySymbol || '₹' }} {{ field.currencyType || 'INR' }}
+              </span>
+              <input type="number" placeholder="0.00" class="flex-1 px-3 py-2 bg-gray-50 text-sm outline-none" readonly />
+            </div>
+
+            <!-- OTP -->
+            <div *ngIf="field.type==='otp'" class="flex gap-2">
+              <div *ngFor="let _ of [].constructor(field.otpLength || 6)"
+                class="w-10 h-11 border-2 border-gray-300 rounded-lg bg-gray-50 flex items-center justify-center text-gray-300 text-lg font-bold">
+                ×
+              </div>
+            </div>
+
+            <!-- DURATION -->
+            <div *ngIf="field.type==='duration'" class="flex items-center gap-2">
+              <input type="text" value="00" placeholder="HH" class="w-14 text-center px-2 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+              <span class="text-gray-400 font-bold">:</span>
+              <input type="text" value="00" placeholder="MM" class="w-14 text-center px-2 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+              <span class="text-gray-400 font-bold">:</span>
+              <input type="text" value="00" placeholder="SS" class="w-14 text-center px-2 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+              <span class="text-xs text-gray-400">HH:MM:SS</span>
+            </div>
+
+            <!-- DATE RANGE -->
+            <div *ngIf="field.type==='daterange'" class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">From</label>
+                <input type="date" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">To</label>
+                <input type="date" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+              </div>
+            </div>
+
+            <!-- TAGS -->
+            <div *ngIf="field.type==='tags'">
+              <div class="flex flex-wrap gap-1.5 mb-2">
+                <span class="px-2.5 py-1 bg-blue-100 text-blue-700 rounded-full text-xs">sample</span>
+                <span class="px-2.5 py-1 bg-blue-100 text-blue-700 rounded-full text-xs">tag</span>
+              </div>
+              <div class="flex gap-2">
+                <input type="text" [placeholder]="field.placeholder || 'Add a tag...'"
+                  class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+                <button class="px-3 py-2 bg-blue-100 text-blue-600 rounded-lg text-xs" disabled>Add</button>
+              </div>
+            </div>
+
+            <!-- ─── SELECTION CONTROLS ─── -->
+
+            <!-- STAR RATING -->
+            <div *ngIf="field.type==='rating'" class="flex items-center gap-1">
+              <mat-icon *ngFor="let s of [1,2,3,4,5]"
+                [class.text-yellow-400]="s <= 3" [class.text-gray-300]="s > 3"
+                style="font-size:26px;width:26px;height:26px;line-height:26px;">star</mat-icon>
+              <span class="ml-1 text-sm text-gray-400">3 / 5</span>
+            </div>
+
+            <!-- BUTTON GROUP -->
+            <div *ngIf="field.type==='buttongroup'" class="flex flex-wrap gap-2">
+              <ng-container *ngIf="field.optionItems?.length; else defaultBtnGroup">
+                <button *ngFor="let opt of field.optionItems; let first = first" type="button"
+                  [class.bg-blue-500]="first" [class.text-white]="first"
+                  [class.bg-white]="!first" [class.text-gray-600]="!first"
+                  class="px-4 py-1.5 border rounded-full text-sm" disabled>{{ opt.text }}</button>
+              </ng-container>
+              <ng-template #defaultBtnGroup>
+                <button class="px-4 py-1.5 border rounded-full text-sm bg-blue-500 text-white" disabled>Option A</button>
+                <button class="px-4 py-1.5 border rounded-full text-sm bg-white text-gray-600" disabled>Option B</button>
+                <button class="px-4 py-1.5 border rounded-full text-sm bg-white text-gray-600" disabled>Option C</button>
+              </ng-template>
+            </div>
+
+            <!-- CARD SELECT -->
+            <div *ngIf="field.type==='cardselect'" class="grid grid-cols-3 gap-2">
+              <ng-container *ngIf="field.optionItems?.length; else defaultCards">
+                <div *ngFor="let opt of field.optionItems; let first = first"
+                  [class.ring-2]="first" [class.ring-blue-400]="first" [class.bg-blue-50]="first"
+                  class="flex flex-col items-center gap-1 p-3 border rounded-xl text-xs text-gray-600 cursor-default">
+                  <mat-icon *ngIf="opt.icon" class="text-blue-400" style="font-size:22px;width:22px;height:22px;line-height:22px;">{{ opt.icon }}</mat-icon>
+                  <span>{{ opt.text }}</span>
+                </div>
+              </ng-container>
+              <ng-template #defaultCards>
+                <div class="flex flex-col items-center gap-1 p-3 border rounded-xl text-xs text-gray-500 ring-2 ring-blue-400 bg-blue-50">
+                  <mat-icon class="text-blue-400" style="font-size:22px;width:22px;height:22px;line-height:22px;">star</mat-icon>
+                  <span>Card A</span>
+                </div>
+                <div class="flex flex-col items-center gap-1 p-3 border rounded-xl text-xs text-gray-500">
+                  <mat-icon class="text-gray-300" style="font-size:22px;width:22px;height:22px;line-height:22px;">favorite</mat-icon>
+                  <span>Card B</span>
+                </div>
+                <div class="flex flex-col items-center gap-1 p-3 border rounded-xl text-xs text-gray-500">
+                  <mat-icon class="text-gray-300" style="font-size:22px;width:22px;height:22px;line-height:22px;">bolt</mat-icon>
+                  <span>Card C</span>
+                </div>
+              </ng-template>
+            </div>
+
+            <!-- AUTOCOMPLETE -->
+            <div *ngIf="field.type==='autocomplete'" class="relative">
+              <input type="text" [placeholder]="field.placeholder || 'Type to search...'"
+                class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+              <div class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-sm text-xs text-gray-500 p-2 z-10">
+                <div class="py-1 px-2 bg-blue-50 rounded text-blue-700">Option 1</div>
+                <div class="py-1 px-2 text-gray-500">Option 2</div>
+              </div>
+            </div>
+
+            <!-- CASCADE SELECT -->
+            <div *ngIf="field.type==='cascadeselect'" class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">{{ field.parentLabel || 'Category' }}</label>
+                <select class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" disabled>
+                  <option>Select...</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">{{ field.childLabel || 'Sub-category' }}</label>
+                <select class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" disabled>
+                  <option>Select...</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- ─── SMART / COMPUTED CONTROLS ─── -->
+
+            <!-- FORMULA -->
+            <div *ngIf="field.type==='formula'"
+              class="flex items-center gap-2 px-3 py-2 bg-purple-50 border border-purple-200 rounded-lg">
+              <mat-icon class="text-purple-400 shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">calculate</mat-icon>
+              <span class="text-sm font-semibold text-purple-700">= computed value</span>
+            </div>
+
+            <!-- COUNTER -->
+            <div *ngIf="field.type==='counter'"
+              class="flex items-center gap-2 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg">
+              <mat-icon class="text-blue-400 shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">tag</mat-icon>
+              <span class="text-sm font-mono text-gray-600">{{ field.counterPrefix || '' }}001</span>
+            </div>
+
+            <!-- QR CODE DISPLAY -->
+            <div *ngIf="field.type==='qrcodedisplay'" class="flex flex-col items-center gap-2">
+              <div class="w-28 h-28 bg-gray-50 border-2 border-dashed border-gray-300 rounded-lg flex flex-col items-center justify-center gap-1">
+                <mat-icon class="text-gray-300" style="font-size:40px;width:40px;height:40px;line-height:40px;">qr_code</mat-icon>
+                <span class="text-xs text-gray-400">QR preview</span>
+              </div>
+            </div>
+
+            <!-- ─── LAYOUT / DISPLAY CONTROLS ─── -->
+
+            <!-- HEADING -->
+            <div *ngIf="field.type==='heading'" class="py-1">
+              <h3 class="text-base font-semibold text-gray-800 border-b border-gray-200 pb-1">{{ field.label }}</h3>
+              <p *ngIf="field.placeholder" class="text-xs text-gray-400 mt-0.5">{{ field.placeholder }}</p>
+            </div>
+
+            <!-- STATUS BADGE -->
+            <div *ngIf="field.type==='statusbadge'" class="flex flex-wrap gap-2">
+              <ng-container *ngIf="field.optionItems?.length; else defaultBadges">
+                <span *ngFor="let opt of field.optionItems; let first = first"
+                  [class.bg-yellow-100]="first" [class.text-yellow-700]="first"
+                  [class.border-yellow-300]="first" [class.bg-white]="!first" [class.text-gray-500]="!first"
+                  class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium border">
+                  {{ opt.text }}
+                </span>
+              </ng-container>
+              <ng-template #defaultBadges>
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-700 border border-yellow-300">Pending</span>
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-white text-gray-500 border">Approved</span>
+                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium bg-white text-gray-500 border">Rejected</span>
+              </ng-template>
+            </div>
+
+            <!-- MATRIX TABLE -->
+            <div *ngIf="field.type==='matrix'" class="overflow-x-auto">
+              <table class="border-collapse text-xs">
+                <thead>
+                  <tr>
+                    <th class="px-2 py-1 border border-gray-200 bg-gray-100"></th>
+                    <th *ngFor="let c of [].constructor(field.matrixCols || 3); let ci = index"
+                      class="px-2 py-1 border border-gray-200 bg-gray-100 text-gray-500 font-medium">Col {{ ci + 1 }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let r of [].constructor(field.matrixRows || 3); let ri = index">
+                    <td class="px-2 py-1 border border-gray-200 bg-gray-100 text-gray-500 font-medium">Row {{ ri + 1 }}</td>
+                    <td *ngFor="let c of [].constructor(field.matrixCols || 3)"
+                      class="px-2 py-1 border border-gray-200">
+                      <input type="text" class="w-14 text-center text-xs outline-none bg-transparent" placeholder="—" readonly />
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- PROGRESS BAR -->
+            <div *ngIf="field.type==='progressbar'" class="space-y-1">
+              <div class="flex justify-between text-xs text-gray-400">
+                <span>{{ field.progressLabel || 'Progress' }}</span>
+                <span>65%</span>
+              </div>
+              <div class="h-3 bg-gray-200 rounded-full overflow-hidden">
+                <div class="h-full w-[65%] bg-blue-500 rounded-full"></div>
+              </div>
+            </div>
+
+            <!-- ─── MEDIA CONTROLS ─── -->
+
+            <!-- VOICE INPUT -->
+            <div *ngIf="field.type==='voiceinput'" class="flex gap-2">
+              <textarea rows="2" [placeholder]="field.placeholder || 'Speak or type here...'"
+                class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none resize-none" readonly></textarea>
+              <div class="self-start p-2.5 rounded-full bg-blue-100 text-blue-500 shrink-0">
+                <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;">mic</mat-icon>
+              </div>
+            </div>
+
+            <!-- BARCODE SCANNER -->
+            <div *ngIf="field.type==='barcodescanner'" class="space-y-1.5">
+              <div class="flex gap-2">
+                <input type="text" [placeholder]="field.placeholder || 'Barcode / QR value'"
+                  class="flex-1 px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
+                <div class="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-100 text-blue-600 rounded-lg text-xs">
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">qr_code_scanner</mat-icon>
+                  Scan
+                </div>
+              </div>
+              <p class="text-xs text-gray-400">Enter manually or scan from camera / image</p>
+            </div>
+
+            <!-- WEBCAM PHOTO -->
+            <div *ngIf="field.type==='webcamphoto'"
+              class="border-2 border-dashed border-gray-300 rounded-lg p-5 text-center bg-gray-50">
+              <mat-icon class="text-gray-300 mx-auto" style="font-size:36px;width:36px;height:36px;line-height:36px;">photo_camera</mat-icon>
+              <p class="text-xs text-gray-400 mt-2">Click to open webcam and capture</p>
+            </div>
+
+            <!-- IMAGE ANNOTATION -->
+            <div *ngIf="field.type==='imageannotation'"
+              class="border-2 border-dashed border-gray-300 rounded-lg p-5 text-center bg-gray-50">
+              <mat-icon class="text-gray-300 mx-auto" style="font-size:36px;width:36px;height:36px;line-height:36px;">draw</mat-icon>
+              <p class="text-xs text-gray-400 mt-2">Upload an image to annotate</p>
+            </div>
+
+            <!-- SECTION / REPEATER : NESTED DROP ZONE -->
+            <div *ngIf="field.type==='section' || field.type==='repeater'" class="mt-3 border-t pt-3">
+              <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
+                {{ field.type === 'repeater' ? '🔁 Repeater Fields' : '📦 Section Fields' }}
+              </p>
+              <div [id]="'section_' + field.id" cdkDropList
+                [cdkDropListData]="field.fields"
+                [cdkDropListConnectedTo]="['controlsList', 'formList']"
+                (cdkDropListDropped)="dropInside($event, field)"
+                class="border-2 border-dashed border-purple-300 bg-purple-50 p-3 rounded-lg min-h-20 space-y-2 transition-all duration-200 hover:border-purple-400 hover:bg-purple-100/50">
+                <div *ngIf="!field.fields?.length" class="text-xs text-gray-400 text-center py-2 select-none">
+                  💾 Drop child fields here
+                </div>
+                <div *ngFor="let f of field.fields" cdkDrag [cdkDragData]="f">
+
+                  <!-- ── L2 regular field ── -->
+                  <div *ngIf="f.type !== 'section' && f.type !== 'repeater'"
+                    class="bg-white border border-gray-200 px-3 py-2 rounded-lg text-sm text-gray-700 flex items-center gap-2 cursor-grab">
+                    <span class="text-gray-400 text-xs">⠿</span>
+                    <span>{{ f.label }}</span>
+                    <span class="ml-auto text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">{{ f.type }}</span>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <span class="max-w-32 truncate text-xs font-mono text-gray-500" [title]="f.name">{{ f.name }}</span>
+                      <button (click)="editNestedField(f, field); $event.stopPropagation()"
+                        class="px-2 py-0.5 bg-amber-400 hover:bg-amber-500 text-white text-xs font-medium rounded">Edit</button>
+                      <button (click)="removeNestedField(f, field); $event.stopPropagation()"
+                        class="px-2 py-0.5 bg-red-500 hover:bg-red-600 text-white text-xs font-medium rounded">Remove</button>
+                    </div>
+                  </div>
+
+                  <!-- ── L2 sub-section / sub-repeater ── -->
+                  <div *ngIf="f.type === 'section' || f.type === 'repeater'"
+                    class="bg-white border border-purple-300 rounded-lg overflow-hidden cursor-grab">
+                    <div class="flex items-center gap-2 px-3 py-2 bg-purple-50 border-b border-purple-200">
+                      <span class="text-gray-400 text-xs">⠿</span>
+                      <span class="font-medium text-purple-800 text-sm">{{ f.label }}</span>
+                      <span class="ml-auto text-xs text-purple-600 bg-purple-100 px-1.5 py-0.5 rounded">{{ f.type }}</span>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <span class="max-w-32 truncate text-xs font-mono text-purple-600" [title]="f.name">{{ f.name }}</span>
+                        <button (click)="editNestedField(f, field); $event.stopPropagation()"
+                          class="px-2 py-0.5 bg-amber-400 hover:bg-amber-500 text-white text-xs font-medium rounded">Edit</button>
+                        <button (click)="removeNestedField(f, field); $event.stopPropagation()"
+                          class="px-2 py-0.5 bg-red-500 hover:bg-red-600 text-white text-xs font-medium rounded">Remove</button>
+                      </div>
+                    </div>
+                    <div *ngIf="f.fields?.length" class="px-3 py-2 space-y-1">
+                      <ng-container *ngFor="let ff of f.fields">
+
+                        <!-- ── L3 regular field ── -->
+                        <div *ngIf="ff.type !== 'section' && ff.type !== 'repeater'"
+                          class="flex items-center gap-2 px-2 py-1.5 bg-gray-50 border border-gray-100 rounded text-xs text-gray-700">
+                          <span class="text-gray-300 text-xs">⠿</span>
+                          <span>{{ ff.label }}</span>
+                          <span class="ml-auto text-xs text-gray-400 bg-white px-1 py-0.5 rounded border">{{ ff.type }}</span>
+                          <div class="flex items-center gap-1 shrink-0">
+                            <span class="max-w-28 truncate text-xs font-mono text-gray-500" [title]="ff.name">{{ ff.name }}</span>
+                            <button (click)="editNestedField(ff, f); $event.stopPropagation()"
+                              class="px-2 py-0.5 bg-amber-400 hover:bg-amber-500 text-white text-xs font-medium rounded">Edit</button>
+                            <button (click)="removeNestedField(ff, f); $event.stopPropagation()"
+                              class="px-2 py-0.5 bg-red-500 hover:bg-red-600 text-white text-xs font-medium rounded">Remove</button>
+                          </div>
+                        </div>
+
+                        <!-- ── L3 sub-section / sub-repeater ── -->
+                        <div *ngIf="ff.type === 'section' || ff.type === 'repeater'"
+                          class="border border-indigo-200 rounded-lg overflow-hidden">
+                          <div class="flex items-center gap-2 px-2 py-1.5 bg-indigo-50 border-b border-indigo-100">
+                            <span class="text-gray-400 text-xs">⠿</span>
+                            <span class="font-medium text-indigo-800 text-xs">{{ ff.label }}</span>
+                            <span class="ml-auto text-xs text-indigo-600 bg-indigo-100 px-1 py-0.5 rounded">{{ ff.type }}</span>
+                            <div class="flex items-center gap-1 shrink-0">
+                              <span class="max-w-28 truncate text-xs font-mono text-indigo-600" [title]="ff.name">{{ ff.name }}</span>
+                              <button (click)="editNestedField(ff, f); $event.stopPropagation()"
+                                class="px-2 py-0.5 bg-amber-400 hover:bg-amber-500 text-white text-xs font-medium rounded">Edit</button>
+                              <button (click)="removeNestedField(ff, f); $event.stopPropagation()"
+                                class="px-2 py-0.5 bg-red-500 hover:bg-red-600 text-white text-xs font-medium rounded">Remove</button>
+                            </div>
+                          </div>
+                          <div *ngIf="ff.fields?.length" class="px-2 py-1.5 space-y-1">
+                            <ng-container *ngFor="let fff of ff.fields">
+
+                              <!-- ── L4 regular field ── -->
+                              <div *ngIf="fff.type !== 'section' && fff.type !== 'repeater'"
+                                class="flex items-center gap-2 px-2 py-1 bg-gray-50 border border-gray-100 rounded text-xs text-gray-600">
+                                <span class="text-gray-300 text-xs">⠿</span>
+                                <span>{{ fff.label }}</span>
+                                <span class="ml-auto text-xs text-gray-400 bg-white px-1 py-0.5 rounded border">{{ fff.type }}</span>
+                                <div class="flex items-center gap-1 shrink-0">
+                                  <span class="max-w-24 truncate text-xs font-mono text-gray-500" [title]="fff.name">{{ fff.name }}</span>
+                                  <button (click)="editNestedField(fff, ff); $event.stopPropagation()"
+                                    class="px-2 py-0.5 bg-amber-400 hover:bg-amber-500 text-white text-xs font-medium rounded">Edit</button>
+                                  <button (click)="removeNestedField(fff, ff); $event.stopPropagation()"
+                                    class="px-2 py-0.5 bg-red-500 hover:bg-red-600 text-white text-xs font-medium rounded">Remove</button>
+                                </div>
+                              </div>
+
+                              <!-- ── L4 sub-section / sub-repeater ── -->
+                              <div *ngIf="fff.type === 'section' || fff.type === 'repeater'"
+                                class="border border-teal-200 rounded overflow-hidden">
+                                <div class="flex items-center gap-2 px-2 py-1 bg-teal-50 border-b border-teal-100">
+                                  <span class="text-gray-400 text-xs">⠿</span>
+                                  <span class="font-medium text-teal-800 text-xs">{{ fff.label }}</span>
+                                  <span class="ml-auto text-xs text-teal-600 bg-teal-100 px-1 py-0.5 rounded">{{ fff.type }}</span>
+                                  <div class="flex items-center gap-1 shrink-0">
+                                    <span class="max-w-24 truncate text-xs font-mono text-teal-600" [title]="fff.name">{{ fff.name }}</span>
+                                    <button (click)="editNestedField(fff, ff); $event.stopPropagation()"
+                                      class="px-2 py-0.5 bg-amber-400 hover:bg-amber-500 text-white text-xs font-medium rounded">Edit</button>
+                                    <button (click)="removeNestedField(fff, ff); $event.stopPropagation()"
+                                      class="px-2 py-0.5 bg-red-500 hover:bg-red-600 text-white text-xs font-medium rounded">Remove</button>
+                                  </div>
+                                </div>
+                                <div *ngIf="fff.fields?.length" class="px-2 py-1 space-y-1">
+                                  <div *ngFor="let ffff of fff.fields"
+                                    class="flex items-center gap-2 px-2 py-1 bg-gray-50 border border-gray-100 rounded text-xs text-gray-500">
+                                    <span class="text-gray-300 text-xs">⠿</span>
+                                    <span>{{ ffff.label }}</span>
+                                    <span class="ml-auto text-xs text-gray-400 bg-white px-1 py-0.5 rounded border">{{ ffff.type }}</span>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                      <span class="max-w-20 truncate text-xs font-mono text-gray-500" [title]="ffff.name">{{ ffff.name }}</span>
+                                      <button (click)="editNestedField(ffff, fff); $event.stopPropagation()"
+                                        class="px-2 py-0.5 bg-amber-400 hover:bg-amber-500 text-white text-xs font-medium rounded">Edit</button>
+                                      <button (click)="removeNestedField(ffff, fff); $event.stopPropagation()"
+                                        class="px-2 py-0.5 bg-red-500 hover:bg-red-600 text-white text-xs font-medium rounded">Remove</button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+
+                            </ng-container>
+                          </div>
+                        </div>
+
+                      </ng-container>
+                    </div>
+                  </div>
+
+                </div>
+              </div>
             </div>
 
           </div>
-
         </div>
 
+      </div>
+    </div>
+
+    <!-- ─── RIGHT SIDEBAR : Controls Panel ─── -->
+    <div class="w-2/9 bg-white border-l border-gray-200 flex flex-col shrink-0 overflow-hidden shadow-inner">
+
+      <!-- Sidebar Header -->
+      <div class="px-4 py-3 border-b border-gray-200 bg-gray-50 shrink-0">
+        <h3 class="text-sm font-semibold text-gray-800">Controls</h3>
+        <p class="text-xs text-gray-400 mt-0.5">Drag to add to form</p>
+      </div>
+
+      <!-- Controls List (scrollable) -->
+      <div class="flex-1 overflow-y-auto px-3 py-3">
+        <div cdkDropList id="controlsList"
+          [cdkDropListConnectedTo]="allConnectedDropLists"
+          class="space-y-4">
+
+          <div *ngFor="let group of controlGroups">
+            <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 px-1">
+              {{ group.title }}
+            </p>
+            <div class="space-y-1">
+              <div *ngFor="let control of group.fields"
+                cdkDrag [cdkDragData]="control"  [ngClass]="{'hidden': control.type === 'section' || control.type === 'repeater'}"
+                class="flex items-center gap-2.5 px-3 py-2 bg-sky-50 border border-sky-100 rounded-lg cursor-grab hover:bg-sky-100 hover:border-sky-300 active:opacity-75 transition-colors text-sm text-gray-700 select-none">
+                <mat-icon class="text-blue-500 shrink-0 hidden" style="font-size:18px;width:18px;height:18px;line-height:18px;">{{ control.icon }}</mat-icon>
+                <span class="text-xs font-medium">{{ control.label }}</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
       </div>
 
     </div>
 
   </div>
 
+</div>
+
+
+<!-- ══════════════════ DELETE CONFIRMATION MODAL ══════════════════ -->
+<div *ngIf="showDeleteConfirmModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50" (click)="cancelDeleteForm()">
+  <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4" (click)="$event.stopPropagation()">
+    <div class="flex flex-col items-center text-center gap-4">
+      <div class="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center">
+        <svg class="w-7 h-7 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      </div>
+      <div>
+        <h3 class="text-base font-bold text-gray-800 mb-1">Delete Form?</h3>
+        <p class="text-sm text-gray-500">
+          Are you sure you want to delete<br>
+          <span class="font-semibold text-gray-700 break-all">"{{ formConfig.title || selectedFormCode }}"</span>?
+        </p>
+        <p class="text-xs text-gray-400 mt-2">This action cannot be undone.</p>
+      </div>
+      <div class="flex gap-3 w-full">
+        <button (click)="cancelDeleteForm()"
+          class="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-200 transition">
+          Cancel
+        </button>
+        <button (click)="confirmDeleteForm()"
+          class="flex-1 py-2.5 bg-red-500 text-white rounded-xl text-sm font-medium hover:bg-red-600 transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════ JSON POPUP MODAL ══════════════════ -->
+<div *ngIf="showJsonModal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+  <div class="bg-gray-900 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[85vh]">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-700 shrink-0">
+      <div>
+        <h3 class="text-base font-bold text-white">Generated JSON</h3>
+        <p class="text-xs text-gray-400 mt-0.5">{{ formConfig.title || 'Untitled Form' }}</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- Copy button -->
+        <button (click)="copyJSON()"
+          class="flex items-center gap-1.5 px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-200 text-xs font-medium rounded-lg transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          {{ jsonCopied ? 'Copied!' : 'Copy' }}
+        </button>
+        <!-- Close -->
+        <button (click)="showJsonModal = false"
+          class="w-8 h-8 flex items-center justify-center bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-lg transition-colors text-lg font-bold leading-none">
+          &times;
+        </button>
+      </div>
+    </div>
+
+    <!-- JSON Body -->
+    <div class="flex-1 overflow-y-auto p-4">
+      <pre class="text-green-400 text-xs font-mono whitespace-pre-wrap break-all leading-relaxed">{{ generatedJSON | json }}</pre>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ══════════════════ PREVIEW FORM MODAL ══════════════════ -->
+<div *ngIf="showPreview" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+  <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100 shrink-0">
+      <div>
+        <h3 class="text-base font-bold text-gray-800">{{ formConfig.title || 'Untitled Form' }}</h3>
+        <p *ngIf="formConfig.description" class="text-sm text-gray-500 mt-0.5">{{ formConfig.description }}</p>
+      </div>
+      <button (click)="showPreview = false"
+        class="w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-500 rounded-lg transition-colors text-lg font-bold leading-none">
+        &times;
+      </button>
+    </div>
+
+    <!-- Form Preview Body -->
+    <div class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+
+      <ng-container *ngFor="let field of designedFields">
+
+        <!-- Label + Required marker -->
+        <div *ngIf="field.isVisible !== false" class="space-y-1">
+          <label class="block text-sm font-medium text-gray-700">
+            {{ field.label }}
+            <span *ngIf="field.isRequired" class="text-red-500 ml-0.5">*</span>
+          </label>
+
+          <!-- TEXT / EMAIL / PASSWORD / URL / TEL / NUMBER / DATE / TIME -->
+          <input *ngIf="['text','email','password','url','tel','number','date','time'].includes(field.type)"
+            [type]="field.type" [placeholder]="field.placeholder || field.label"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+
+          <!-- TEXTAREA -->
+          <textarea *ngIf="field.type==='textarea'" rows="3" [placeholder]="field.placeholder || field.label"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+
+          <!-- SELECT -->
+          <select *ngIf="field.type==='select'"
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+            <option value="">-- Select --</option>
+            <option *ngFor="let opt of field.optionItems" [value]="opt.value">{{ opt.text }}</option>
+          </select>
+
+          <!-- MULTISELECT -->
+          <select *ngIf="field.type==='multiselect'" multiple
+            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" style="height:90px">
+            <option *ngFor="let opt of field.optionItems" [value]="opt.value">{{ opt.text }}</option>
+          </select>
+
+          <!-- RADIO -->
+          <div *ngIf="field.type==='radio'" class="space-y-1.5">
+            <label *ngFor="let opt of field.optionItems" class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+              <input type="radio" [name]="field.name" [value]="opt.value" class="accent-blue-600" /> {{ opt.text }}
+            </label>
+          </div>
+
+          <!-- CHECKBOX -->
+          <label *ngIf="field.type==='checkbox'" class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+            <input type="checkbox" class="w-4 h-4 rounded accent-blue-600" /> {{ field.label }}
+          </label>
+
+          <!-- TOGGLE -->
+          <div *ngIf="field.type==='toggle'" class="flex items-center gap-3">
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input type="checkbox" class="sr-only peer" />
+              <div class="w-11 h-6 bg-gray-200 rounded-full peer after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 peer-checked:after:translate-x-full"></div>
+            </label>
+            <span class="text-sm text-gray-600">{{ field.label }}</span>
+          </div>
+
+          <!-- RANGE -->
+          <div *ngIf="field.type==='range'" class="space-y-1">
+            <input type="range" [min]="field.min" [max]="field.max" class="w-full accent-blue-600" />
+            <div class="flex justify-between text-xs text-gray-400">
+              <span>{{ field.min ?? 0 }}</span><span>{{ field.max ?? 100 }}</span>
+            </div>
+          </div>
+
+          <!-- FILE -->
+          <input *ngIf="field.type==='file'" type="file" [attr.multiple]="field.multiple ? true : null"
+            class="w-full text-sm text-gray-500 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+
+          <!-- PHOTO WITH COMMENT -->
+          <div *ngIf="field.type==='photowithcomment'" class="space-y-2">
+            <input type="file"
+              class="w-full text-sm text-gray-500 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+            <textarea rows="2" placeholder="Add comment..."
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+          </div>
+
+          <!-- DOCUMENT WITH EXPIRATION -->
+          <div *ngIf="field.type==='documentwithexpiration'" class="space-y-2">
+            <input type="file"
+              class="w-full text-sm text-gray-500 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="date"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+              <input type="date"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          </div>
+
+          <!-- DOCUMENT WITH EXPIRATION AND REMARK -->
+          <div *ngIf="field.type==='documentwithexpirationandremarknote'" class="space-y-2">
+            <input type="file"
+              class="w-full text-sm text-gray-500 file:mr-4 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="date"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+              <input type="date"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <textarea rows="2" placeholder="Remark / Notes"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+          </div>
+
+          <!-- Required error stub -->
+          <p *ngIf="field.isRequired" class="text-xs text-red-400 hidden">{{ field.errorMessage }}</p>
+        </div>
+
+      </ng-container>
+
+      <div *ngIf="designedFields.length === 0" class="text-center text-gray-400 py-12 text-sm">
+        No fields added yet. Close and drag some controls onto the canvas.
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="px-6 py-4 border-t border-gray-100 shrink-0 flex justify-end gap-2">
+      <button type="button" (click)="showPreview = false"
+        class="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold rounded-lg transition-colors">
+        Close
+      </button>
+      <button type="button"
+        class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors">
+        Submit
+      </button>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ══════════════════ EDIT FIELD MODAL ══════════════════ -->
+<div *ngIf="editing" class="edit-field-modal-boundary fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+  <div cdkDrag cdkDragBoundary=".edit-field-modal-boundary"
+    class="bg-white w-full max-w-md rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
+
+    <!-- Modal Header -->
+    <div cdkDragHandle
+      class="px-6 pt-6 pb-4 border-b border-gray-100 shrink-0 cursor-move select-none bg-gradient-to-r from-blue-400 to-blue-100">
+     <div class="flex items-center justify-between">
+        <!-- Left Section -->
+        <div class="flex items-center gap-4 min-w-0">
+          <!-- Drag -->
+          <button class="w-10 h-10 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition flex items-center justify-center">
+            <mat-icon class="text-slate-500">
+              drag_indicator
+            </mat-icon>
+          </button>
+
+          <!-- Content -->
+          <div class="min-w-0">
+            <div class="flex items-center gap-3 flex-wrap">
+              <h2 class="text-xl font-semibold text-slate-800">
+                Edit Field
+              </h2>
+
+              <span *ngIf="editData.type" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-indigo-100 text-indigo-700">
+                {{ editData.type }}
+              </span>
+            </div>
+
+            <div class="mt-2 flex items-center gap-2 text-sm text-slate-500">
+              <span class="font-medium text-slate-700"> Field: </span>
+              <span *ngIf="editData.name" [title]="editData.name" class="truncate max-w-xs font-mono">
+                {{ editData.name }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right -->
+        <div class="flex items-center gap-2 text-xs text-slate-500">
+          <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse">
+          </span>
+          Editing
+        </div>
+      </div>
+    </div>
+
+    <!-- Scrollable Body -->
+    <div class="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+
+      <!-- Label -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Label</label>
+        <input [(ngModel)]="editData.label"
+          (ngModelChange)="onLabelChange($event)"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+      </div>
+
+      <!-- Field Name (auto-updated, still editable) -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+          Field Name
+          <span class="normal-case font-normal text-gray-400 ml-1" *ngIf="!(selectedFormCode && selectedFormRecordId)">(auto-synced from label)</span>
+          <span class="normal-case font-normal text-gray-400 ml-1" *ngIf="selectedFormCode && selectedFormRecordId">(locked for loaded forms)</span>
+        </label>
+        <input [(ngModel)]="editData.name" (ngModelChange)="editData.name = ($event || '').toLowerCase()"
+          [disabled]="selectedFormCode && selectedFormRecordId"
+          class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 focus:ring-2 focus:ring-blue-500 outline-none font-mono disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed" />
+      </div>
+
+      <!-- Data Type -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Data Type</label>
+        <select [(ngModel)]="editData.dataType"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+          <option value="">-- Select data type --</option>
+          <option *ngFor="let dt of dataTypes" [value]="dt.value">{{ dt.label }}</option>
+        </select>
+      </div>
+
+      <!-- Currency Type -->
+      <div *ngIf="normalizeControlType(editData.type) === 'currency'">
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Currency Type</label>
+        <select [(ngModel)]="editData.currencyType" (ngModelChange)="onCurrencyTypeChange($event)"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+          <option *ngFor="let currency of currencyOptions" [value]="currency.code">
+            {{ currency.code }} - {{ currency.name }} ({{ currency.symbol }})
+          </option>
+        </select>
+      </div>
+
+      <!-- Regex Pattern (text, email, url, tel, textarea only) -->
+      <div *ngIf="isRegexType(editData.type)">
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Regex Pattern</label>
+        <select [(ngModel)]="editData.regexPattern"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+          <option *ngFor="let rx of regexOptions" [value]="rx.value">{{ rx.label }}</option>
+        </select>
+        <div *ngIf="editData.regexPattern === '__custom__'" class="mt-2">
+          <input [(ngModel)]="editData.customRegex" placeholder="Enter custom regex pattern..."
+            class="w-full px-3 py-2 border border-blue-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
+        </div>
+        <p *ngIf="editData.regexPattern && editData.regexPattern !== '__custom__'" class="mt-1.5 text-xs text-gray-400 font-mono truncate">
+          {{ editData.regexPattern }}
+        </p>
+      </div>
+
+      <!-- Placeholder (input types only) -->
+      <div *ngIf="isInputType(editData.type)">
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Placeholder</label>
+        <input [(ngModel)]="editData.placeholder" placeholder="Enter placeholder text..."
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+      </div>
+
+      <!-- Default Value -->
+      <div *ngIf="editData.type !== 'section' && editData.type !== 'repeater' && editData.type !== 'file' && editData.type !== 'gps'">
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Default Value</label>
+        <input [(ngModel)]="editData.value" placeholder="Enter default value..."
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+      </div>
+
+      <!-- Error Message -->
+      <div>
+        <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+          Error Message
+          <span class="normal-case font-normal text-gray-400 ml-1">(shown on validation failure)</span>
+        </label>
+        <input [(ngModel)]="editData.errorMessage" placeholder="e.g. This field is required"
+          class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+      </div>
+
+      <!-- Options (select / multiselect / radio) -->
+      <div *ngIf="isOptionsType(editData.type)" class="border border-gray-200 rounded-xl overflow-hidden">
+        <div class="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-600 uppercase tracking-wide flex-1">Options</span>
+          <div class="flex rounded-lg overflow-hidden border border-gray-200 text-xs font-medium">
+            <button type="button"
+              [class.bg-blue-600]="editData.optionSource === 'manual'"
+              [class.text-white]="editData.optionSource === 'manual'"
+              [class.bg-white]="editData.optionSource !== 'manual'"
+              [class.text-gray-600]="editData.optionSource !== 'manual'"
+              (click)="onOptionSourceChange('manual')"
+              class="px-3 py-1 transition-colors">Manual</button>
+            <button type="button"
+              [class.bg-blue-600]="editData.optionSource === 'api'"
+              [class.text-white]="editData.optionSource === 'api'"
+              [class.bg-white]="editData.optionSource !== 'api'"
+              [class.text-gray-600]="editData.optionSource !== 'api'"
+              (click)="onOptionSourceChange('api')"
+              class="px-3 py-1 transition-colors border-l border-gray-200">API URL</button>
+            <button type="button"
+              [class.bg-blue-600]="editData.optionSource === 'form'"
+              [class.text-white]="editData.optionSource === 'form'"
+              [class.bg-white]="editData.optionSource !== 'form'"
+              [class.text-gray-600]="editData.optionSource !== 'form'"
+              (click)="onOptionSourceChange('form')"
+              class="px-3 py-1 transition-colors border-l border-gray-200">Form Columns</button>
+          </div>
+        </div>
+
+        <!-- Manual Options -->
+        <div *ngIf="editData.optionSource === 'manual'" class="p-3 space-y-2">
+          <div class="grid grid-cols-[1fr_1fr_28px] gap-2 px-1">
+            <span class="text-xs font-semibold text-gray-400 uppercase">Display Text</span>
+            <span class="text-xs font-semibold text-gray-400 uppercase">Value</span>
+            <span></span>
+          </div>
+          <div *ngFor="let opt of editData.optionItems; let i = index"
+            class="grid grid-cols-[1fr_1fr_28px] gap-2 items-center">
+            <input [(ngModel)]="opt.text" placeholder="Label..."
+              class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none" />
+            <input [(ngModel)]="opt.value" placeholder="value..."
+              class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none font-mono" />
+            <button type="button" (click)="removeOption(i)"
+              class="w-7 h-7 flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-colors font-bold text-base leading-none">
+              ×
+            </button>
+          </div>
+          <div *ngIf="!editData.optionItems?.length"
+            class="text-xs text-gray-400 italic text-center py-2">No options yet</div>
+          <button type="button" (click)="addOption()"
+            class="w-full py-1.5 text-xs font-semibold text-blue-600 border border-dashed border-blue-300 rounded-lg hover:bg-blue-50 transition-colors">
+            + Add Option
+          </button>
+        </div>
+
+        <!-- API Source -->
+        <div *ngIf="editData.optionSource === 'api'" class="p-3 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">API URL</label>
+            <input [(ngModel)]="editData.optionApiUrl" placeholder="https://api.example.com/options"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Text Field Key</label>
+              <input [(ngModel)]="editData.optionTextKey" placeholder="e.g. name"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Value Field Key</label>
+              <input [(ngModel)]="editData.optionValueKey" placeholder="e.g. id"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          </div>
+          <p class="text-xs text-gray-400">API must return a JSON array. Specify keys for display text and value.</p>
+        </div>
+
+        <!-- Form Source -->
+        <div *ngIf="editData.optionSource === 'form'" class="p-3 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Source Form</label>
+            <select [(ngModel)]="editData.optionFormCode" (ngModelChange)="onOptionFormChange($event)"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+              <option value="">Select Form</option>
+              <option *ngFor="let form of formsList" [value]="form.formCode">
+                {{ form.clientFormName || form.formCode }}
+              </option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Text Column</label>
+              <select [(ngModel)]="editData.optionFormTextColumn"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                [disabled]="isLoadingOptionFormColumns || !editData.optionFormCode">
+                <option value="">Select Column</option>
+                <option *ngFor="let col of optionFormColumns" [value]="col.value">{{ col.label }}</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="text-xs text-gray-400">Value field is fixed to id.</p>
+
+          <button type="button" (click)="generateOptionsFromSelectedForm()" [disabled]="isGeneratingFormOptions"
+            class="w-full py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+            {{ isGeneratingFormOptions ? 'Loading Options...' : 'Load Options From Form' }}
+          </button>
+
+          <p class="text-xs text-gray-400">Manual options are preserved. Loading from form replaces only the current option list.</p>
+        </div>
+      </div>
+
+      <!-- Options (cardselect/card) -->
+      <div *ngIf="isCardOptionsType(editData.type)" class="border border-gray-200 rounded-xl overflow-hidden">
+        <div class="bg-gray-50 px-4 py-2.5 border-b border-gray-200 flex items-center gap-2">
+          <span class="text-xs font-semibold text-gray-600 uppercase tracking-wide flex-1">Cards</span>
+          <div class="flex rounded-lg overflow-hidden border border-gray-200 text-xs font-medium">
+            <button type="button"
+              [class.bg-blue-600]="editData.optionSource === 'manual'"
+              [class.text-white]="editData.optionSource === 'manual'"
+              [class.bg-white]="editData.optionSource !== 'manual'"
+              [class.text-gray-600]="editData.optionSource !== 'manual'"
+              (click)="onOptionSourceChange('manual')"
+              class="px-3 py-1 transition-colors">Manual</button>
+            <button type="button"
+              [class.bg-blue-600]="editData.optionSource === 'form'"
+              [class.text-white]="editData.optionSource === 'form'"
+              [class.bg-white]="editData.optionSource !== 'form'"
+              [class.text-gray-600]="editData.optionSource !== 'form'"
+              (click)="onOptionSourceChange('form')"
+              class="px-3 py-1 transition-colors border-l border-gray-200">Form Columns</button>
+          </div>
+        </div>
+
+        <div *ngIf="editData.optionSource === 'manual'" class="p-3 space-y-2">
+          <div class="grid grid-cols-[1fr_1fr_1fr_28px] gap-2 px-1">
+            <span class="text-xs font-semibold text-gray-400 uppercase">Label</span>
+            <span class="text-xs font-semibold text-gray-400 uppercase">Value</span>
+            <span class="text-xs font-semibold text-gray-400 uppercase">Icon (mat)</span>
+            <span></span>
+          </div>
+          <div *ngFor="let opt of editData.optionItems; let i = index"
+               class="grid grid-cols-[1fr_1fr_1fr_28px] gap-2 items-center">
+            <input [(ngModel)]="opt.text" placeholder="Card label..."
+                   class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none" />
+            <input [(ngModel)]="opt.value" placeholder="value..."
+                   class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none font-mono" />
+            <input [(ngModel)]="opt.icon" placeholder="e.g. star"
+                   class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none font-mono" />
+            <button type="button" (click)="removeOption(i)"
+                    class="w-7 h-7 flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-colors font-bold text-base leading-none">×</button>
+          </div>
+          <div *ngIf="!editData.optionItems?.length"
+               class="text-xs text-gray-400 italic text-center py-2">No cards yet</div>
+          <button type="button" (click)="addCardOption()"
+                  class="w-full py-1.5 text-xs font-semibold text-blue-600 border border-dashed border-blue-300 rounded-lg hover:bg-blue-50 transition-colors">
+            + Add Card
+          </button>
+        </div>
+
+        <div *ngIf="editData.optionSource === 'form'" class="p-3 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Source Form</label>
+            <select [(ngModel)]="editData.optionFormCode" (ngModelChange)="onOptionFormChange($event)"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+              <option value="">Select Form</option>
+              <option *ngFor="let form of formsList" [value]="form.formCode">
+                {{ form.clientFormName || form.formCode }}
+              </option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Card Text Column</label>
+              <select [(ngModel)]="editData.optionFormTextColumn"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+                [disabled]="isLoadingOptionFormColumns || !editData.optionFormCode">
+                <option value="">Select Column</option>
+                <option *ngFor="let col of optionFormColumns" [value]="col.value">{{ col.label }}</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="text-xs text-gray-400">Card value field is fixed to id.</p>
+
+          <button type="button" (click)="generateOptionsFromSelectedForm()" [disabled]="isGeneratingFormOptions"
+            class="w-full py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+            {{ isGeneratingFormOptions ? 'Loading Cards...' : 'Load Cards From Form' }}
+          </button>
+
+          <p class="text-xs text-gray-400">You can switch back to Manual anytime to keep custom card icons.</p>
+        </div>
+      </div>
+
+      <!-- Options (cascadeselect) -->
+      <div *ngIf="normalizeControlType(editData.type) === 'cascadeselect'" class="border border-gray-200 rounded-xl overflow-hidden">
+        <div class="bg-gray-50 px-4 py-2.5 border-b border-gray-200">
+          <span class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Cascade Select Options</span>
+        </div>
+        <div class="p-3 space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Parent Label</label>
+              <input [(ngModel)]="editData.parentLabel" placeholder="e.g. Category"
+                     class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Child Label</label>
+              <input [(ngModel)]="editData.childLabel" placeholder="e.g. Sub-category"
+                     class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-[1fr_1fr_1fr_28px] gap-2 px-1">
+            <span class="text-xs font-semibold text-gray-400 uppercase">Parent Value</span>
+            <span class="text-xs font-semibold text-gray-400 uppercase">Child Label</span>
+            <span class="text-xs font-semibold text-gray-400 uppercase">Child Value</span>
+            <span></span>
+          </div>
+          <div *ngFor="let item of editData.cascadeItems; let i = index"
+               class="grid grid-cols-[1fr_1fr_1fr_28px] gap-2 items-center">
+            <input [(ngModel)]="item.parent" placeholder="Parent value..."
+                   class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none font-mono" />
+            <input [(ngModel)]="item.text" placeholder="Child label..."
+                   class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none" />
+            <input [(ngModel)]="item.value" placeholder="Child value..."
+                   class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none font-mono" />
+            <button type="button" (click)="removeCascadeItem(i)"
+                    class="w-7 h-7 flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-colors font-bold text-base leading-none">×</button>
+          </div>
+          <div *ngIf="!editData.cascadeItems?.length"
+               class="text-xs text-gray-400 italic text-center py-2">No items yet. Add parent → child mappings below.</div>
+          <button type="button" (click)="addCascadeItem()"
+                  class="w-full py-1.5 text-xs font-semibold text-blue-600 border border-dashed border-blue-300 rounded-lg hover:bg-blue-50 transition-colors">
+            + Add Item
+          </button>
+        </div>
+      </div>
+
+      <!-- Checkboxes: Required / Field Lock / Visible -->
+      <div class="grid grid-cols-3 gap-2 pt-1">
+        <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+          <input type="checkbox" [(ngModel)]="editData.isRequired" class="w-4 h-4 rounded accent-blue-600" />
+          Required
+        </label>
+        <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+          <input type="checkbox" [(ngModel)]="editData.fieldLock" class="w-4 h-4 rounded accent-blue-600" />
+          {{ normalizeControlType(editData.type) === 'currency' ? 'Lock on Edit' : 'Field Lock' }}
+        </label>
+        <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+          <input type="checkbox" [(ngModel)]="editData.isVisible" class="w-4 h-4 rounded accent-blue-600" />
+          Visible
+        </label>
+      </div>
+
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="px-6 py-4 border-t border-gray-100 shrink-0 flex gap-3">
+      <button (click)="saveEdit()"
+        class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-sm font-semibold transition-colors">
+        Save
+      </button>
+      <button (click)="cancelEdit()"
+        class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2 rounded-lg text-sm font-semibold transition-colors">
+        Cancel
+      </button>
+    </div>
+
+  </div>
 </div>

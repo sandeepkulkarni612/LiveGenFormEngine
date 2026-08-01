@@ -2,6 +2,7 @@
 //using LiveGenFormEngineServer.Background_Workers;
 using EmailBackgroundWorkerOnly.Services;
 using EmailBackgroundWorkerOnly.WebSockets;
+using LiveGenFormEngineServer.Background_Workers;
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Repositories;
 using LiveGenFormEngineServer.Repository;
@@ -22,14 +23,27 @@ public class RegisterServices
         services.AddScoped<PgSqlQueryExecutor, PgSqlQueryExecutor>();
 
         //// Background workers
-        //services.AddHostedService<EmailSendWorker>();
-        //services.AddHostedService<EmailBounceWorker>();
+        services.AddHostedService<EmailSendWorker>();
+        services.AddHostedService<EmailSendWorker>();
+        services.AddHostedService<EmailSendWorker>();
+        services.AddHostedService<EmailSendWorker>();
+        services.AddHostedService<EmailSendWorker>();
+        services.AddHostedService<EmailBounceWorker>();
+
+        // Notification sync background service (email jobs + document expiry)
+        services.AddHostedService<NotificationSyncBackgroundService>();
+
+        // Notification repository (raw SQL)
+        services.AddScoped<INotificationRepository, NotificationRepository>();
 
         // Key Case Converter
         services.AddSingleton<KeyCaseConverter>();
 
         // Data Conversion Helper
         services.AddSingleton<DataConversionHelper>();
+
+        // Form Code Generator
+        services.AddSingleton<FormCodeGenerator>();
 
         // Angular Hosted Service
         services.AddSingleton<AngularHostedService>();
@@ -39,6 +53,12 @@ public class RegisterServices
 
         // WebSocket connection manager
         services.AddSingleton<WebSocketConnectionManager>();
+
+        // GitHub Models HTTP client (used by AIController)
+        services.AddHttpClient("GitHubModels", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(60);
+        });
 
         // File Path Service
         services.AddSingleton<AppSettingUtilityService>();
@@ -101,6 +121,27 @@ public class RegisterServices
         services.AddScoped<UserRegistrationService>();
         services.AddScoped<UserRegistrationRepository>();
 
+        services.AddScoped<StickyNotesService>();
+        services.AddScoped<StickyNotesRepository>();
+
+        services.AddScoped<KnowledgeHubService>();
+        services.AddScoped<KnowledgeHubRepository>();
+
+        services.AddScoped<WhiteboardService>();
+        services.AddScoped<WhiteboardRepository>();
+
+        services.AddScoped<BrainstormService>();
+        services.AddScoped<BrainstormRepository>();
+
+        services.AddScoped<CalendarEventsService>();
+        services.AddScoped<CalendarEventsRepository>();
+
+        services.AddScoped<LiveMeetingService>();
+        services.AddScoped<LiveMeetingRepository>();
+
+        services.AddScoped<RoleService>();
+        services.AddScoped<RoleRepository>();
+
         services.AddScoped<EmailService>();
         services.AddScoped<EmailRepository>();
 
@@ -121,6 +162,7 @@ public class RegisterServices
 
         services.AddScoped<FormOperationsService>();
         services.AddScoped<FormOperationsRepository>();
+        services.AddScoped<IMobileDataOperationService, MobileDataOperationService>();
 
         services.AddScoped<IMobileUsersService, MobileUsersService>();
         services.AddScoped<IMobileUsersRepository, MobileUsersRepository>();
@@ -129,8 +171,10 @@ public class RegisterServices
         services.AddScoped<CommonDataUpdateRepository>();
 
         // Notifications
-        services.AddScoped<NotificationsServices>();
-        services.AddScoped<NotificationsRepository>();
+        //services.AddScoped<NotificationsServices>();
+        //services.AddScoped<NotificationsRepository>();
+
+        services.AddSingleton<IEncryptionService>( x => new TextSecureEncryptionService("MyStrongPassword123"));
 
         services.AddScoped<DocumentExpirtionCheckService>();
 
@@ -139,6 +183,9 @@ public class RegisterServices
 
         // PDF Services
         services.AddScoped<PdfGenerationService>();
+
+        // Field Option Resolver — resolves select/multiselect display text from form_css.form_json
+        services.AddScoped<FormFieldOptionResolverService>();
 
 
         // String Uitility Service
@@ -152,6 +199,11 @@ public class RegisterServices
 
         // AES File Encryption Utility Service
         services.AddScoped<AESFileEncryptionUtilityService>();
+
+        // Cloud Drive File Service
+        services.AddHttpClient("CloudDrive");
+        services.AddScoped<CloudFileRepository>();
+        services.AddScoped<ICloudFileService, CloudFileService>();
 
 
         //services.AddHostedService<ICheckBoxListService>();

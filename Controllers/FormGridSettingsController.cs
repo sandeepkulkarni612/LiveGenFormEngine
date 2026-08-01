@@ -20,6 +20,7 @@ namespace LiveGenFormEngineServer.Controllers
             _formGridSettingService = formGridSettingService;
         }
 
+        [AllowAnonymous]
         [Route("GetFormGridColumnsList/{formCode}")]
         [HttpGet]
         public async Task<ActionResult<List<Dictionary<string, object>>>> GetFormGridColumnsList(string formCode)

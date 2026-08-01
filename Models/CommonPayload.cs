@@ -66,8 +66,8 @@ namespace LiveGenFormEngineServer.Models
 
         public string? ToDate { get; set; }
 
-        public string? JobSubmitionStartDate { get; set; }
-        public string? JobSubmitionEndDate { get; set; }
+        public string? JobSubmissionStartDate { get; set; }
+        public string? JobSubmissionEndDate { get; set; }
 
     }
 

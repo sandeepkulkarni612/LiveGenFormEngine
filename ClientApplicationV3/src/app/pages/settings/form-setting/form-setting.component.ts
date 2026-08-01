@@ -1,152 +1,383 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+import { PageTitleService } from '../../../services/PageTitle.service';
+import { ToastrNotificationService } from '../../../services/ToastrNotification.service';
+import { AuthService } from '../../../services/AuthService';
+import { EnvService } from '../../../services/EnvService';
+import { FormCSSService } from '../../../services/FormCSS.service';
+import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.service';
+import { FormFieldSettingService } from '../../../services/FormFieldSetting.service';
+import { UtilityHelperService } from '../../../utils/UtilityHelper.service';
+import { AddSpaceAfterCapitalPipe } from '../../../pipe/add-space-after-capital.pipe';
 
 @Component({
   selector: 'app-form-setting',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, AddSpaceAfterCapitalPipe],
   template: `
-    <div class="p-8 max-w-4xl mx-auto">
-      <div class="bg-white rounded-lg shadow-md p-6">
-        <h1 class="text-3xl font-bold text-gray-800 mb-6">Form Settings</h1>
-
-        <form [formGroup]="settingsForm" (ngSubmit)="onSave()" class="space-y-6">
-          <!-- Form Display Settings -->
-          <div class="p-4 bg-blue-50 rounded-lg border border-blue-200">
-            <h2 class="text-lg font-semibold text-gray-800 mb-4">Display Settings</h2>
-            
-            <div class="space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Form Title Display</label>
-                <select formControlName="titleDisplay" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                  <option value="show">Show Title</option>
-                  <option value="hide">Hide Title</option>
-                  <option value="center">Center Title</option>
-                </select>
-              </div>
-
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" formControlName="showProgressBar" class="w-4 h-4">
-                <span class="text-sm text-gray-700">Show Progress Bar</span>
-              </label>
-
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" formControlName="showFieldNumbers" class="w-4 h-4">
-                <span class="text-sm text-gray-700">Show Field Numbers</span>
-              </label>
+ @if(!showModel) {
+<div class="w-full">
+    <div class="bg-white shadow-md rounded-lg overflow-hidden">
+        <div class="bg-white text-white p-4 pb-4">
+            <div class="flex ...">
+                <!-- <div class="w-/6">
+                    <h2 class="text-lg font-semibold">{{selectedComponent}}</h2>
+                </div> -->
+                <div class="w-3/6">
+                    <form [formGroup]="selectFormName">
+                        <div class="flex justify-end space-x-2">
+                            <div class="w-2/6 mt-4 text-end mr-4">
+                                <label class="block text-gray-700">Select Form</label>
+                            </div>
+                            <div class="w-2/6 py-2">
+                                <select formControlName="selectedForm" [(ngModel)]="getCurrentSelectedFormCode"
+                                    class="w-full px-3 py-2 border border-gray-300 text-black rounded-md focus:outline-none"
+                                    (change)="onSelectChange($event)">
+                                    <option *ngFor="let item of formsList" [value]="item.formCode">{{
+                                        item.clientFormName }}
+                                    </option>
+                                </select>
+                            </div>
+                        </div>
+                    </form>
+                </div>
             </div>
-          </div>
+        </div>
 
-          <!-- Validation Settings -->
-          <div class="p-4 bg-green-50 rounded-lg border border-green-200">
-            <h2 class="text-lg font-semibold text-gray-800 mb-4">Validation Settings</h2>
-            
-            <div class="space-y-4">
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" formControlName="validateOnBlur" class="w-4 h-4">
-                <span class="text-sm text-gray-700">Validate on Blur</span>
-              </label>
+        <div class="overflow-y-auto max-h-[76vh]" style="scrollbar-width: thin;">
+            <table class="min-w-full bg-white text-start text-nowrap">
+                <thead class="bg-[#3f4d67] text-white sticky top-0 z-10">
+                    <tr>
+                        @for (column of displayedColumns; track column) {
+                             @if (column !== 'recordId') {
+                             <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">
+                                 {{ column | addSpaceAfterCapital }}
+                             </th>
+                             }
+                        }
+                    </tr>
+                </thead>
 
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" formControlName="validateOnChange" class="w-4 h-4">
-                <span class="text-sm text-gray-700">Validate on Change</span>
-              </label>
-
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Error Message Style</label>
-                <select formControlName="errorStyle" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                  <option value="inline">Inline</option>
-                  <option value="tooltip">Tooltip</option>
-                  <option value="modal">Modal</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- Submission Settings -->
-          <div class="p-4 bg-purple-50 rounded-lg border border-purple-200">
-            <h2 class="text-lg font-semibold text-gray-800 mb-4">Submission Settings</h2>
-            
-            <div class="space-y-4">
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">On Submit Action</label>
-                <select formControlName="submitAction" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                  <option value="save">Save to Database</option>
-                  <option value="email">Send Email</option>
-                  <option value="redirect">Redirect URL</option>
-                  <option value="message">Show Message</option>
-                </select>
-              </div>
-
-              <div *ngIf="settingsForm.get('submitAction')?.value === 'redirect'">
-                <label class="block text-sm font-medium text-gray-700 mb-2">Redirect URL</label>
-                <input 
-                  type="url" 
-                  formControlName="redirectUrl"
-                  placeholder="https://example.com/thank-you"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-              </div>
-
-              <div *ngIf="settingsForm.get('submitAction')?.value === 'message'">
-                <label class="block text-sm font-medium text-gray-700 mb-2">Success Message</label>
-                <textarea 
-                  formControlName="successMessage"
-                  rows="3"
-                  placeholder="Thank you for submitting the form!"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"></textarea>
-              </div>
-
-              <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" formControlName="clearOnSuccess" class="w-4 h-4">
-                <span class="text-sm text-gray-700">Clear Form on Success</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- Submit Buttons -->
-          <div class="flex gap-4 pt-4">
-            <button 
-              type="submit" 
-              class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium">
-              Save Settings
-            </button>
-            <button 
-              type="button" 
-              class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium">
-              Cancel
-            </button>
-          </div>
-        </form>
-      </div>
+                <tbody>
+                    @for (row of tableData; track row.id ?? $index) {
+                    <tr class="hover:bg-gray-200 text-nowrap">
+                        @for (column of displayedColumns; track column) {
+                            @if (column !== 'recordId') {
+                            <td class="px-4 py-2 border-b border-gray-300 whitespace-nowrap" (click)="rowEdit(row)">
+                                {{ ConvertValue(row[column]) }}
+                            </td>
+                            }
+                        }
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
+</div>
+} @else {
+<div class="max-w-6xl mx-auto p-6">
+    <div class="bg-white shadow-md rounded-lg overflow-hidden">
+        <div class="bg-white text-black p-4">
+            <div class="flex ...">
+                <div class="w-5/6">
+                    <h1 class="text-3xl ml-8 font-semibold">{{getCurrentSelectedClientFormName}}</h1>
+                    <!-- {{selectedComponent}} -->
+                </div>
+                <div class="w-2/6">
+                    <div class="flex justify-end space-x-4">
+                        <button type="button" (click)="closePopup()"
+                            class="py-2 px-4 bg-gray-200 text-black rounded-md hover:bg-red-400 hover:text-white focus:outline-none focus:ring focus:ring-blue-300">
+                            X
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <form class="p-6 space-y-6" [formGroup]="form">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto pr-6"
+                style="max-height: calc(100vh - 250px); scrollbar-width: thin;">
+                @for (field of form.controls | keyvalue; track field.key) {
+                        @if (DropdownOrTextBoxCheck(field.key)) {
+                        <div>
+                            <label class="block text-md font-medium text-gray-700">
+                                {{ field.key | addSpaceAfterCapital }}
+                            </label>
+                            <select class="form-select block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                                [formControlName]="field.key" (change)="UpdateValue(field.key, form.get(field.key)?.value)"
+                                (keyup.enter)="UpdateValue(field.key, form.get(field.key)?.value)">
+                                <option value="true">Yes</option>
+                                <option value="false">No</option>
+                            </select>
+                        </div>
+                        } @else {
+                        <div>
+                            <label class="block text-md font-medium text-gray-700">
+                                {{ field.key | addSpaceAfterCapital }}
+                            </label>
+                            <input class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                                [class.bg-gray-100]="isDisabledField(field.key)"
+                                [class.cursor-not-allowed]="isDisabledField(field.key)"
+                                [formControlName]="field.key"
+                                (keyup.enter)="UpdateValue(field.key, form.get(field.key)?.value)" />
+                        </div>
+                        }
+                }
+
+            </div>
+        </form>
+
+        <!-- <div class="flex justify-end space-x-4">
+            (blur)="UpdateValue(column, editingRow[column])"
+            (keyup.enter)="UpdateValue(column, editingRow[column])"
+                <button
+                    class="py-2 px-4 bg-gray-500 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring focus:ring-gray-300"
+                    type="button" (click)="closePopup()">
+                    Cancel
+                </button>
+                <button
+                    class="py-2 px-4 bg-blue-500 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring focus:ring-blue-300"
+                    type="button" (click)="onSubmit()">
+                    Update Settings
+                </button>
+            </div> -->
+    </div>
+</div>
+}
+
+
+
+<div class="fixed inset-0 flex items-center justify-center bg-gray-800 bg-opacity-50" *ngIf="isPopupVisible">
+    <div class="bg-white rounded-lg overflow-hidden shadow-lg max-w-sm w-full">
+        <div class="p-4 pb-2 border-b flex items-center">
+            <div *ngIf="popupMessage.includes('Success')" class="text-green-500">
+                <i class="fas fa-check-circle fa-lg"></i>
+            </div>
+            <div *ngIf="popupMessage.includes('Error')" class="text-red-500">
+                <i class="fas fa-times-circle fa-lg"></i>
+            </div>
+            <h3 class="text-lg font-semibold ml-2 pl-2">{{ popupMessage.substring(0, popupMessage.lastIndexOf(':') - 1)
+                }}
+            </h3>
+        </div>
+        <div class="p-4">
+            <p>{{ popupMessage.substring(popupMessage.lastIndexOf(':') + 1, popupMessage.length) }}</p>
+        </div>
+        <div class="p-4 border-t text-right">
+            <button class="bg-red-500 text-white px-4 py-2 rounded" (click)="closePopup2()">Close</button>
+        </div>
+    </div>
+</div>
+
+
   `,
   styles: []
 })
 export class FormSettingComponent implements OnInit {
-  settingsForm: FormGroup;
+  
+  showModel: boolean = false;
+  form: FormGroup;
+  selectFormName: FormGroup;
+  tableData: any;
+  displayedColumns: any[] = [];
 
-  constructor(private fb: FormBuilder) {
-    this.settingsForm = this.fb.group({
-      titleDisplay: ['show'],
-      showProgressBar: [true],
-      showFieldNumbers: [false],
-      validateOnBlur: [true],
-      validateOnChange: [false],
-      errorStyle: ['inline'],
-      submitAction: ['save'],
-      redirectUrl: [''],
-      successMessage: ['Thank you for your submission!'],
-      clearOnSuccess: [true]
+  editingRow: any = null;
+
+  //currentSelectedValue: string = '';
+  isPopupVisible: boolean = false;
+  popupMessage: string = '';
+
+  formsList: any = [];
+  getCurrentSelectedClientFormName: string = '';
+  getCurrentSelectedFormCode: string = '';
+
+
+  @Input() selectedComponent: any; //= string | undefined = null;
+  @Output() labelClicked: EventEmitter<string> = new EventEmitter<string>();
+  updateRowID: any;
+
+  constructor(private fb: FormBuilder,
+    private http: HttpClient, private authService: AuthService,
+    private toastrNotificationService: ToastrNotificationService, private envService: EnvService,
+    private formCssService: FormCSSService,
+    private commonDataUpdateService: CommonDataUpdateService,
+    private formFieldSettingService: FormFieldSettingService,
+    private utilityHelperService: UtilityHelperService,
+    private pageTitleService: PageTitleService,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.form = this.fb.group({}); // Initialize the form group here
+    this.selectFormName = this.fb.group({
+      selectedForm: ['']  // Initialize the form control
     });
   }
 
-  ngOnInit() {
-    console.log('Form Settings component loaded');
-  }
+  onLabelClicked(label: string) {
+     this.labelClicked.emit(label);
+     this.handleLabelClick(label);
+   }
+ 
+   handleLabelClick(label: string) {
+     console.log('Label clicked:', label);
+     // Perform additional actions if needed
+   }
+ 
+   async ngOnInit(): Promise<void> {    this.pageTitleService.setTitle('Form Setting');     this.formsList = await this.formCssService.GetAllFormList();
+    this.cdr.detectChanges();
+   }
+ 
+   formName: string = '';
+   SelectedClientFormName: string = '';
+   async onSelectChange(event: any) {
+     console.log(event.target.value);
+     this.getCurrentSelectedFormCode = event.target.value;
+     this.getCurrentSelectedClientFormName = this.formsList.filter((item: any) => {
+       if (item.formCode === event.target.value) {
+         return item.clientFormName;
+       }
+     })[0].clientFormName;
+     await this.loadGridData(this.getCurrentSelectedFormCode);
+   }
+ 
+   // hideFields: string[] = [
+   //   'recordId', 'fieldName', 'updatedDate', 'updatedBy', 'clientName', 'clientFormName', 'createdAt','id',
+   //   'createdBy', 'isDeleted', 'isActive', 'formName', 'formCode', 'fieldDataType', 'controlType',
+   //   'clientCode', 'clientId', 'tableName', 'fieldNumber', 'field8', 'field9', 'field10', 'attachedTable',
+   //   'attachedColumn', 'attachedColumnNamesForValues', 'inGridView', 'field5', 'loadDataInDropdown', 'fieldLock', 'formFieldUniqueName',
+   //   'formFieldControlNo', 'formFieldGuid', 'gridLabel', 'gridPosition', 'updatedAt', 'controlCss'];
+ 
+   // onlyEditableFields(fieldName: string): boolean {
+   //   return !this.hideFields.includes(fieldName);
+   // }
+ 
+   DropDownFields: string[] = ['IsRequired', 'IsEnable', 'IsVisible', 'InGridView', 'FieldLock', 'FormActive', 'FormActiveForMobile'];
+   DisabledFields: string[] = ['formJson', 'formName', 'formCode', 'id', 'recordId'];
 
-  onSave() {
-    console.log('Settings saved:', this.settingsForm.value);
-    alert('Form settings updated successfully!');
-  }
-}
+   isDisabledField(fieldKey: string): boolean {
+     return this.DisabledFields.some(f => f.toLowerCase() === fieldKey.toLowerCase());
+   }
+ 
+   DropdownOrTextBoxCheck(fieldName: string) {
+     return this.DropDownFields.some(f => f.toLowerCase() === fieldName.toLowerCase());
+   }
+ 
+   ConvertValue(value: any): string {
+     const valueType = typeof value;
+     console.log('The value type:', valueType);
+     console.log('The value :', value);
+     switch (valueType) {
+       case 'boolean':
+         return value == '1' || value == 'true' ? 'Yes' : 'No';
+       case 'number':
+         return value;
+       case 'string':
+         return value;
+       default:
+         console.log('The value is of an unknown type:', valueType);
+         return value;
+     }
+   }
+ 
+ 
+   currentRow: any = [];
+ 
+   async rowEdit(data: any) {
+ 
+     console.log(data);
+     this.updateRowID = data.recordId;
+     this.currentRow = data;
+ 
+     try {
+
+
+       const headers = this.authService.getJwtToken();
+       const url = `${this.envService.siteUrl}/api/FormCSS/GetFormCssByRecordIdService/${this.updateRowID}`;
+ 
+       const data: any = await firstValueFrom(
+         this.http.get(url, { headers })
+       );
+ 
+       this.currentRow = data?.[0];
+       this.showModel = true;
+ 
+     } catch (error) {
+       console.error(error);
+     }
+ 
+     this.form.reset();
+     this.form = this.fb.group({}); // Initialize the form group here
+     for (let key in this.currentRow) {
+       if (this.currentRow.hasOwnProperty(key)) {
+         if (key)
+           this.form.addControl(key, this.fb.control(this.currentRow[key]));
+       }
+     }
+
+     this.DisabledFields.forEach(field => {
+       const matchedKey = Object.keys(this.form.controls).find(k => k.toLowerCase() === field.toLowerCase());
+       if (matchedKey) {
+         this.form.get(matchedKey)?.disable();
+       }
+     });
+
+     this.cdr.detectChanges();
+   }
+ 
+   async closePopup() {
+     this.selectFormName.controls['selectedForm'].setValue(this.getCurrentSelectedClientFormName);
+     await this.loadGridData(this.getCurrentSelectedFormCode);
+     this.isPopupVisible = false;
+     this.showModel = false;
+     this.cdr.detectChanges();
+ 
+   }
+ 
+   closePopup2() {
+     this.isPopupVisible = false;
+     // this.showModel = false;
+   }
+ 
+   async loadGridData(formCode: string) {
+     if (formCode !== 'FORM-SETTINGS') {
+       this.tableData = await this.formCssService.GetFormCssGridSettingViewService(formCode);
+       console.log(this.tableData);
+       if (Array.isArray(this.tableData) && this.tableData.length != null) {
+         this.displayedColumns = Object.keys(this.tableData[0]).filter(column => column !== 'recordId');
+       } else {
+         this.displayedColumns = [];
+       }
+     }
+     this.cdr.detectChanges();
+   }
+ 
+   updateData: any;
+   async UpdateValue(columnName: any, value: any,) {
+     console.log(this.editingRow);
+     //this.updateRowID = this.editingRow.RecordID;
+     const jsonDataString = JSON.stringify(this.editingRow);
+     this.updateData = { "columnName": columnName, "UpdatedData": value };
+     const payload = {
+       TableName: "FormCSS",
+       Action: "UPDATE",
+       RecordId: this.updateRowID,
+       JsonData: JSON.stringify(this.updateData)
+     };
+ 
+     var result = await this.commonDataUpdateService.updateApplicationFormFieldSetting(payload);
+     if (result != null && result.apiData.toString().startsWith('Success')) {
+       this.toastrNotificationService.singleLineToasterMessage(result.apiData.toString());
+       this.selectFormName.controls['selectedForm'].setValue(this.getCurrentSelectedClientFormName);
+       await this.loadGridData(this.getCurrentSelectedFormCode);
+     } else {
+       this.toastrNotificationService.singleLineToasterMessage(result.apiData.toString());
+     }
+
+     this.cdr.detectChanges();
+   }
+ 
+ }
+ 
+ 

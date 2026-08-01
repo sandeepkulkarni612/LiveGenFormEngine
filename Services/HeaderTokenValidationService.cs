@@ -7,6 +7,9 @@ namespace LiveGenFormEngineServer.Services
     public interface IHeaderTokenValidationService
     {
         string? GetUserEmail();
+        string? GetUserSchemaName();
+        string? GetTenantCode();
+        string? GetRoleName();
         bool IsTokenExpired();
         Dictionary<string, string> GetAllClaims();
     }
@@ -43,8 +46,34 @@ namespace LiveGenFormEngineServer.Services
                 user.FindFirst("email")?.Value ??
                 user.FindFirst(JwtRegisteredClaimNames.Email)?.Value ??
                 user.FindFirst("UserEmail")?.Value ??
-                user.FindFirst("SecretKey")?.Value ??
                 user.Identity?.Name;
+        }
+
+        public string? GetUserSchemaName()
+        {
+            var user = HttpContext?.User;
+            if (user == null)
+                return null;
+
+            return user.FindFirst("UserSchemaName")?.Value;
+        }
+
+        public string? GetTenantCode()
+        {
+            var user = HttpContext?.User;
+            if (user == null)
+                return null;
+
+            return user.FindFirst("TenantCode")?.Value;
+        }
+
+        public string? GetRoleName()
+        {
+            var user = HttpContext?.User;
+            if (user == null)
+                return null;
+
+            return user.FindFirst("RoleName")?.Value;
         }
 
         // --------------------------------------------

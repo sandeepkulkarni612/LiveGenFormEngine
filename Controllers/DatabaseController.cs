@@ -27,6 +27,16 @@ namespace LiveGenFormEngineServer.Controllers
             return Ok(result);
         }
 
+        [HttpPost("UpdateForm")]
+        public async Task<IActionResult> UpdateForm([FromBody] UpdateForm form)
+        {
+            var result = new
+            {
+                apidata = await _service.UpdateForm(form)
+            };
+            return Ok(result);
+        }
+
         //[HttpPost("AddColumns")]
         //public async Task<IActionResult> AddColumns([FromBody] CreateForm form)
         //{
@@ -48,15 +58,15 @@ namespace LiveGenFormEngineServer.Controllers
         //    return Ok(result);
         //}
 
-        //[HttpPost("DeleteTable")]
-        //public async Task<IActionResult> DeleteTable([FromBody] CreateForm form)
-        //{
-        //    var result = new
-        //    {
-        //        apidata = await _service.DeleteTable(form)
-        //    };
-        //    return Ok(result);
-        //}
+        [HttpPost("DeleteForm")]
+        public async Task<IActionResult> DeleteForm([FromBody] CreateForm form)
+        {
+            var result = new
+            {
+                apidata = await _service.DeleteForm(form)
+            };
+            return Ok(result);
+        }
 
         [HttpGet("GetTableColumn/{formCode}")]
         public async Task<IActionResult> GetTableColumnsInfo(string formCode)

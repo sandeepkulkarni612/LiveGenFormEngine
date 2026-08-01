@@ -1,177 +1,458 @@
-import { Component, OnInit, Output } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { EnvService } from '../../services/EnvService';
 import { ToastrNotificationService } from '../../services/ToastrNotification.service';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { UserProfileStateService } from '../../services/UserProfileState.service';
+import { finalize } from 'rxjs/operators';
+import { RouterModule } from '@angular/router';
 
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatProgressBarModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule],
   template: `
-   <div class="flex items-center justify-center min-h-screen bg-gradient-to-br from-[#f1ddbf] via-[#f1ddbf] to-teal-400">
-    <div
-        class="bg-white/90 backdrop-blur-md rounded-3xl shadow-2xl p-10 w-full max-w-lg text-center space-y-8 border border-gray-200">
-        <div class="mb-6">
-            <img src="https://img.icons8.com/color/96/000000/lock--v1.png" alt="Login Icon"
-                class="mx-auto mb-2 drop-shadow-lg" />
-            <h2 class="text-3xl font-extrabold text-gray-800 mb-2 tracking-tight">Welcome to our team</h2>
-            <!-- <p class="text-gray-500 text-base">Sign in to continue to your dashboard</p> -->
-            <!-- Added Tagline -->
-            <p class="text-lg text-cyan-700 font-medium mt-2 italic">
-                Define your fields. We deliver the form — and you start working instantly.
-            </p>
+<div class="flex min-h-screen bg-slate-50">
+
+  <!-- Left Branding Panel -->
+ <div class="hidden lg:flex lg:w-1/2 bg-gray-800 flex-col items-center justify-center p-12 relative overflow-hidden">
+
+  <!-- Background Effects -->
+  <div class="absolute top-0 right-0 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl"></div>
+  <div class="absolute bottom-0 left-0 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl"></div>
+
+  <div class="relative z-10 max-w-md w-full">
+
+    <!-- Logo Card -->
+    <div class="mb-10">
+      <div class="inline-flex items-center gap-4 bg-white/10 border border-white/10 rounded-2xl px-6 py-4 backdrop-blur-sm">
+        <div class="w-14 h-14 rounded-xl from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg">
+          <span class="text-white font-bold text-xl">LG</span>
         </div>
 
-        <form class="w-full space-y-7" [formGroup]="loginForm" autocomplete="off">
-            <div class="grid grid-cols-1 gap-7">
-                <div class="flex" [ngClass]="{ 'w-full': resendOption }">
-                    <div class="w-full">
-                        <div class="form-group text-left">
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Email <span
-                                    class="text-red-600">*</span></label>
-                            <input formControlName="email" [ngClass]="{
-                                    'block w-full px-4 py-3 border-2 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400 text-base transition': true,
-                                    'border-red-600': loginForm.controls['email'].invalid && loginForm.controls['email'].touched
-                                }" class="form-input" required placeholder="your@email.com">
-                            <div *ngIf="loginForm.controls['email'].invalid && loginForm.controls['email'].touched">
-                                <small class="text-red-600">Please enter a valid email.</small>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="w-2/6" *ngIf="isOTPLogin && !resendOption">
-                        <div class="flex justify-end mt-7">
-                            <button
-                                class="py-2 px-4 bg-gradient-to-r from-teal-400 to-cyan-600 text-white font-semibold rounded-lg shadow-md hover:from-teal-500 hover:to-cyan-700 focus:outline-none focus:ring-2 focus:ring-cyan-300 transition"
-                                type="button" (click)="SendLoginOTP('first')">
-                                Send OTP
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-group text-left" *ngIf="!isOTPLogin">
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Password <span
-                            class="text-red-600">*</span></label>
-                    <input type="password" formControlName="password" [ngClass]="{
-                            'block w-full px-4 py-3 border-2 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400 text-base transition': true,
-                            'border-red-600': loginForm.controls['password'].invalid && loginForm.controls['password'].touched
-                        }" class="form-input" required placeholder="Your password">
-                    <div *ngIf="loginForm.controls['password'].invalid && loginForm.controls['password'].touched">
-                        <small class="text-red-600">Password must be at least 6 characters long.</small>
-                    </div>
-                </div>
-
-                <div class="flex" *ngIf="isOTPLogin">
-                    <div [ngClass]="{ 'w-5/6': resendOption, 'w-full': !resendOption }">
-                        <div class="form-group text-left">
-                            <label class="block text-sm font-semibold text-gray-700 mb-1">OTP <span
-                                    class="text-red-600">*</span></label>
-                            <input type="text" formControlName="otp" [ngClass]="{
-                                    'block w-full px-4 py-3 border-2 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-cyan-400 text-base transition': true,
-                                    'border-red-600': loginForm.controls['otp'].invalid && loginForm.controls['otp'].touched
-                                }" class="form-input" required placeholder="Enter OTP">
-                            <div *ngIf="loginForm.controls['otp'].invalid && loginForm.controls['otp'].touched">
-                                <small class="text-red-600">Please enter a valid OTP.</small>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="w-2/6" *ngIf="isOTPLogin && resendOption">
-                        <div class="flex justify-end mt-7">
-                            <button *ngIf="resendButton"
-                                class="py-2 px-4 bg-gradient-to-r from-teal-400 to-cyan-600 text-white font-semibold rounded-lg shadow-md hover:from-teal-500 hover:to-cyan-700 focus:outline-none focus:ring-2 focus:ring-cyan-300 transition"
-                                type="button" (click)="SendLoginOTP('resend')" [disabled]="loginForm.invalid">
-                                Resend OTP
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <mat-progress-bar mode="indeterminate" class="pb-2" *ngIf="processProgressBar"></mat-progress-bar>
-
-            <div class="flex items-center justify-between mt-2">
-                <button
-                    class="py-2 px-4 bg-gradient-to-r from-gray-100 to-gray-200 text-cyan-700 rounded-lg hover:text-cyan-900 hover:from-gray-200 hover:to-gray-300 focus:outline-none focus:ring-2 focus:ring-cyan-200 transition"
-                    type="button" (click)="IsOTPLogin()">
-                    {{ isOTPLogin ? 'Login With Password' : 'Login with OTP' }}
-                </button>
-                <div class="flex space-x-2">
-                    <button type="button" (click)="ValidateCredentials()" [disabled]="loginForm.invalid" [ngClass]="{
-                                                'bg-gradient-to-r from-blue-600 to-teal-500 hover:from-blue-700 hover:to-teal-600 text-white': !loginForm.invalid,
-                                                'bg-gray-400 text-gray-700 cursor-not-allowed': loginForm.invalid
-                                            }" class="py-2 px-6 rounded-lg shadow-md focus:outline-none focus:ring-2 focus:ring-cyan-300 transition">
-                        Submit
-                    </button>
-
-                </div>
-            </div>
-        </form>
-
-
-
-        <!-- <!-- Email
-        <div class="flex items-center text-gray-700 mb-1">
-            <mat-icon class="text-blue-500 mr-2">mail_outline</mat-icon>
-            <a href="mailto:support@livegenformengine.com" class="text-blue-700 hover:text-blue-900 hover:underline">
-                <mat-label>support&#64;livegenformengine.com</mat-label>
-            </a>
+        <div class="flex flex-col w-96 items-center justify-center">
+            <h1 class="text-4xl font-bold tracking-tight mb-2">
+        <span class="text-cyan-400">LiveGen &nbsp;</span> <span class="text-amber-300">Form Engine</span>
+      </h1>
+          <p class="text-slate-400 text-sm">
+            Enterprise Form Management Platform
+          </p>
         </div>
+      </div>
+    </div>
 
-        <!-- Phone 
-        <div class="flex items-center text-gray-700 mt-0 pt-0">
-            <mat-icon class="text-green-500 mr-2">support_agent</mat-icon>
-            <mat-label>24/7 Support: +91-9975263368</mat-label>
+    <!-- Headline -->
+    <div class="mb-8">
+      <h2 class="text-4xl font-bold text-white leading-tight">
+        Build Powerful Forms
+        <span class="text-cyan-400">Without Coding</span>
+      </h2>
+
+      <!-- <p class="mt-4 text-slate-400 leading-relaxed">
+        Create forms, automate workflows, manage approvals,
+        and track submissions and get reports from a single unified platform.
+      </p> -->
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-3 gap-4 mb-8">
+
+      <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-center">
+        <div class="text-cyan-400 text-2xl font-bold">
+          {{ totalForms }}
         </div>
+        <div class="text-xs text-slate-400 mt-1">
+          Forms
+        </div>
+      </div>
 
-        <!-- Copyright 
-        <div class="flex items-center justify-center text-xs text-gray-500 border-t border-gray-200 py-2 text-center">
-            <mat-label>&copy; 2025 LiveGen Form Engine — All Rights Reserved.</mat-label>
-        </div> -->
+      <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-center">
+        <div class="text-amber-400 text-2xl font-bold">
+          {{ totalRecords }}
+        </div>
+        <div class="text-xs text-slate-400 mt-1">
+          Records
+        </div>
+      </div>
+
+      <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-center">
+        <div class="text-green-400 text-2xl font-bold">
+          99.9%
+        </div>
+        <div class="text-xs text-slate-400 mt-1">
+          Uptime
+        </div>
+      </div>
 
     </div>
+
+    <!-- Key Features -->
+    <div class="space-y-4">
+
+     <div class="flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+        <span class="text-slate-300">
+         AI-Powered Form Builder
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3">
+       <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+       <span class="text-slate-300">
+         Dynamic Form Generation with Zero-Code CRUD Operations
+       </span>
+     </div>
+    
+      <div class="flex items-center gap-3">
+       <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+       <span class="text-slate-300">
+         LiveGen Vault with AES-256 Encrypted Cloud Storage
+       </span>
+     </div>
+    
+      <div class="flex items-center gap-3">
+       <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+       <span class="text-slate-300">
+         Bulk Uploads with Intelligent Data Extraction
+       </span>
+     </div>
+    
+      <div class="flex items-center gap-3">
+       <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+       <span class="text-slate-300">
+         Article Manager with Secure Sharing Links
+       </span>
+     </div>
+    
+      <div class="flex items-center gap-3">
+       <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+       <span class="text-slate-300">
+         AES-256 Encrypted Sticky Notes
+       </span>
+     </div>       
+
+      <div class="flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+        <span class="text-slate-300">
+          Real-Time Automation, Analytics & Reporting
+        </span>
+      </div>
+
+      <!-- <div class="flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+        <span class="text-slate-300">
+          Secure Role-Based Access Control
+        </span>
+      </div> -->
+
+      <!-- <div class="flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+        <span class="text-slate-300">
+          Analytics & Real-Time Reporting
+        </span>
+      </div> -->
+
+      <!-- <div class="flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+        <span class="text-slate-300">
+          Bulk Uploads with Intelligent Data Extraction
+        </span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+        <span class="text-slate-300">
+          AES-256 Encrypted Cloud Storage, sticky notes, and more...
+        </span>
+      </div> -->
+
+    </div>
+
+    <!-- Footer -->
+    <div class="mt-10 pt-6 border-t border-white/10">
+      <p class="text-xs text-slate-500">
+       © 2026 <strong>LiveGen Technologies</strong>
+          Designed & Developed by <strong>Sandeep Kulkarni</strong>.
+          All Rights Reserved
+      </p>
+    </div>
+
+  </div>
+</div>
+
+  <!-- Right Form Panel -->
+  <div class="flex-1 flex flex-col items-center justify-center p-6 lg:p-16">
+
+    <!-- Mobile Brand Header -->
+    <div class="lg:hidden text-center mb-8">
+      <div class="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-3 shadow-lg overflow-hidden border border-slate-200">
+        <img src="logo.jpg" alt="LiveGen Form Engine Logo" class="w-full h-full object-cover">
+      </div>
+      <h1 class="text-2xl font-bold text-slate-800">LiveGen Form Engine</h1>
+    </div>
+
+    <div class="w-full max-w-md">
+
+      <!-- Page Header -->
+      <div class="mb-8">
+        <h2 class="text-3xl font-bold text-slate-800 mb-1">Sign in</h2>
+        <p class="text-slate-500 text-sm">
+          Welcome back! Don't have an account?
+          <a routerLink="/register" class="text-cyan-600 font-medium hover:underline">Register with OTP</a>
+        </p>
+      </div>
+
+      <!-- Login Mode Tabs -->
+      <div class="flex bg-slate-100 rounded-xl p-1 mb-7">
+        <button type="button" (click)="setLoginMode('password')"
+          class="flex-1 py-2.5 text-sm rounded-lg transition-all duration-200 font-medium"
+          [ngClass]="{ 'bg-white shadow-sm text-slate-800': !isOTPLogin, 'text-slate-500 hover:text-slate-700': isOTPLogin }">
+          Password
+        </button>
+        <button type="button" (click)="setLoginMode('otp')"
+          class="flex-1 py-2.5 text-sm rounded-lg transition-all duration-200 font-medium"
+          [ngClass]="{ 'bg-white shadow-sm text-slate-800': isOTPLogin, 'text-slate-500 hover:text-slate-700': !isOTPLogin }">
+          OTP
+        </button>
+      </div>
+
+      <form [formGroup]="loginForm" autocomplete="off" class="space-y-5">
+
+        <!-- Email Field -->
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">
+            Email address <span class="text-red-500">*</span>
+          </label>
+          <div class="flex gap-2">
+            <div class="relative flex-1">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+                </svg>
+              </div>
+              <input formControlName="email" type="email" placeholder="you@example.com"
+                class="block w-full pl-10 pr-4 py-3 border rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 transition-all duration-150"
+                [ngClass]="{
+                  'border-red-400 focus:ring-red-100 bg-red-50': loginForm.controls['email'].invalid && loginForm.controls['email'].touched,
+                  'border-slate-200 focus:ring-cyan-100 focus:border-cyan-400 bg-white': !(loginForm.controls['email'].invalid && loginForm.controls['email'].touched)
+                }">
+            </div>
+            <button *ngIf="isOTPLogin && !resendOption" type="button" (click)="SendLoginOTP('first')"
+              class="shrink-0 px-4 py-3 bg-cyan-600 hover:bg-cyan-700 active:bg-cyan-800 text-white text-sm font-medium rounded-xl transition-colors duration-150 whitespace-nowrap shadow-sm">
+              Send OTP
+            </button>
+          </div>
+          <p *ngIf="loginForm.controls['email'].invalid && loginForm.controls['email'].touched"
+            class="mt-1.5 text-xs text-red-500 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+            </svg>
+            Please enter a valid email address.
+          </p>
+        </div>
+
+        <!-- Password Field -->
+        <div *ngIf="!isOTPLogin">
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">
+            Password <span class="text-red-500">*</span>
+          </label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+              <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+              </svg>
+            </div>
+            <input [type]="showPassword ? 'text' : 'password'" formControlName="password"
+              placeholder="Enter your password"
+              class="block w-full pl-10 pr-11 py-3 border rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 transition-all duration-150"
+              [ngClass]="{
+                'border-red-400 focus:ring-red-100 bg-red-50': loginForm.controls['password'].invalid && loginForm.controls['password'].touched,
+                'border-slate-200 focus:ring-cyan-100 focus:border-cyan-400 bg-white': !(loginForm.controls['password'].invalid && loginForm.controls['password'].touched)
+              }">
+            <button type="button" (click)="showPassword = !showPassword"
+              class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors">
+              <svg *ngIf="!showPassword" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+              </svg>
+              <svg *ngIf="showPassword" class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+              </svg>
+            </button>
+          </div>
+          <p *ngIf="loginForm.controls['password'].invalid && loginForm.controls['password'].touched"
+            class="mt-1.5 text-xs text-red-500 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+            </svg>
+            Password must be at least 6 characters.
+          </p>
+          <button type="button" (click)="switchToOtpLogin()"
+            class="mt-2 text-xs text-cyan-600 hover:text-cyan-700 hover:underline font-medium">
+            Forgot password? Sign in with OTP
+          </button>
+        </div>
+
+        <!-- OTP Field -->
+        <div *ngIf="isOTPLogin">
+          <label class="block text-sm font-medium text-slate-700 mb-1.5">
+            One-Time Password <span class="text-red-500">*</span>
+          </label>
+          <div class="flex gap-2">
+            <div class="relative flex-1">
+              <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                <svg class="h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                </svg>
+              </div>
+              <input type="text" formControlName="otp" placeholder="Enter your OTP"
+                class="block w-full pl-10 pr-4 py-3 border rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 transition-all duration-150"
+                [ngClass]="{
+                  'border-red-400 focus:ring-red-100 bg-red-50': loginForm.controls['otp'].invalid && loginForm.controls['otp'].touched,
+                  'border-slate-200 focus:ring-cyan-100 focus:border-cyan-400 bg-white': !(loginForm.controls['otp'].invalid && loginForm.controls['otp'].touched)
+                }">
+            </div>
+            <button *ngIf="isOTPLogin && resendOption && resendButton" type="button" (click)="SendLoginOTP('resend')"
+              [disabled]="loginForm.controls['email'].invalid"
+              class="shrink-0 px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition-colors duration-150 whitespace-nowrap border border-slate-200">
+              Resend OTP
+            </button>
+          </div>
+          <p *ngIf="loginForm.controls['otp'].invalid && loginForm.controls['otp'].touched"
+            class="mt-1.5 text-xs text-red-500 flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+            </svg>
+            Please enter a valid OTP.
+          </p>
+        </div>
+
+        <!-- Submit Button -->
+        <button type="button" (click)="ValidateCredentials()" [disabled]="loginForm.invalid || processProgressBar"
+          class="w-full py-3.5 px-6 rounded-xl font-semibold text-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-cyan-400 flex items-center justify-center gap-2"
+          [ngClass]="{
+            'bg-cyan-600 hover:bg-cyan-700 active:bg-cyan-800 text-white shadow-lg shadow-cyan-600/20': !loginForm.invalid && !processProgressBar,
+            'bg-slate-200 text-slate-400 cursor-not-allowed': loginForm.invalid || processProgressBar
+          }">
+          @if (processProgressBar) {
+            <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+            </svg>
+            Processing...
+          } @else {
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/>
+            </svg>
+            {{ isOTPLogin ? 'Verify OTP &amp; Sign In' : 'Sign In' }}
+          }
+        </button>
+
+      </form>
+
+      <!-- Footer -->
+      <div class="mt-8 pt-6 border-t border-slate-200">
+        <p class="text-center text-xs text-cyan-800 bg-cyan-50 border border-cyan-100 rounded-lg py-2 px-3 mb-3 font-medium">
+         All your data is stored in data centers in India.
+        </p>
+        <div class="flex items-center justify-center gap-1.5 text-sm">
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+          </svg>
+          <a href="mailto:support@livegentechnologies.com" class="text-cyan-600 hover:text-cyan-700 hover:underline text-sm transition-colors">
+            support&#64;livegentechnologies.com
+          </a>
+        </div>
+        <p class="text-center text-xs text-slate-400 mt-2">© 2026 <strong>LiveGen Technologies</strong>
+          Designed & Developed by <strong>Sandeep Kulkarni</strong>.
+          All Rights Reserved</p>
+      </div>
+
+    </div>
+  </div>
+
 </div>
   `,
   styles: []
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   loginForm: FormGroup;
   isOTPLogin: boolean = false;
-  @Output() userEmail = '';
+  showPassword: boolean = false;
   processProgressBar: boolean = false;
-  supportEmail: string = 'support@livegenformengine.com';
+  totalForms: string = '--';
+  totalRecords: string = '--';
+  private returnUrl: string = '/dashboard';
 
-  constructor(private fb: FormBuilder,
+  constructor(
+    private fb: FormBuilder,
     private http: HttpClient,
     private router: Router,
+    private route: ActivatedRoute,
     private toastr: ToastrService,
     private envService: EnvService,
     private toastrNotificationService: ToastrNotificationService,
-
+    private profileState: UserProfileStateService,
+    private cdr: ChangeDetectorRef
   ) {
     this.loginForm = this.fb.group({
-      email: ['sandeep.kulkarni612@gmail.com', [Validators.required, Validators.email,]],
-      password: ['9975263368', [Validators.required,]],
-      otp: ['9975263368',]
-
-      //  email: ['', [Validators.required, Validators.email,]],
-      // password: ['', [Validators.required,]],
-      // otp: ['']
+      email: ['', [Validators.required, Validators.email]],
+      password: ['', [Validators.required]],
+      otp: ['']
     });
   }
 
   ngOnInit(): void {
-    // Initialization code, if any, goes here
-    //const siteUrl = environment.siteUrl;
+    this.returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/dashboard';
+    this.loadPublicStats();
+
+    const demoCredentials = sessionStorage.getItem('demo_login_credentials');
+    if (demoCredentials) {
+      try {
+        const parsed = JSON.parse(demoCredentials);
+        if (parsed?.email && parsed?.password) {
+          this.setLoginMode('password');
+          this.loginForm.patchValue({
+            email: parsed.email,
+            password: parsed.password,
+            otp: ''
+          });
+          this.loginForm.markAsPristine();
+          this.loginForm.markAsUntouched();
+          this.cdr.detectChanges();
+        }
+      } catch {
+        // ignore malformed demo credentials
+      } finally {
+        sessionStorage.removeItem('demo_login_credentials');
+      }
+    }
+  }
+
+  private loadPublicStats(): void {
+    this.http.get<{ formCount: number; recordCount: number }>(
+      `${this.envService.siteUrl}/api/PublicStats/GetStats`
+    ).subscribe({
+      next: (data) => {
+        this.totalForms = this.formatCount(data.formCount);
+        this.totalRecords = this.formatCount(data.recordCount);
+        this.cdr.detectChanges();
+      },
+      error: () => { /* keep default '--' on failure */ }
+    });
+  }
+
+  private formatCount(value: number): string {
+    if (value >= 1_000_000) return (value / 1_000_000).toFixed(1).replace(/\.0$/, '') + 'M+';
+    if (value >= 1_000) return Math.floor(value / 1_000) + 'k+';
+    return value > 0 ? value + '+' : '0';
   }
 
   async DownloadImageReportFile(formName: string, recordId: string): Promise<any> {
-    debugger;
     const payload = {
       formName: formName,
       recordId: recordId
@@ -187,81 +468,126 @@ export class LoginComponent {
   }
 
   ValidateCredentials(): void {
-    this.processProgressBar = true;
-    debugger;
     if (this.loginForm.invalid) {
-      this.toastr.error('Please enter valid credentials', "Error");
+      this.loginForm.markAllAsTouched();
+      this.toastr.error('Please enter valid credentials', 'Error');
       return;
     }
+    this.processProgressBar = true;
 
     if (this.isOTPLogin == false) {
       if (this.loginForm.get('password')?.value.length <= 5) {
+        this.processProgressBar = false;
         this.toastr.error('Please enter minimun 5 digit password', "Error");
         return;
       }
     }
 
     if (this.isOTPLogin == true) {
-      if (this.loginForm.get('otp')?.value.length < 10 || this.loginForm.get('otp')?.value.length > 10) {
-        this.toastr.error('Please enter valid 10 digit otp', "Error");
+      if (!this.loginForm.get('otp')?.value) {
+        this.processProgressBar = false;
+        this.toastr.error('Please enter a valid OTP', 'Error');
         return;
       }
     }
 
     const payload = {
       UserEmail: this.loginForm.get('email')?.value,
-      LoginType: this.isOTPLogin == true ? 'OTP' : 'Password',
-      Password: this.isOTPLogin == true ? this.loginForm.get('otp')?.value : this.loginForm.get('password')?.value,
+      LoginType: this.isOTPLogin ? 'OTP' : 'Password',
+      Password: this.isOTPLogin ? this.loginForm.get('otp')?.value : this.loginForm.get('password')?.value,
+      OTP: this.isOTPLogin ? this.loginForm.get('otp')?.value : null,
     };
 
-    this.http.post(`${this.envService.siteUrl}/api/Login/UserLogin`, payload)  // Using form value
+    this.http.post(`${this.envService.siteUrl}/api/Login/UserLogin`, payload)
+      .pipe(finalize(() => { this.processProgressBar = false; this.cdr.detectChanges(); }))
       .subscribe({
         next: (res: any) => {
-          debugger;
-          if (res.apiData.refreshToken != null) {
-            this.stopEmailChecker = false;
-            // if (res.userEmail === 'sandeep.kulkarni612@gmail.com') {
-            //   localStorage.setItem("authGuard", res.apiData.refreshToken);
-            //   localStorage.setItem("adminToken", res.apiData.userEmail);
-            //   this.router.navigateByUrl('server-details');
-            //   this.toastr.success('Admin User logged in successfully', "Success!");
-            // }
-            // else {
-              localStorage.setItem("authGuard", res.apiData.refreshToken);
-              localStorage.setItem("userEmail", res.apiData.userEmail);
+          try {
+            if (res?.apiData?.refreshToken != null) {
+              this.stopEmailChecker = false;
+              localStorage.setItem('authGuard', res.apiData.refreshToken);
+              localStorage.setItem('userEmail', res.apiData.userEmail);
+              localStorage.setItem('loginTime', Date.now().toString());
+              // Store role info for RBAC
+              localStorage.setItem('userRoleId', res.apiData.roleId ?? '');
+              localStorage.setItem('userRoleName', res.apiData.roleName ?? '');
+              localStorage.setItem('userSchemaName', res.apiData.userSchemaName ?? '');
+              localStorage.setItem('tenantCode', res.apiData.tenantCode ?? '');
+              // Clear stale profile state from any previous session
+              this.profileState.setPhoto(null);
+              this.profileState.setName('');
+              // Fetch profile to populate photo/name in navbar immediately after login
+              const email = res.apiData.userEmail;
+              const profileUrl = `${this.envService.siteUrl}/api/UserRegistration/GetUserByEmail/${encodeURIComponent(email)}`;
+              this.http.get<any>(profileUrl, { headers: this.envService.getJwtToken() }).subscribe({
+                next: (profileRes) => {
+                  const user = profileRes?.apiData;
+                  if (user) {
+                    this.profileState.setPhoto(user.ProfilePhoto || null);
+                    this.profileState.setName(`${user.FirstName || ''} ${user.LastName || ''}`.trim());
+                  }
+                },
+                error: () => { /* non-critical, navbar will show email fallback */ }
+              });
+              this.router.navigateByUrl(this.returnUrl);
+              this.toastr.success('User logged in successfully', 'Success!');
+            } else {
               this.processProgressBar = false;
-              this.router.navigate(['/dashboard']);
-              this.toastr.success('User logged in successfully', "Success!");
-            //}
-
-          } else {
+              const apiMessage = res?.apiData?.message ?? res?.apiData?.Message;
+              if (this.isOTPLogin) {
+                this.toastr.error('Invalid OTP. Please check and try again.', 'Error');
+              } else {
+                this.toastr.error(apiMessage ?? 'Unauthorized User', 'Error');
+              }
+            }
+          } catch {
             this.processProgressBar = false;
-            this.toastr.error('Unauthorized User', "Error");
+            this.toastr.error('Unexpected error. Please try again.', 'Error');
           }
         },
-        error: (error) => {
+        error: (err) => {
           this.processProgressBar = false;
-          this.toastr.error('This site is currently under construction.', 'Error');
-          window.location.href = '/api/api-fallback.html';
+          if (err?.status === 401 || err?.status === 403) {
+            if (this.isOTPLogin) {
+              this.toastr.error('Invalid OTP. Please check and try again.', 'Error');
+            } else {
+              this.toastr.error('Unauthorized User', 'Error');
+            }
+          } else {
+            this.toastr.error('Something went wrong. Please try again.', 'Error');
+          }
         }
       });
   }
 
   resendOption = false;
-  IsOTPLogin() {
-    this.isOTPLogin = !this.isOTPLogin;
+  setLoginMode(mode: 'password' | 'otp') {
+    this.isOTPLogin = mode === 'otp';
+
     if (this.isOTPLogin) {
       this.loginForm.get('password')?.clearValidators();
+      this.loginForm.get('password')?.setValue('');
       this.loginForm.get('password')?.updateValueAndValidity();
+
       this.loginForm.get('otp')?.setValidators([Validators.required, Validators.minLength(6)]);
       this.loginForm.get('otp')?.updateValueAndValidity();
       this.resendOption = false;
     } else {
       this.loginForm.get('password')?.setValidators([Validators.required, Validators.minLength(6)]);
       this.loginForm.get('password')?.updateValueAndValidity();
+
       this.loginForm.get('otp')?.clearValidators();
+      this.loginForm.get('otp')?.setValue('');
       this.loginForm.get('otp')?.updateValueAndValidity();
     }
+
+    this.loginForm.get('password')?.markAsUntouched();
+    this.loginForm.get('otp')?.markAsUntouched();
+  }
+
+  switchToOtpLogin(): void {
+    this.setLoginMode('otp');
+    this.toastr.info('Password reset flow uses OTP login. Enter email and click Send OTP.', 'Use OTP Login');
   }
 
   stopEmailChecker: boolean = false;
@@ -277,8 +603,8 @@ export class LoginComponent {
 
   resendButton: boolean = false;
   SendLoginOTP(value: string) {
-    this.processProgressBar = false;
-    debugger;
+    this.processProgressBar = true;
+    this.cdr.detectChanges();
     const payload = {
       ToEmail: this.loginForm.get('email')?.value,
       Subject: null,
@@ -286,28 +612,30 @@ export class LoginComponent {
       EmailType: 'OTP'
     };
     const url = `${this.envService.siteUrl}/api/Login/LoginUsingEmailOTP`;
-    this.http.post(url, payload)  // Using form value
+    this.http.post(url, payload)
+      .pipe(finalize(() => { this.processProgressBar = false; this.cdr.detectChanges(); }))
       .subscribe({
         next: (data: any) => {
           try {
-            if (data.apidata.toString().includes('Success')) {
-              this.toastrNotificationService.singleLineToasterMessage(data.apidata.toString());
+            if (data.apiData.ResultStatus.toString().includes('Success')) {
+              this.toastrNotificationService.showSuccess(data.apiData.ResultMessage.toString());
               this.stopEmailChecker = true;
-              // this.checkEmaiId(value);
+              this.resendOption = true;
               if (value == 'resend') {
                 this.resendButton = false;
                 setTimeout(() => {
                   this.resendButton = true;
                 }, 5000);
+              } else {
+                // first send — show resend after 5s
+                this.resendButton = false;
+                setTimeout(() => {
+                  this.resendButton = true;
+                }, 5000);
               }
-              this.processProgressBar = false;
 
             } else {
-              this.toastrNotificationService.singleLineToasterMessage(data.apidata.toString());
-              this.processProgressBar = false;
-              // this.popupMessage = this.popupMessage.substring(this.popupMessage.lastIndexOf(':') + 1, this.popupMessage.length)
-              // this.toasterService.showError(this.popupMessage, "Error");
-              //this.isPopupVisible = true;
+              this.toastrNotificationService.showError(data.apiData.ResultMessage.toString());
             }
             // alert(data.apidata);
             // console.log('Data saved successfully:', data.apidata);
@@ -317,13 +645,12 @@ export class LoginComponent {
         },
         error: (error) => {
           this.toastr.error('Unauthorized User', "Error");
-          error(error);
+          console.error(error);
         }
       });
   }
 
   CheckEmailValidOrNot() {
-    debugger;
     const payload = {
       LoginEmail: this.loginForm.get('email')?.value,
       LoginType: null,
@@ -375,7 +702,7 @@ export class LoginComponent {
         },
         error: (error) => {
           this.toastr.error('Unauthorized User', "Error");
-          error(error);
+          console.error(error);
         }
       });
   }

@@ -1,4 +1,5 @@
 ﻿using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.UtilityHelper;
 using Npgsql;
 using System.Diagnostics;
@@ -9,15 +10,18 @@ namespace LiveGenFormEngineServer.Repository
     {
 
         private readonly PgSqlQueryExecutor _repo;
+        private readonly IHeaderTokenValidationService _headerTokenValidationService;
 
-        public ClientRepository(PgSqlQueryExecutor repo)
+        public ClientRepository(PgSqlQueryExecutor repo, IHeaderTokenValidationService headerTokenValidationService)
         {
             _repo = repo;
+            _headerTokenValidationService = headerTokenValidationService;
         }
 
         // SELECT
         public async Task<List<Dictionary<string, object>>> GetClientsAsync()
         {
+            string userEmail = _headerTokenValidationService.GetUserEmail();
             string sql = @"
                             SELECT
                                 record_id,
@@ -33,9 +37,10 @@ namespace LiveGenFormEngineServer.Repository
                                 created_date
                             FROM livegen.client
                             WHERE is_delete = false
+                              AND email = @userEmail
                             ORDER BY id DESC;";
 
-            return await _repo.QueryListAsync(sql);
+            return await _repo.QueryListAsync(sql, new NpgsqlParameter("@userEmail", userEmail));
         }
 
         // GET BY ID
