@@ -1,70 +1,102 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { environment } from '../environments/environment';
 
 @Injectable({ providedIn: 'root' })
 export class DriveService {
-  private api = 'https://localhost:5001/api/drive';
+  private api = `${environment.siteUrl}/api/CloudDrive`;
 
   constructor(private http: HttpClient) {}
 
   list(path: string) {
-    return this.http.get<any[]>(`${this.api}/list?path=${path}`);
+    return this.http.get<any[]>(`${this.api}/list?path=${encodeURIComponent(path)}`);
   }
 
-  upload(path: string, file: File) {
+  upload(path: string, file: File): Observable<any> {
     const form = new FormData();
     form.append('file', file);
-    return this.http.post(`${this.api}/upload?path=${path}`, form);
+    return this.http.post(
+      `${this.api}/upload?path=${encodeURIComponent(path)}`,
+      form,
+      { reportProgress: true, observe: 'events' }
+    );
   }
 
   createFolder(path: string) {
-    return this.http.post(`${this.api}/create-folder?path=${path}`, {});
+    return this.http.post(`${this.api}/create-folder?path=${encodeURIComponent(path)}`, {});
   }
 
   delete(path: string) {
-    return this.http.delete(`${this.api}/delete?path=${path}`);
+    return this.http.delete(`${this.api}/delete?path=${encodeURIComponent(path)}`);
+  }
+
+  moveToTrash(path: string) {
+    return this.http.post(`${this.api}/trash?path=${encodeURIComponent(path)}`, {});
+  }
+
+  listTrash() {
+    return this.http.get<any[]>(`${this.api}/list-trash`);
+  }
+
+  restore(guid: string) {
+    return this.http.post(`${this.api}/restore?name=${encodeURIComponent(guid)}`, {});
+  }
+
+  emptyTrash() {
+    return this.http.delete(`${this.api}/empty-trash`);
   }
 
   rename(oldPath: string, newPath: string) {
-    return this.http.post(`${this.api}/rename?oldPath=${oldPath}&newPath=${newPath}`, {});
+    return this.http.post(
+      `${this.api}/rename?oldPath=${encodeURIComponent(oldPath)}&newPath=${encodeURIComponent(newPath)}`,
+      {}
+    );
   }
 
   copy(src: string, dest: string) {
-    return this.http.post(`${this.api}/copy?source=${src}&destination=${dest}`, {});
+    return this.http.post(
+      `${this.api}/copy?source=${encodeURIComponent(src)}&destination=${encodeURIComponent(dest)}`,
+      {}
+    );
   }
 
   move(src: string, dest: string) {
-    return this.http.post(`${this.api}/move?source=${src}&destination=${dest}`, {});
+    return this.http.post(
+      `${this.api}/move?source=${encodeURIComponent(src)}&destination=${encodeURIComponent(dest)}`,
+      {}
+    );
+  }
+
+  download(path: string): Observable<Blob> {
+    return this.http.get(`${this.api}/download?path=${encodeURIComponent(path)}`, { responseType: 'blob' });
+  }
+
+  /**
+   * Returns a preview URL including the JWT token as a query param.
+   * Required because browser-native <img src>, <video src>, <iframe src>
+   * cannot set the Authorization header — the server validates ?token= instead.
+   */
+  getPreviewUrl(path: string): string {
+    const token = localStorage.getItem('authGuard') || '';
+    return `${this.api}/preview?path=${encodeURIComponent(path)}&token=${encodeURIComponent(token)}`;
+  }
+
+  /** Generates a share token. Returns { token, shareUrl, expiresAt, fileName }. */
+  generateShareLink(path: string, expiryHours: number = 72): Observable<any> {
+    return this.http.post(
+      `${this.api}/share?path=${encodeURIComponent(path)}&expiryHours=${expiryHours}`,
+      {}
+    );
+  }
+
+  /** Public shared-file URL (no auth). inline=true for in-browser viewing. */
+  getSharedFileUrl(token: string, inline: boolean = false): string {
+    return `${this.api}/shared/${token}?inline=${inline}`;
+  }
+
+  /** Returns storage stats: { usedBytes, limitBytes, usedFormatted, limitFormatted, percentUsed, breakdown }. */
+  storageInfo(): Observable<any> {
+    return this.http.get(`${this.api}/storage-info`);
   }
 }
-
-
-// currentPath = '';
-
-// load() {
-//   this.drive.list(this.currentPath).subscribe(res => this.items = res);
-// }
-
-// upload(event: any) {
-//   const file = event.target.files[0];
-//   this.drive.upload(this.currentPath, file).subscribe(() => this.load());
-// }
-
-// clipboard = { path: '', action: '' };
-
-// cut(item) {
-//   this.clipboard = { path: item.fullPath, action: 'cut' };
-// }
-
-// copy(item) {
-//   this.clipboard = { path: item.fullPath, action: 'copy' };
-// }
-
-// paste() {
-//   if (this.clipboard.action === 'cut')
-//     this.drive.move(this.clipboard.path, this.currentPath).subscribe();
-//   else
-//     this.drive.copy(this.clipboard.path, this.currentPath).subscribe();
-// }
-
-

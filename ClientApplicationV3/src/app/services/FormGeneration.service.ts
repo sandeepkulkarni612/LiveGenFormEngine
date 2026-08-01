@@ -28,9 +28,7 @@ export class FormGenerationService {
 
             this.http.get<any[]>(url, { headers }).subscribe({
                 next: (data: any) => {
-                    console.log('Form list fetched successfully:', data);
-                    debugger;
-                    var camelCaseData = this.utilityHelperService.toCamelCaseKeys(data);
+                    console.log('Form list fetched successfully:', data);                    var camelCaseData = this.utilityHelperService.toCamelCaseKeys(data);
                     resolve(camelCaseData);
                 },
                 error: (err) => {

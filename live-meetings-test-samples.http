@@ -1,0 +1,117 @@
+@HostAddress = http://localhost:5187
+@JwtToken = REPLACE_WITH_VALID_BEARER_TOKEN
+
+### 1) Get current live meeting settings
+GET {{HostAddress}}/api/LiveMeeting/GetSettings
+Authorization: Bearer {{JwtToken}}
+Accept: application/json
+
+### 2) Save sample profile: Default All Enabled
+POST {{HostAddress}}/api/LiveMeeting/SaveSettings
+Authorization: Bearer {{JwtToken}}
+Content-Type: application/json
+
+{
+  "features": {
+    "meetingManagementInstantMeeting": true,
+    "meetingManagementScheduleMeeting": true,
+    "meetingManagementRecurringMeetings": true,
+    "meetingManagementMeetingInvitations": true,
+    "meetingManagementWaitingRoom": true,
+    "audioVideoHdVideo": true,
+    "audioVideoHdAudio": true,
+    "audioVideoMuteUnmute": true,
+    "audioVideoCameraOnOff": true,
+    "audioVideoNoiseCancellation": true,
+    "collaborationScreenSharing": true,
+    "collaborationMultipleScreenShare": true,
+    "collaborationWhiteboard": true,
+    "collaborationLiveChat": true,
+    "collaborationFileSharing": true,
+    "participantsRaiseHand": true,
+    "participantsHostControls": true,
+    "participantsCoHost": true,
+    "participantsParticipantList": true,
+    "participantsRemoveParticipants": true,
+    "productivityMeetingRecording": true,
+    "productivityLiveCaptions": true,
+    "productivityMeetingNotes": true,
+    "productivityAttendanceReport": true,
+    "productivityMeetingSummaryAI": true
+  }
+}
+
+### 3) Save sample profile: Webinar Mode (host-controlled, limited collaboration)
+POST {{HostAddress}}/api/LiveMeeting/SaveSettings
+Authorization: Bearer {{JwtToken}}
+Content-Type: application/json
+
+{
+  "features": {
+    "meetingManagementInstantMeeting": false,
+    "meetingManagementScheduleMeeting": true,
+    "meetingManagementRecurringMeetings": true,
+    "meetingManagementMeetingInvitations": true,
+    "meetingManagementWaitingRoom": true,
+    "audioVideoHdVideo": true,
+    "audioVideoHdAudio": true,
+    "audioVideoMuteUnmute": true,
+    "audioVideoCameraOnOff": true,
+    "audioVideoNoiseCancellation": true,
+    "collaborationScreenSharing": true,
+    "collaborationMultipleScreenShare": false,
+    "collaborationWhiteboard": false,
+    "collaborationLiveChat": true,
+    "collaborationFileSharing": false,
+    "participantsRaiseHand": true,
+    "participantsHostControls": true,
+    "participantsCoHost": true,
+    "participantsParticipantList": true,
+    "participantsRemoveParticipants": true,
+    "productivityMeetingRecording": true,
+    "productivityLiveCaptions": true,
+    "productivityMeetingNotes": true,
+    "productivityAttendanceReport": true,
+    "productivityMeetingSummaryAI": true
+  }
+}
+
+### 4) Save sample profile: Team Collaboration Mode
+POST {{HostAddress}}/api/LiveMeeting/SaveSettings
+Authorization: Bearer {{JwtToken}}
+Content-Type: application/json
+
+{
+  "features": {
+    "meetingManagementInstantMeeting": true,
+    "meetingManagementScheduleMeeting": true,
+    "meetingManagementRecurringMeetings": false,
+    "meetingManagementMeetingInvitations": true,
+    "meetingManagementWaitingRoom": false,
+    "audioVideoHdVideo": true,
+    "audioVideoHdAudio": true,
+    "audioVideoMuteUnmute": true,
+    "audioVideoCameraOnOff": true,
+    "audioVideoNoiseCancellation": false,
+    "collaborationScreenSharing": true,
+    "collaborationMultipleScreenShare": true,
+    "collaborationWhiteboard": true,
+    "collaborationLiveChat": true,
+    "collaborationFileSharing": true,
+    "participantsRaiseHand": true,
+    "participantsHostControls": true,
+    "participantsCoHost": true,
+    "participantsParticipantList": true,
+    "participantsRemoveParticipants": false,
+    "productivityMeetingRecording": true,
+    "productivityLiveCaptions": true,
+    "productivityMeetingNotes": true,
+    "productivityAttendanceReport": false,
+    "productivityMeetingSummaryAI": true
+  }
+}
+
+### 5) Verify saved settings again
+GET {{HostAddress}}/api/LiveMeeting/GetSettings
+Authorization: Bearer {{JwtToken}}
+Accept: application/json

@@ -14,19 +14,53 @@ namespace LiveGenFormEngineServer.Controllers
     public class FormOperationsController : ControllerBase
     {
         private readonly FormOperationsService _formOperationsService;
+        private readonly RoleService _roleService;
 
-        public FormOperationsController(FormOperationsService formOperationsService)
+        public FormOperationsController(FormOperationsService formOperationsService, RoleService roleService)
         {
             _formOperationsService = formOperationsService;
+            _roleService = roleService;
+        }
+
+        /// <summary>
+        /// Public endpoint for mobile form fill – no authentication required.
+        /// Only INSERT, UPDATE and GETBYRECORDID actions are permitted.
+        /// </summary>
+        [AllowAnonymous]
+        [Route("MobileExecuteOperation")]
+        [HttpPost]
+        public async Task<ActionResult> MobileExecuteOperation(FormOperation formOperation)
+        {
+            var allowedActions = new[] { "INSERT", "UPDATE", "GETBYRECORDID" };
+            var action = (formOperation.Action ?? "").Trim().ToUpperInvariant();
+            if (!Array.Exists(allowedActions, a => a == action))
+                return BadRequest("Action not permitted on the public mobile endpoint.");
+
+            try
+            {
+                var result = await _formOperationsService.ExecuteOperation(formOperation);
+                var data = result[0]["apiData"];
+                return Ok(result);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
         }
 
         [Route("ExecuteOperation")]
         [HttpPost]
-        public async Task<ActionResult> ExecuteOperation(FormOperation formOperation)
-        
+        public async Task<ActionResult> ExecuteOperation(FormOperation formOperation)        
         {
             try
             {
+                if (!await _roleService.CanCurrentUserPerformAsync(formOperation.FormCode, formOperation.Action))
+                    return Forbid();
+
                 var result = await _formOperationsService.ExecuteOperation(formOperation);
                 return Ok(result);
 
@@ -165,9 +199,9 @@ namespace LiveGenFormEngineServer.Controllers
             }
         }
 
-
+        [AllowAnonymous]
         [Route("ExecuteOperationByLink")]
-        [HttpGet]
+        [HttpPost]
         public async Task<IActionResult> ExecuteOperationByLink([FromBody] FormOperation formOperation)
         {
             try
@@ -192,6 +226,9 @@ namespace LiveGenFormEngineServer.Controllers
         {
             try
             {
+                if (!await _roleService.CanCurrentUserPerformAsync(formOperation.FormCode, "DELETE"))
+                    return Forbid();
+
                 var result = await _formOperationsService.DeleteMultipleRecords(formOperation);
                 return Ok(result);
 

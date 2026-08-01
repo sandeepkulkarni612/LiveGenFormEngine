@@ -1,5 +1,6 @@
 using EmailBackgroundWorkerOnly.WebSockets;
 using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.UtilityHelper;
 using Npgsql;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
@@ -11,19 +12,22 @@ namespace EmailBackgroundWorkerOnly.Services;
 
 public class EmailSendWorker : BackgroundService
 {
-
     private readonly ILogger<EmailSendWorker> _logger;
     private readonly WebSocketConnectionManager _wsManager;
     private readonly string _connectionString;
-    private readonly IConfiguration _configuration;
+    private readonly AppSettingUtilityService _appSettingUtilityService;
     private static readonly object _consoleLock = new();
     private static readonly Dictionary<string, (int Cycle, string Status)> _workerStates = new();
 
-    public EmailSendWorker(SqlConnectionService configuration, ILogger<EmailSendWorker> logger, IConfiguration config, WebSocketConnectionManager wsManager)
+    public EmailSendWorker(
+        SqlConnectionService configuration,
+        ILogger<EmailSendWorker> logger,
+        AppSettingUtilityService appSettingUtilityService,
+        WebSocketConnectionManager wsManager)
     {
         _connectionString = configuration.GetConnectionString();
         _logger = logger;
-        _configuration = config;
+        _appSettingUtilityService = appSettingUtilityService;
         _wsManager = wsManager;
     }
 
@@ -105,6 +109,109 @@ public class EmailSendWorker : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Fetch a batch of emails for parallel processing (optimized for multiple workers)
+    /// </summary>
+    public async Task<List<Dictionary<string, object>>> GetEmailDetailsBatch(int batchSize = 10)
+    {
+        try
+        {
+            string sql = $@" 
+                        SELECT
+                            record_id,
+                            to_email,
+                            email_subject,
+                            email_body,
+                            retry_count,
+                            email_to_status,
+                            file_attachment_link,
+                            email_cc,
+                            email_bcc
+                        FROM livegen.email_jobs
+                        WHERE email_to_status = 'New'
+                          AND is_delete = false
+                        LIMIT {batchSize};";
+
+            await using var conn = new Npgsql.NpgsqlConnection(_connectionString);
+            await conn.OpenAsync();
+
+            await using var cmd = new Npgsql.NpgsqlCommand(sql, conn);
+            await using var reader = await cmd.ExecuteReaderAsync();
+
+            var results = new List<Dictionary<string, object>>();
+
+            while (await reader.ReadAsync())
+            {
+                var result = new Dictionary<string, object>();
+
+                for (int i = 0; i < reader.FieldCount; i++)
+                {
+                    string columnName = reader.GetName(i);
+                    string pascalCaseKey = string.Concat(
+                        columnName
+                            .Split('_', StringSplitOptions.RemoveEmptyEntries)
+                            .Select(word => char.ToUpper(word[0]) + word.Substring(1))
+                    );
+                    result[pascalCaseKey] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                }
+
+                result["EmailToStatus"] = "Processing";
+                if (result["RetryCount"].ToString() != "1")
+                {
+                    result["RetryCount"] = Int32.Parse(result["RetryCount"].ToString()) + 1;
+                }
+
+                results.Add(result);
+            }
+
+            // Batch update status to Processing
+            if (results.Count > 0)
+            {
+                await UpdateBatchEmailStatusAsync(results);
+            }
+
+            return results;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError($"Error in GetEmailDetailsBatch: {ex.Message}");
+            return new List<Dictionary<string, object>>();
+        }
+    }
+
+    /// <summary>
+    /// Batch update email status for efficiency
+    /// </summary>
+    private async Task UpdateBatchEmailStatusAsync(List<Dictionary<string, object>> emailDetailsList)
+    {
+        try
+        {
+            await using var conn = new Npgsql.NpgsqlConnection(_connectionString);
+            await conn.OpenAsync();
+
+            foreach (var emailDetails in emailDetailsList)
+            {
+                const string sql = @"
+                                    UPDATE livegen.email_jobs
+                                    SET
+                                        retry_count = @retrycount,
+                                        email_to_status = @status
+                                    WHERE record_id = @recordid;
+                                ";
+
+                await using var cmd = new Npgsql.NpgsqlCommand(sql, conn);
+                cmd.Parameters.AddWithValue("@recordid", emailDetails["RecordId"]);
+                cmd.Parameters.AddWithValue("@status", emailDetails["EmailToStatus"]);
+                cmd.Parameters.AddWithValue("@retrycount", emailDetails["RetryCount"]);
+                await cmd.ExecuteNonQueryAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError($"Error in UpdateBatchEmailStatusAsync: {ex.Message}");
+        }
+    }
+
 
     public async Task<string> UpdateProcessedEmailStatusAsync(Dictionary<string, object> emailDetails)
     {
@@ -156,22 +263,68 @@ public class EmailSendWorker : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("Email Background Worker is starting.");
-        var tasks = new List<Task>();
-        int counter = 0;
+        int batchSize = 10; // Fetch 10 emails per batch for parallel processing
+        int delayMs = 1000; // 1 second delay between batches
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            await SendEmailAsync(counter);
-            await Task.Delay(TimeSpan.FromSeconds(10), stoppingToken);
-        }
+            try
+            {
+                // Fetch batch of emails
+                var emailBatch = await GetEmailDetailsBatch(batchSize);
 
+                if (emailBatch.Count > 0)
+                {
+                    _logger.LogInformation($"Processing batch of {emailBatch.Count} emails");
+
+                    // Send all emails in parallel using Task.WhenAll()
+                    var sendTasks = emailBatch.Select((email, index) => 
+                        SendEmailInternalAsync(email, index)
+                    ).ToList();
+
+                    await Task.WhenAll(sendTasks);
+
+                    _logger.LogInformation($"Batch of {emailBatch.Count} emails processed");
+                }
+                else
+                {
+                    _logger.LogInformation("No emails found in queue, waiting...");
+                }
+
+                // Small delay before fetching next batch
+                await Task.Delay(TimeSpan.FromMilliseconds(delayMs), stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                _logger.LogInformation("Email Background Worker is stopping.");
+                break;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"Error in ExecuteAsync: {ex.Message}");
+                await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken); // Wait longer on error
+            }
+        }
     }
 
-    public async Task<string> SendEmailAsync(int counter)
+    /// <summary>
+    /// Internal method to send a single email (called in parallel from ExecuteAsync)
+    /// </summary>
+    private async Task SendEmailInternalAsync(Dictionary<string, object> emailDetails, int index)
     {
-        Dictionary<string, object> emailDetails = await getEmailDetails();
-        //SendEmail emailDetails = 
+        if (emailDetails.Count == 0 || emailDetails["ToEmail"] == null)
+        {
+            return;
+        }
 
+        await SendEmailAsync(index, emailDetails);
+    }
+
+    /// <summary>
+    /// Overload to send email with pre-fetched details
+    /// </summary>
+    private async Task<string> SendEmailAsync(int counter, Dictionary<string, object> emailDetails)
+    {
         if (emailDetails.Count > 0 && emailDetails["ToEmail"] != null)
         {
             string deliveryStatus = "New"; // Default status
@@ -180,14 +333,30 @@ public class EmailSendWorker : BackgroundService
             {
                 _logger.LogInformation("Preparing The Mail");
 
-                var emailConfig = _configuration.GetSection("EmailSettings");
+                var emailHost = _appSettingUtilityService.GetEmailSendingHost();
+                var port = _appSettingUtilityService.GetEmailSendingPort();
+                var senderEmail = _appSettingUtilityService.GetUserName();
+                var emailPassword = _appSettingUtilityService.GetPassword();
+                var enableSsl = _appSettingUtilityService.GetEnableSsl();
 
-                // Retrieve the individual settings from the section
+                if (string.IsNullOrWhiteSpace(emailHost) ||
+                    string.IsNullOrWhiteSpace(port) ||
+                    string.IsNullOrWhiteSpace(senderEmail) ||
+                    string.IsNullOrWhiteSpace(emailPassword))
+                {
+                    throw new InvalidOperationException("SMTP settings are missing in AppSettingUtilityService.");
+                }
 
-                var emailHost = emailConfig.GetValue<string>("SmtpServer");
-                var port = emailConfig.GetValue<string>("Port");
-                var senderEmail = emailConfig.GetValue<string>("UserName");
-                var emailPassword = emailConfig.GetValue<string>("Password");
+                if (!int.TryParse(port, out int smtpPort))
+                {
+                    throw new InvalidOperationException($"Invalid SMTP port configured: {port}");
+                }
+
+                bool useSsl = true;
+                if (!string.IsNullOrWhiteSpace(enableSsl) && bool.TryParse(enableSsl, out bool parsedSsl))
+                {
+                    useSsl = parsedSsl;
+                }
 
                 //string? attachmentFilePath = "F:\\Sample_Project_Server\\Grid Customize formats.xlsx";
 
@@ -217,10 +386,10 @@ public class EmailSendWorker : BackgroundService
                 string fullBody = bodyText ;
 
                 // Configure the SMTP client
-                using (SmtpClient smtpClient = new SmtpClient(emailHost, int.Parse(port.ToString())))
+                using (SmtpClient smtpClient = new SmtpClient(emailHost, smtpPort))
                 {
                     smtpClient.Credentials = new NetworkCredential(senderEmail.ToString(), emailPassword);
-                    smtpClient.EnableSsl = true;
+                    smtpClient.EnableSsl = useSsl;
 
                     _logger.LogInformation("Connected to the mail server");
 
@@ -235,7 +404,7 @@ public class EmailSendWorker : BackgroundService
                     };
 
                     //Add file attachment
-                    if (emailDetails["FileAttachmentLink"] != null)
+                    if (emailDetails["FileAttachmentLink"] != null && emailDetails["FileAttachmentLink"].ToString() != "")
                     {
                         _logger.LogInformation("Adding attachment to the email");
                         Attachment attachment = new Attachment(emailDetails["FileAttachmentLink"].ToString());
@@ -243,13 +412,13 @@ public class EmailSendWorker : BackgroundService
                     }
 
                     // Add BCC recipients if any
-                    if (emailDetails["EmailBcc"] != null)
+                    if (emailDetails["EmailBcc"] != null && emailDetails["EmailBcc"].ToString() != "")
                     {
                         mailMessage.Bcc.Add(emailDetails["EmailBcc"].ToString());
                     }
 
                     // Add CC recipients if any
-                    if (emailDetails["EmailCc"] != null)
+                    if (emailDetails["EmailCc"] != null && emailDetails["EmailCc"].ToString() != "")
                     {
                         mailMessage.CC.Add(emailDetails["EmailCc"].ToString());
                     }
@@ -329,6 +498,20 @@ public class EmailSendWorker : BackgroundService
             }
 
             return deliveryStatus;
+        }
+        else
+        {
+            return "No email details provided";
+        }
+    }
+
+    public async Task<string> SendEmailAsync(int counter)
+    {
+        Dictionary<string, object> emailDetails = await getEmailDetails();
+
+        if (emailDetails.Count > 0 && emailDetails["ToEmail"] != null)
+        {
+            return await SendEmailAsync(counter, emailDetails);
         }
         else
         {

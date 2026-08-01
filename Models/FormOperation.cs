@@ -8,6 +8,7 @@ namespace LiveGenFormEngineServer.Models
         public string? Action { get; set; }
         public string? RecordId { get; set; }
         public string? JsonData { get; set; }
+        public string? FullJsonData { get; set; }
         public string? ClientCode { get; set; }
         public string? FormCode { get; set; }
         public string? UserEmail { get; set; }
@@ -16,6 +17,10 @@ namespace LiveGenFormEngineServer.Models
         public int? FromRowNumber { get; set; }
         public int? ToRowNumber { get; set; }
         public string? NewRecordTempRecordId { get; set; }
+        public string? LicenseCode { get; set; }
+        public string? QRCode { get; set; }
+        public string? QrSecrateKey { get; set; }
+        public string? SecretToken { get; set; }
 
     }
 

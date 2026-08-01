@@ -1,6 +1,7 @@
 ﻿using LiveGenFormEngineServer.NginxConfigUpdate;
 using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using NSwag;
 using NSwag.Generation.Processors.Security;
@@ -8,6 +9,9 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IdentityModel.Tokens.Jwt;
 using System.Text;
+using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Utilities;
+using LiveGenFormEngineServer.UtilityHelper;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,9 +23,27 @@ const string LiveGenCorsPolicy = "LiveGenFrontend";
 // -------------------------
 // 1. Add Core Services
 // -------------------------
+
+// Allow large file uploads (video files etc.) — 500 MB
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o =>
+{
+    o.MultipartBodyLengthLimit = 500L * 1024 * 1024; // 500 MB
+});
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    kestrel.Limits.MaxRequestBodySize = 500L * 1024 * 1024; // 500 MB
+});
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer(); // For Swagger with minimal APIs
 builder.Services.AddHttpContextAccessor();
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 
 // -------------------------
@@ -34,6 +56,8 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(
                 "https://livegenformengine.com",
                 "https://www.livegenformengine.com",
+                "https://livegentechnologies.com",
+                "https://www.livegentechnologies.com",
                 "http://localhost:4200",
                 "https://localhost:4200")
               .AllowAnyHeader()
@@ -41,6 +65,24 @@ builder.Services.AddCors(options =>
               .AllowCredentials();
     });
 });
+
+//builder.Services.AddCors(options =>
+
+//options.AddPolicy("SecurePolicy", policy =>
+//{
+
+//    policy.WithOrigins(
+//    "https://codingsonata.com",
+//    "https://admin.codingsonata.com"
+
+//    .WithMethods("GET", "POST", "PUT", "DELETE")
+//    .WithHeaders("Content-Type", "Authorization");
+
+//});
+
+//});
+
+
 
 // -------------------------
 // 3. Configure Swagger / OpenAPI
@@ -67,6 +109,15 @@ builder.Services.AddOpenApiDocument(options =>
 // 4. Configure JWT Authentication
 // -------------------------
 //builder.Services.AddJwtAuthentication(builder.Configuration);
+var sqlConnectionService = new SqlConnectionService(builder.Configuration);
+var keyCaseConverter = new KeyCaseConverter();
+var dataConversionHelper = new DataConversionHelper(keyCaseConverter);
+var appSettingUtilityService = new AppSettingUtilityService(sqlConnectionService, dataConversionHelper);
+
+var jwtIssuer = appSettingUtilityService.GetJwtIssuer();
+var jwtAudience = appSettingUtilityService.GetJwtAudience();
+var jwtSecretKey = appSettingUtilityService.GetJwtSecretKey();
+
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -83,10 +134,10 @@ builder.Services.AddAuthentication(options =>
         ValidateAudience = true,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
-        ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? throw new InvalidOperationException("Jwt:Issuer not configured"),
-        ValidAudience = builder.Configuration["Jwt:Audience"] ?? throw new InvalidOperationException("Jwt:Audience not configured"),
+        ValidIssuer = jwtIssuer ?? throw new InvalidOperationException("JWT issuer not configured in DB AppSettings."),
+        ValidAudience = jwtAudience ?? throw new InvalidOperationException("JWT audience not configured in DB AppSettings."),
         IssuerSigningKey = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key not configured"))
+            Encoding.UTF8.GetBytes(jwtSecretKey ?? throw new InvalidOperationException("JWT key not configured in DB AppSettings."))
         ),
         ClockSkew = TimeSpan.FromMinutes(5)
     };
@@ -186,6 +237,7 @@ app.MapGet("/api/instance-info", () =>
 
 app.UseWebSockets();
 
+// ── Generic WebSocket endpoint (echo / broadcast) ──────────────────────────
 app.Map("/ws", async (HttpContext context, WebSocketService wsService) =>
 {
     if (context.WebSockets.IsWebSocketRequest)
@@ -198,6 +250,201 @@ app.Map("/ws", async (HttpContext context, WebSocketService wsService) =>
     {
         context.Response.StatusCode = 400;
     }
+});
+
+// ── Notifications WebSocket endpoint ──────────────────────────────────────
+// Client connects: ws://host/ws/notifications?token=<JWT>
+// On connect the server immediately pushes the current unread count.
+// The background service (NotificationSyncBackgroundService) pushes updates
+// every 5 minutes whenever new notifications are generated.
+app.Map("/ws/notifications", async (HttpContext context, WebSocketService wsService, IServiceScopeFactory scopeFactory) =>
+{
+    if (!context.WebSockets.IsWebSocketRequest)
+    {
+        context.Response.StatusCode = 400;
+        return;
+    }
+
+    // ── Resolve user email from the query-string JWT token ────────────────
+    string? userEmail = null;
+    var rawToken = context.Request.Query["token"].ToString();
+
+    if (!string.IsNullOrWhiteSpace(rawToken))
+    {
+        try
+        {
+            var tokenHandler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+            var validationParams = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = jwtIssuer,
+                ValidAudience = jwtAudience,
+                IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(
+                    System.Text.Encoding.UTF8.GetBytes(jwtSecretKey!))
+            };
+
+            var principal = tokenHandler.ValidateToken(rawToken, validationParams, out _);
+            userEmail = principal.FindFirst("email")?.Value
+                     ?? principal.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Email)?.Value
+                     ?? principal.FindFirst("UserEmail")?.Value
+                     ?? principal.Identity?.Name;
+        }
+        catch
+        {
+            context.Response.StatusCode = 401;
+            return;
+        }
+    }
+
+    var socket = await context.WebSockets.AcceptWebSocketAsync();
+    var connectionId = wsService.AddSocket(socket, userEmail);
+
+    // Push current unread count immediately after connecting
+    if (!string.IsNullOrWhiteSpace(userEmail))
+    {
+        try
+        {
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var notifRepo = scope.ServiceProvider.GetRequiredService<LiveGenFormEngineServer.Repository.INotificationRepository>();
+            var unread = await notifRepo.GetUnreadCountAsync(userEmail);
+            await wsService.SendToUserAsync(userEmail, new
+            {
+                type = "notification_update",
+                unreadCount = unread,
+                timestamp = DateTime.UtcNow
+            });
+        }
+        catch { /* non-critical */ }
+    }
+
+    await wsService.HandleAsync(connectionId, socket);
+});
+
+// Client connects: ws://host/ws/whiteboard?token=<JWT>&boardId=<recordId>
+// Messages are relayed to everyone else in the same board room.
+app.Map("/ws/whiteboard", async (HttpContext context, WebSocketService wsService) =>
+{
+    if (!context.WebSockets.IsWebSocketRequest)
+    {
+        context.Response.StatusCode = 400;
+        return;
+    }
+
+    string boardId = context.Request.Query["boardId"].ToString();
+    if (string.IsNullOrWhiteSpace(boardId))
+    {
+        context.Response.StatusCode = 400;
+        await context.Response.WriteAsync("boardId is required");
+        return;
+    }
+
+    string? userEmail = null;
+    var rawToken = context.Request.Query["token"].ToString();
+
+    if (!string.IsNullOrWhiteSpace(rawToken))
+    {
+        try
+        {
+            var tokenHandler = new JwtSecurityTokenHandler();
+            var validationParams = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = jwtIssuer,
+                ValidAudience = jwtAudience,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecretKey!))
+            };
+
+            var principal = tokenHandler.ValidateToken(rawToken, validationParams, out _);
+            userEmail = principal.FindFirst("email")?.Value
+                ?? principal.FindFirst(JwtRegisteredClaimNames.Email)?.Value
+                ?? principal.FindFirst("UserEmail")?.Value
+                ?? principal.Identity?.Name;
+        }
+        catch
+        {
+            context.Response.StatusCode = 401;
+            return;
+        }
+    }
+
+    var socket = await context.WebSockets.AcceptWebSocketAsync();
+    var connectionId = wsService.AddSocketToRoom(socket, boardId, userEmail);
+
+    await wsService.SendJsonToSocketAsync(socket, new
+    {
+        type = "whiteboard_joined",
+        boardId,
+        connectedAt = DateTime.UtcNow
+    });
+
+    await wsService.HandleRoomRelayAsync(connectionId, boardId, socket, "whiteboard_sync");
+});
+
+// Client connects: ws://host/ws/brainstorm?token=<JWT>&boardId=<boardCode>
+// Messages are relayed to everyone else in the same brainstorming room.
+app.Map("/ws/brainstorm", async (HttpContext context, WebSocketService wsService) =>
+{
+    if (!context.WebSockets.IsWebSocketRequest)
+    {
+        context.Response.StatusCode = 400;
+        return;
+    }
+
+    string boardId = context.Request.Query["boardId"].ToString();
+    if (string.IsNullOrWhiteSpace(boardId))
+    {
+        boardId = "default_board";
+    }
+
+    string? userEmail = null;
+    var rawToken = context.Request.Query["token"].ToString();
+
+    if (!string.IsNullOrWhiteSpace(rawToken))
+    {
+        try
+        {
+            var tokenHandler = new JwtSecurityTokenHandler();
+            var validationParams = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidateAudience = true,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = jwtIssuer,
+                ValidAudience = jwtAudience,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecretKey!))
+            };
+
+            var principal = tokenHandler.ValidateToken(rawToken, validationParams, out _);
+            userEmail = principal.FindFirst("email")?.Value
+                ?? principal.FindFirst(JwtRegisteredClaimNames.Email)?.Value
+                ?? principal.FindFirst("UserEmail")?.Value
+                ?? principal.Identity?.Name;
+        }
+        catch
+        {
+            context.Response.StatusCode = 401;
+            return;
+        }
+    }
+
+    var socket = await context.WebSockets.AcceptWebSocketAsync();
+    var connectionId = wsService.AddSocketToRoom(socket, boardId, userEmail);
+
+    await wsService.SendJsonToSocketAsync(socket, new
+    {
+        type = "brainstorm_joined",
+        boardId,
+        connectedAt = DateTime.UtcNow
+    });
+
+    await wsService.HandleRoomRelayAsync(connectionId, boardId, socket, "brainstorm_sync");
 });
 
 
@@ -219,115 +466,144 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    int instanceCount = 21;
-    int startPort = 7257;
+    //int instanceCount = 21;
+    //int startPort = 7257;
 
-    var ports = Enumerable.Range(startPort, instanceCount).ToArray();
+    //var ports = Enumerable.Range(startPort, instanceCount).ToArray();
 
-    // Use multiple ports for API
-    builder.WebHost.UseUrls(
-        string.Join(';', ports.Select(p => $"https://*:{p}"))
-    );
+    //// Use multiple internal HTTP ports for API (TLS terminates at nginx)
+    //builder.WebHost.UseUrls(
+    //    string.Join(';', ports.Select(p => $"http://127.0.0.1:{p}"))
+    //);
 
-    // Build Nginx upstream block
-    string upstreamConfig =
-        NginxConfig1.firstPart +
-        string.Join(Environment.NewLine,
-            ports.Select((p, i) =>
-                $"\t\tserver localhost:{p}; # Backend API server instance {i + 1}"
-            )
-        ) +
-        NginxConfig2.secondPart;
+    //// Build Nginx upstream block
+    //string upstreamConfig =
+    //    NginxConfig1.firstPart +
+    //    string.Join(Environment.NewLine,
+    //        ports.Select((p, i) =>
+    //            $"\t\tserver localhost:{p}; # Backend API server instance {i + 1}"
+    //        )
+    //    ) +
+    //    NginxConfig2.secondPart;
 
-    // Path to nginx.conf
-    string nginxConfPath = @"F:\LiveGenFormEngineServer\nginx-1.29.1\conf\nginx.conf";
+    //// Path to nginx.conf (Windows local setup vs Ubuntu production)
+    //string nginxConfPath = OperatingSystem.IsWindows()
+    //    ? @"F:\LiveGenFormEngineServer\nginx-1.29.1\conf\nginx.conf"
+    //    : "/etc/nginx/nginx.conf";
 
-    try
-    {
-        // Write new config - WriteAllText automatically closes file after writing
-        File.WriteAllText(nginxConfPath, upstreamConfig);
-        Console.WriteLine("nginx.conf file updated successfully.");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine("Failed to write nginx.conf: " + ex.Message);
-    }
+    //bool autoWriteNginxConfig = OperatingSystem.IsWindows() ||
+    //    string.Equals(
+    //        Environment.GetEnvironmentVariable("LIVEGEN_WRITE_NGINX_CONFIG"),
+    //        "true",
+    //        StringComparison.OrdinalIgnoreCase);
 
-    // Nginx paths
-    string nginxExe = @"F:\LiveGenFormEngineServer\nginx-1.29.1\nginx.exe";
-    string nginxRoot = @"F:\LiveGenFormEngineServer\nginx-1.29.1";
+    //if (autoWriteNginxConfig)
+    //{
+    //    try
+    //    {
+    //        // Write new config - WriteAllText automatically closes file after writing
+    //        File.WriteAllText(nginxConfPath, upstreamConfig);
+    //        Console.WriteLine("nginx.conf file updated successfully.");
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        Console.WriteLine("Failed to write nginx.conf: " + ex.Message);
+    //    }
+    //}
+    //else
+    //{
+    //    Console.WriteLine("Skipping nginx.conf auto-write. Set LIVEGEN_WRITE_NGINX_CONFIG=true to enable.");
+    //}
 
-    bool nginxRunning = Process.GetProcessesByName("nginx").Any();
+    //if (!OperatingSystem.IsWindows())
+    //{
+    //    Console.WriteLine("Skipping Windows-specific nginx process management on Linux. Manage nginx with systemctl.");
+    //}
+    //else
+    //{
+    //    // Nginx paths
+    //    string nginxExe = @"F:\LiveGenFormEngineServer\nginx-1.29.1\nginx.exe";
+    //    string nginxRoot = @"F:\LiveGenFormEngineServer\nginx-1.29.1";
 
-    if (!nginxRunning)
-    {
-        Console.WriteLine("Nginx is not running. Starting nginx...");
+    //    bool nginxRunning = Process.GetProcessesByName("nginx").Any();
 
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "cmd.exe",
-                Arguments = $"/c \"\"{nginxExe}\" -p \"{nginxRoot}\"\"",
-                WorkingDirectory = nginxRoot,
-                UseShellExecute = true,       // must be true when redirect = false
-                CreateNoWindow = true
-            };
+    //    if (!nginxRunning)
+    //    {
+    //        Console.WriteLine("Nginx is not running. Starting nginx...");
 
-            Process p = Process.Start(psi);
-            Console.WriteLine("Nginx start command executed.");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine("Failed to start nginx: " + ex.Message);
-        }
+    //        try
+    //        {
+    //            var psi = new ProcessStartInfo
+    //            {
+    //                FileName = "cmd.exe",
+    //                Arguments = $"/c \"\"{nginxExe}\" -p \"{nginxRoot}\"\"",
+    //                WorkingDirectory = nginxRoot,
+    //                UseShellExecute = true,       // must be true when redirect = false
+    //                CreateNoWindow = true
+    //            };
 
-    }
-    else
-    {
-        Console.WriteLine("Nginx already running. Reloading...");
+    //            _ = Process.Start(psi);
+    //            Console.WriteLine("Nginx start command executed.");
+    //        }
+    //        catch (Exception ex)
+    //        {
+    //            Console.WriteLine("Failed to start nginx: " + ex.Message);
+    //        }
 
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "cmd.exe",
-                Arguments = $"/c \"{nginxExe}\" -s reload -p \"{nginxRoot}\"",
-                WorkingDirectory = nginxRoot,
-                UseShellExecute = true,       // must be true when redirect = false
-                CreateNoWindow = true
-            };
+    //    }
+    //    else
+    //    {
+    //        Console.WriteLine("Nginx already running. Reloading...");
 
-            Process p = Process.Start(psi);
-            Console.WriteLine("Nginx start command executed.");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine("Failed to start nginx: " + ex.Message);
-        }
-    }
+    //        try
+    //        {
+    //            var psi = new ProcessStartInfo
+    //            {
+    //                FileName = "cmd.exe",
+    //                Arguments = $"/c \"{nginxExe}\" -s reload -p \"{nginxRoot}\"",
+    //                WorkingDirectory = nginxRoot,
+    //                UseShellExecute = true,       // must be true when redirect = false
+    //                CreateNoWindow = true
+    //            };
 
-    // OPEN BROWSER
-    try
-    {
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = "https://livegenformEngine.com/login/",
-            UseShellExecute = true
-        });
+    //            _ = Process.Start(psi);
+    //            Console.WriteLine("Nginx start command executed.");
+    //        }
+    //        catch (Exception ex)
+    //        {
+    //            Console.WriteLine("Failed to start nginx: " + ex.Message);
+    //        }
+    //    }
+    //}
 
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = "https://livegenformEngine.com/server-details/",
-            UseShellExecute = true
-        });
+    //// OPEN BROWSER (Windows interactive sessions only)
+    //if (OperatingSystem.IsWindows() && Environment.UserInteractive)
+    //{
+    //    try
+    //    {
+    //        Process.Start(new ProcessStartInfo
+    //        {
+    //            FileName = "https://livegenformEngine.com/login/",
+    //            UseShellExecute = true
+    //        });
 
-        Console.WriteLine("Browser opened successfully.");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine("Failed to open browser: " + ex.Message);
-    }
+    //        Process.Start(new ProcessStartInfo
+    //        {
+    //            FileName = "https://livegenformEngine.com/server-details/",
+    //            UseShellExecute = true
+    //        });
+
+    //        Console.WriteLine("Browser opened successfully.");
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        Console.WriteLine("Failed to open browser: " + ex.Message);
+    //    }
+    //}
+    //else
+    //{
+    //    Console.WriteLine("Skipping browser launch on non-interactive or non-Windows environment.");
+    //}
 
     // MVC & Angular Setup
     app.UseExceptionHandler("/Error");
@@ -339,6 +615,7 @@ else
 }
 
 
+app.UseForwardedHeaders();
 app.UseHttpsRedirection();
 app.UseCors(LiveGenCorsPolicy);
 app.UseAuthentication();

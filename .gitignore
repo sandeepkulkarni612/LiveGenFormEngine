@@ -25,3 +25,6 @@ dist
 bin
 obj
 .vs
+
+ClientApplicationV3/public/Watch_Demo.mp4
+*.mp4

@@ -1,21 +1,87 @@
 
-<div class="section-box p-4 border border-gray-300 rounded-lg mb-4" [formGroup]="group">
-  <h3 class="text-lg font-semibold mb-4 text-gray-800">{{ section.title }}</h3>
+<ng-container *ngIf="isRepeaterSection; else standardSection">
+  <div class="section-box p-4 border-2 rounded-lg mb-4" [ngClass]="depthClasses">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-base font-semibold flex items-center gap-2" [ngClass]="depthHeadingClass">
+        <span class="inline-block w-2 h-2 rounded-full shrink-0" [ngClass]="depthHeadingClass.replace('text-','bg-')"></span>
+        {{ section.title || section.label || section.name || 'Repeater' }}
+      </h3>
 
-  <div class="space-y-4">
-    <app-dynamic-field
-      *ngFor="let field of section.fields"
-      [field]="field"
-      [group]="group">
-    </app-dynamic-field>
+      <button type="button"
+              class="px-2.5 py-1.5 rounded-md border text-sm font-semibold bg-white hover:bg-gray-50"
+              (click)="addRepeaterRow()"
+              title="Add new row">
+        +
+      </button>
+    </div>
+
+    <div class="space-y-3">
+      <div *ngFor="let row of repeaterArray.controls; let i = index" class="rounded-md border border-gray-200 p-3 bg-white/70">
+        <div class="flex justify-end mb-2">
+          <button type="button"
+                  class="px-2 py-1 rounded text-xs border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  [disabled]="repeaterArray.length <= 1"
+                  (click)="removeRepeaterRow(i)">
+            Remove
+          </button>
+        </div>
+
+        <app-dynamic-section
+          [section]="{ ...section, type: 'section' }"
+          [group]="row"
+          [formCode]="formCode"
+          [operationRecordId]="operationRecordId"
+          [depth]="depth + 1">
+        </app-dynamic-section>
+      </div>
+    </div>
+  </div>
+</ng-container>
+
+<ng-template #standardSection>
+<div class="section-box p-4 border-2 rounded-lg mb-4" [ngClass]="depthClasses" [formGroup]="formGroupContext">
+
+  @if(section.title || section.label){
+  <h3 class="text-base font-semibold mb-4 flex items-center gap-2" [ngClass]="depthHeadingClass">
+    <span class="inline-block w-2 h-2 rounded-full shrink-0" [ngClass]="depthHeadingClass.replace('text-','bg-')"></span>
+    {{ section.title || section.label }}
+  </h3>
+  }
+
+  <div class="space-y-4 mb-3 mt-4">
+    <ng-container *ngFor="let field of section.fields">
+      <!-- Nested section/repeater embedded inside fields array (flat-fields JSON format) -->
+      <div *ngIf="field.type === 'section' || field.type === 'repeater' || field.type === 'repeatable-section'; else leafField" class="mt-4">
+      <app-dynamic-section
+        [section]="field"
+        [group]="getChildControl(field.name || field.id)"
+        [formCode]="formCode"
+        [operationRecordId]="operationRecordId"
+        [depth]="depth + 1">
+      </app-dynamic-section>
+      </div>
+      <ng-template #leafField>
+        <app-dynamic-field
+          [field]="field"
+          [group]="formGroupContext"
+          [formCode]="formCode"
+          [operationRecordId]="operationRecordId">
+        </app-dynamic-field>
+      </ng-template>
+    </ng-container>
   </div>
 
-  <div class="mt-4 space-y-4">
+  <div class="mt-4 space-y-4 ">
+    <!-- Child sections from children array (hierarchical JSON format) -->
     <app-dynamic-section
       *ngFor="let child of section.children"
       [section]="child"
-      [group]="getChildGroup(child.id)">
+      [group]="getChildControl(child.id || child.name)"
+      [formCode]="formCode"
+      [operationRecordId]="operationRecordId"
+      [depth]="depth + 1">
     </app-dynamic-section>
   </div>
 </div>
+</ng-template>
 

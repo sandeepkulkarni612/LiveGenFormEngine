@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -6,6 +6,18 @@ import {
   CdkDragDrop,
   moveItemInArray
 } from '@angular/cdk/drag-drop';
+import { MatIconModule } from '@angular/material/icon';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectorRef } from '@angular/core';
+import { Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { PageTitleService } from '../../../services/PageTitle.service';
+import { AuthService } from '../../../services/AuthService';
+import { EnvService } from '../../../services/EnvService';
+import { ToastrNotificationService } from '../../../services/ToastrNotification.service';
+import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.service';
+import { FormCSSService } from '../../../services/FormCSS.service';
+import { FormGridSettingService } from '../../../services/FormGridSetting.service';
 
 interface FormField {
   id: string
@@ -14,372 +26,1142 @@ interface FormField {
   label: string
 
   fields?: FormField[]
-  options?: string[]
+  optionItems?: { text: string; value: any; icon?: string }[]
+  optionSource?: 'manual' | 'api' | 'form'
+  optionApiUrl?: string
+  optionTextKey?: string
+  optionValueKey?: string
+  optionFormCode?: string
+  optionFormTableName?: string
+  optionFormTextColumn?: string
+  optionFormValueColumn?: string
+
+  placeholder?: string
+  value?: any
 
   isRequired: boolean
   isEnable: boolean
   isVisible: boolean
-  readonly: boolean
+  fieldLock: boolean
 
   regexPattern: string
   controlCss: string
   errorMessage: string
+
+  min?: number
+  max?: number
+  multiple?: boolean
+  dataType?: string
+
+  // Input controls
+  currencyType?: string
+  currencySymbol?: string
+  otpLength?: number
+
+  // Selection controls
+  parentLabel?: string
+  childLabel?: string
+  cascadeItems?: { parent: string; text: string; value: string }[]
+
+  // Smart controls
+  counterPrefix?: string
+  formulaExpression?: string
+  formulaFields?: string[]
+  sourceField?: string
+
+  // Layout controls
+  matrixRows?: number
+  matrixCols?: number
+  matrixRowHeaders?: string[]
+  matrixColHeaders?: string[]
+  progressLabel?: string
+  currentField?: string
+  totalField?: string
 }
+
+
 
 @Component({
   selector: 'app-form-builder',
   standalone: true,
-  imports: [CommonModule, FormsModule, DragDropModule],
+  imports: [CommonModule, FormsModule, DragDropModule, MatIconModule],
 
-  template: `
+  templateUrl: './form-builder-drag-drop2.component.html',
 
-<div class="flex gap-6 p-6 h-screen bg-gray-100">
-
-<!-- FORM DESIGNER -->
-
-<div class="flex-1 bg-white p-6 rounded shadow">
-
-<h2 class="text-xl font-bold mb-4">Form Designer</h2>
-
-<div
-cdkDropList
-id="formList"
-[cdkDropListData]="designedFields"
-[cdkDropListConnectedTo]="['controlsList']"
-(cdkDropListDropped)="dropRoot($event)"
-class="border-2 border-dashed border-blue-400 p-4 rounded min-h-[350px]">
-
-<div *ngIf="designedFields.length==0" class="text-gray-400 text-center py-10">
-Drag fields here
-</div>
-
-<div
-*ngFor="let field of designedFields; let i=index"
-class="border p-3 mb-3 rounded bg-white shadow"
-cdkDrag
-[cdkDragData]="field">
-
-<div class="flex justify-between">
-
-<div>
-<div class="font-semibold">{{field.label}}</div>
-<div class="text-xs text-gray-500">{{field.type}}</div>
-</div>
-
-<div class="flex gap-2">
-
-<button class="px-2 py-1 bg-yellow-400 text-white text-xs rounded"
-(click)="editField(i)">
-Edit
-</button>
-
-<button class="px-2 py-1 bg-red-500 text-white text-xs rounded"
-(click)="removeField(i)">
-Remove
-</button>
-
-</div>
-
-</div>
-
-<!-- SECTION OR REPEATER -->
-
-<div
-*ngIf="field.type=='section'||field.type=='repeater'"
-cdkDropList
-[cdkDropListData]="field.fields"
-[cdkDropListConnectedTo]="['controlsList']"
-(cdkDropListDropped)="dropInside($event,field)"
-class="mt-3 border-2 border-dashed border-purple-400 p-3 rounded">
-
-<div *ngIf="!field.fields?.length" class="text-xs text-gray-400">
-Drag controls here
-</div>
-
-<div
-*ngFor="let f of field.fields"
-class="border p-2 mb-2 rounded bg-gray-50"
-cdkDrag
-[cdkDragData]="f">
-
-{{f.label}}
-
-</div>
-
-</div>
-
-</div>
-
-</div>
-
-<button
-class="mt-5 px-5 py-2 bg-blue-600 text-white rounded"
-(click)="generateJSON()">
-
-Generate JSON
-
-</button>
-
-<pre *ngIf="generatedJSON"
-class="mt-4 bg-black text-green-400 p-4 text-xs rounded max-h-[300px] overflow-auto">
-
-{{generatedJSON | json}}
-
-</pre>
-
-</div>
-
-
-<!-- CONTROLS -->
-
-<div class="w-[300px] bg-white p-6 rounded shadow">
-
-<h3 class="font-semibold mb-4">Controls</h3>
-
-<div
-cdkDropList
-id="controlsList"
-[cdkDropListConnectedTo]="['formList']"
-class="space-y-2">
-
-<div
-*ngFor="let c of controls"
-cdkDrag
-[cdkDragData]="c"
-class="p-3 bg-sky-100 border rounded cursor-move">
-
-{{c.icon}} {{c.label}}
-
-</div>
-
-</div>
-
-</div>
-
-</div>
-
-
-<!-- EDIT MODAL -->
-
-<div
-*ngIf="editing"
-class="fixed inset-0 bg-black/40 flex items-center justify-center">
-
-<div class="bg-white w-[350px] p-6 rounded shadow">
-
-<h3 class="font-bold mb-4">Edit Field</h3>
-
-<label>Label</label>
-<input class="w-full border p-2 mb-3"
-[(ngModel)]="editData.label">
-
-<label>Name</label>
-<input class="w-full border p-2 mb-3"
-[(ngModel)]="editData.name">
-
-<label class="flex gap-2 mb-2">
-<input type="checkbox" [(ngModel)]="editData.isRequired">
-Required
-</label>
-
-<label class="flex gap-2 mb-2">
-<input type="checkbox" [(ngModel)]="editData.readonly">
-Readonly
-</label>
-
-<div class="flex gap-3 mt-4">
-
-<button
-class="flex-1 bg-green-600 text-white py-2 rounded"
-(click)="saveEdit()">
-Save
-</button>
-
-<button
-class="flex-1 bg-gray-400 text-white py-2 rounded"
-(click)="cancelEdit()">
-Cancel
-</button>
-
-</div>
-
-</div>
-
-</div>
-
-`,
-
-styles: [`
+  styles: [`
 .cdk-drag-preview{z-index:10000!important}
 .cdk-drag-placeholder{opacity:0}
+
+/* Drop zone active/hover states */
+.cdk-drop-list.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* Highlight drop zones when dragging */
+#formList.cdk-drop-list-dragging {
+  border-color: #3b82f6 !important;
+  background-color: #eff6ff !important;
+  box-shadow: inset 0 0 8px rgba(59, 130, 246, 0.2);
+}
+
+/* Section drop zone highlighting */
+[id^="section_"].cdk-drop-list-dragging {
+  border-color: #a855f7 !important;
+  background-color: #faf5ff !important;
+  box-shadow: inset 0 0 8px rgba(168, 85, 247, 0.3);
+}
+
+/* Controls list dragging state */
+#controlsList.cdk-drop-list-dragging {
+  background-color: rgba(59, 130, 246, 0.05);
+}
 `]
 
 })
 
-export class FormBuilderDragDropComponent2 {
+export class FormBuilderDragDropComponent2 implements OnInit {
 
-designedFields: FormField[] = []
+  currencyOptions = [
+  { code: 'INR', symbol: '₹', name: 'Indian Rupee' },
+  { code: 'USD', symbol: '$', name: 'US Dollar' },
+  { code: 'EUR', symbol: '€', name: 'Euro' },
+  { code: 'GBP', symbol: '£', name: 'British Pound' },
+  { code: 'JPY', symbol: '¥', name: 'Japanese Yen' },
+  { code: 'CNY', symbol: '¥', name: 'Chinese Yuan' },
+  { code: 'AUD', symbol: 'A$', name: 'Australian Dollar' },
+  { code: 'CAD', symbol: 'C$', name: 'Canadian Dollar' },
+  { code: 'CHF', symbol: 'CHF', name: 'Swiss Franc' },
+  { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar' },
+  { code: 'AED', symbol: 'د.إ', name: 'UAE Dirham' },
+  { code: 'SAR', symbol: '﷼', name: 'Saudi Riyal' },
+  { code: 'NZD', symbol: 'NZ$', name: 'New Zealand Dollar' },
+  { code: 'HKD', symbol: 'HK$', name: 'Hong Kong Dollar' },
+  { code: 'ZAR', symbol: 'R', name: 'South African Rand' }
+];
 
-generatedJSON:any = null
+  onCurrencyTypeChange(currencyCode: string): void {
+    const selectedCurrency = this.currencyOptions.find((currency) => currency.code === currencyCode);
+    this.editData.currencyType = selectedCurrency?.code || 'INR';
+    this.editData.currencySymbol = selectedCurrency?.symbol || '₹';
+  }
 
-editing=false
-editIndex=-1
-editData:any={}
+  public normalizeControlType(type: string | null | undefined): string {
+    const t = String(type || 'text').trim().toLowerCase();
+    if (t === 'repeatable-section') return 'repeater';
+    return t;
+  }
 
-controls=[
+  private normalizeFieldName(name: string | null | undefined, fallbackType = 'field'): string {
+    const normalized = String(name || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '');
 
-{icon:'📝',type:'text',label:'Text Input'},
-{icon:'📧',type:'email',label:'Email'},
-{icon:'🔢',type:'number',label:'Number'},
-{icon:'📅',type:'date',label:'Date'},
-{icon:'📋',type:'select',label:'Dropdown'},
-{icon:'☑️',type:'checkbox',label:'Checkbox'},
-{icon:'📂',type:'section',label:'Section'},
-{icon:'🔁',type:'repeater',label:'Repeater'}
+    return normalized || this.normalizeControlType(fallbackType) || 'field';
+  }
 
-]
+  private normalizeOptionItems(optionItems: any): { text: string; value: any }[] {
+    if (!Array.isArray(optionItems)) return [];
 
-createField(c:any):FormField{
+    return optionItems.map((option: any) => ({
+      text: String(option?.text ?? '').toLowerCase(),
+      value: typeof option?.value === 'string' ? option.value.toLowerCase() : option?.value ?? ''
+    }));
+  }
 
-return{
+  private normalizeField(field: FormField): FormField {
+    const type = this.normalizeControlType(field?.type);
 
-id:'field_'+Date.now(),
+    return {
+      ...field,
+      type,
+      name: this.normalizeFieldName(field?.name, type),
+      optionItems: this.normalizeOptionItems(field?.optionItems),
+      dataType: this.defaultDataType(type),
+      fields: Array.isArray(field?.fields) ? field.fields.map((child) => this.normalizeField(child)) : field.fields
+    };
+  }
 
-type:c.type,
-label:c.label,
+  formConfig = {
+    title: 'New Form',
+    description: 'This is a dynamically generated form.',
+    layout: 'vertical'
+  }
 
-name:c.type+'_'+Date.now(),
+  designedFields: FormField[] = []
 
-fields:(c.type=='section'||c.type=='repeater')?[]:undefined,
+  generatedJSON: any = null
 
-options:[],
+  editing = false
+  editIndex = -1
+  editData: any = {}
+  editingParent: FormField | null = null
 
-isRequired:false,
-isEnable:true,
-isVisible:true,
-readonly:false,
+  showJsonModal = false
+  showPreview = false
+  jsonCopied = false
+  showDeleteConfirmModal = false
+  operationProgressMessage = ''
 
-regexPattern:'',
-controlCss:'form-control',
-errorMessage:c.label+' required'
+  formsList: any[] = []
+  selectedFormCode = ''
+  selectedFormRecordId = ''
+  isLoadingForms = false
+  optionFormColumns: { label: string; value: string }[] = []
+  isLoadingOptionFormColumns = false
+  isGeneratingFormOptions = false
 
+  dataTypes: { label: string; value: string }[] = []
+
+  regexOptions: { label: string; value: string }[] = []
+
+  controls: { icon: string; type: string; label: string;[key: string]: any }[] = []
+
+  controlGroups: { title: string; fields: { icon: string; type: string; label: string }[] }[] = []
+
+  constructor(private http: HttpClient,
+    private authService: AuthService,
+    private envService: EnvService,
+    private toasterService: ToastrNotificationService,
+    private commonDataUpdateService: CommonDataUpdateService,
+    private formCssService: FormCSSService,
+    private formGridSettingService: FormGridSettingService,
+    private cdr: ChangeDetectorRef,
+    private pageTitleService: PageTitleService,
+    private router: Router) {
+
+  }
+
+  async ngOnInit(): Promise<void> {
+    this.pageTitleService.setTitle('Create Form');
+    await Promise.all([
+      this.loadAllFormsForDropdown(),
+      this.loadDataTypes(),
+      this.loadRegexOptions(),
+      this.loadControls()
+    ]);
+
+    // Load AI-generated schema if navigated from AI Form Builder
+    const aiSchema = sessionStorage.getItem('ai_generated_schema');
+    if (aiSchema) {
+      try {
+        const parsed = JSON.parse(aiSchema);
+        sessionStorage.removeItem('ai_generated_schema');
+        if (parsed.formTitle) this.formConfig.title = parsed.formTitle;
+        const rawFields: any[] = Array.isArray(parsed.sections)
+          ? parsed.sections.flatMap((s: any) => s.fields ?? [])
+          : (Array.isArray(parsed.fields) ? parsed.fields : []);
+        if (rawFields.length) {
+          this.designedFields = this.mapIncomingFields(rawFields);
+        }
+        // Restore the form selection so Update Form button works
+        if (parsed.formCode) {
+          this.selectedFormCode = parsed.formCode;
+          const matchedForm = this.formsList.find((f: any) =>
+            String(f?.formCode ?? '').toLowerCase() === parsed.formCode.toLowerCase()
+          );
+          if (matchedForm) {
+            this.selectedFormRecordId = String(matchedForm?.recordId || matchedForm?.recordID || '').trim();
+          } else if (parsed.formRecordId) {
+            this.selectedFormRecordId = parsed.formRecordId;
+          }
+        }
+        this.cdr.detectChanges();
+      } catch { /* ignore parse errors */ }
+    }
+  }
+
+  async loadDataTypes(): Promise<void> {
+    try {
+      this.dataTypes = await this.commonDataUpdateService.GetAllDataTypes();
+      this.cdr.detectChanges();
+    } catch (error) {
+      console.error('Error loading data types:', error);
+    }
+  }
+
+  async loadRegexOptions(): Promise<void> {
+    try {
+      this.regexOptions = await this.commonDataUpdateService.GetAllValidationPatterns();
+      this.cdr.detectChanges();
+    } catch (error) {
+      console.error('Error loading regex options:', error);
+    }
+  }
+
+  async loadControls(): Promise<void> {
+    try {
+      const raw = await this.commonDataUpdateService.GetAllFormControls();
+      this.controls = raw.map(c => ({ icon: c.icon, type: c.type, label: c.label }));
+      // Build controlGroups: unique groups in order, only entries with a groupName
+      const groupOrder: string[] = [];
+      const groupMap = new Map<string, { icon: string; type: string; label: string }[]>();
+      for (const c of raw) {
+        if (!c.groupName) continue;
+        if (!groupMap.has(c.groupName)) {
+          groupMap.set(c.groupName, []);
+          groupOrder.push(c.groupName);
+        }       
+          groupMap.get(c.groupName)!.push({ icon: c.icon, type: c.type, label: c.label });       
+      }
+      this.controlGroups = groupOrder.map(title => ({ title, fields: groupMap.get(title)! }));
+      this.cdr.detectChanges();
+    } catch (error) {
+      console.error('Error loading form controls:', error);
+    }
+  }
+
+  async loadAllFormsForDropdown(): Promise<void> {
+    this.isLoadingForms = true;
+    try {
+      const data = await this.formCssService.GetAllFormList();
+      this.formsList = Array.isArray(data) ? data : [];
+    } catch (error) {
+      console.error('Error loading forms list:', error);
+      this.toasterService.showError('Failed to load forms list.');
+      this.formsList = [];
+    } finally {
+      this.isLoadingForms = false;
+    }
+  }
+
+  onSelectedFormChange(): void {
+    if (!this.selectedFormCode) return;
+
+    const selected = this.formsList.find((f: any) =>
+      String(f?.formCode ?? '').toLowerCase() === this.selectedFormCode.toLowerCase()
+    );
+
+    if (!selected) {
+      this.toasterService.showInfo('Selected form not found.');
+      return;
+    }
+
+    this.selectedFormRecordId = String(selected?.recordId || selected?.recordID || '').trim();
+    this.loadFormJsonIntoDesigner(selected);
+  }
+
+  async updateSelectedForm(): Promise<void> {
+    if (!this.selectedFormCode || !this.selectedFormRecordId) {
+      this.toasterService.showInfo('Please select a form to update.');
+      return;
+    }
+
+    this.operationProgressMessage = 'Updating form, please wait...';
+    try {
+      const currentJson = this.buildJSON();
+      const result = await this.commonDataUpdateService.updateForm(
+        this.selectedFormCode,
+        this.formConfig.title || '',
+        currentJson
+      );
+
+      const responseText = String(result?.apidata || result?.apiData || result || '');
+      if (responseText.toLowerCase().startsWith('success')) {
+        this.toasterService.showSuccess('Form updated successfully.');
+        this.commonDataUpdateService.notifyFormListChanged();
+        await this.loadAllFormsForDropdown();
+        this.cdr.detectChanges();
+      } else {
+        this.toasterService.showError(responseText || 'Form update failed.');
+      }
+    } catch (error) {
+      console.error('Error updating form:', error);
+      this.toasterService.showError('Error updating form.');
+    } finally {
+      this.operationProgressMessage = '';
+    }
+  }
+
+  async deleteSelectedForm(): Promise<void> {
+    if (!this.selectedFormCode || !this.selectedFormRecordId) {
+      this.toasterService.showInfo('Please select a form to delete.');
+      return;
+    }
+    this.showDeleteConfirmModal = true;
+  }
+
+  async confirmDeleteForm(): Promise<void> {
+    this.showDeleteConfirmModal = false;
+    this.operationProgressMessage = 'Deleting form, please wait...';
+    try {
+      const result = await this.commonDataUpdateService.deleteForm(this.selectedFormCode);
+      const responseText = String(result?.apidata || result?.apiData || result || '');
+      if (responseText.toLowerCase().startsWith('success')) {
+        this.toasterService.showSuccess('Form deleted successfully.');
+
+        this.commonDataUpdateService.notifyFormListChanged();
+        await this.loadAllFormsForDropdown();
+        await this.resetDesignerState();
+      } else {
+        this.toasterService.showError(responseText || 'Form deletion failed.');
+      }
+    } catch (error) {
+      console.error('Error deleting form:', error);
+      this.toasterService.showError('Error deleting form.');
+    } finally {
+      this.operationProgressMessage = '';
+    }
+  }
+
+  cancelDeleteForm(): void {
+    this.showDeleteConfirmModal = false;
+  }
+
+  private async updateFormCssColumn(columnName: string, value: any, fieldDataType: string): Promise<boolean> {
+    try {
+      const serializedValue = typeof value === 'string'
+        ? value
+        : value == null
+          ? ''
+          : typeof value === 'object'
+            ? JSON.stringify(value)
+            : String(value);
+
+      const payload = {
+        TableName: 'FormCSS',
+        Action: 'UPDATE',
+        RecordId: this.selectedFormRecordId,
+        JsonData: JSON.stringify({
+          columnName,
+          UpdatedData: serializedValue,
+          fieldDataType: fieldDataType
+        })
+      };
+
+      const result = await this.commonDataUpdateService.updateApplicationFormFieldSetting(payload);
+      const responseText = String(result?.apiData || result || '');
+      if (!responseText.toLowerCase().startsWith('success')) {
+        this.toasterService.showError(responseText || `Failed to update ${columnName}.`);
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.error(`Error updating ${columnName}:`, error);
+      this.toasterService.showError(`Error updating ${columnName}.`);
+      return false;
+    }
+  }
+
+  private resetDesignerState(): void {
+    this.selectedFormCode = '';
+    this.selectedFormRecordId = '';
+    this.formConfig = {
+      title: 'New Form',
+      description: 'This is a dynamically generated form.',
+      layout: 'vertical'
+    };
+    this.designedFields = [];
+    this.generatedJSON = null;
+    this.editing = false;
+    this.editIndex = -1;
+    this.editData = {};
+  }
+
+  public resetDesigner(): void {
+    this.resetDesignerState();
+  }
+
+  openInAIEditor(): void {
+    // Build an AI-builder-compatible schema from the current designer fields
+    const nonSectionFields = this.designedFields.filter(f => f.type !== 'section');
+    const sectionFields = this.designedFields.filter(f => f.type === 'section');
+
+    const sections: any[] = [];
+
+    // Preserve any explicit section containers (they carry nested fields)
+    sectionFields.forEach(s => {
+      sections.push({
+        id: s.id || `section_${sections.length + 1}`,
+        type: 'section',
+        label: s.label || 'Section',
+        fields: (s.fields ?? []).map(f => this.toAISchemaField(f))
+      });
+    });
+
+    // Remaining top-level fields go into a default section
+    if (nonSectionFields.length > 0) {
+      sections.push({
+        id: 'section_default',
+        type: 'section',
+        label: sections.length === 0 ? 'Form Fields' : 'Additional Fields',
+        fields: nonSectionFields.map(f => this.toAISchemaField(f))
+      });
+    }
+
+    const schema = {
+      formTitle: this.formConfig.title || 'Untitled Form',
+      sections
+    };
+
+    const description = `Edit existing form: ${this.formConfig.title || 'Untitled Form'}`;
+    sessionStorage.setItem('ai_builder_state', JSON.stringify({
+      schema,
+      description,
+      formCode: this.selectedFormCode || undefined,
+      formRecordId: this.selectedFormRecordId || undefined,
+    }));
+    this.router.navigate(['/dashboard/ai-form-builder']);
+  }
+
+  private toAISchemaField(f: FormField): any {
+    return {
+      id: f.id,
+      type: f.type,
+      name: f.name,
+      label: f.label,
+      placeholder: f.placeholder,
+      isRequired: f.isRequired,
+      isEnable: f.isEnable,
+      isVisible: f.isVisible,
+      optionItems: f.optionItems,
+      min: f.min,
+      max: f.max,
+    };
+  }
+
+  isExistingFormLoaded(): boolean {
+    return !!this.selectedFormCode && !!this.selectedFormRecordId;
+  }
+
+  /** Returns all drop-list IDs that the controls panel should be connected to */
+  get allConnectedDropLists(): string[] {
+    const ids: string[] = ['formList'];
+    const collect = (fields: FormField[]) => {
+      for (const f of fields) {
+        if (f.type === 'section' || f.type === 'repeater') {
+          ids.push('section_' + f.id);
+          if (Array.isArray(f.fields)) collect(f.fields);
+        }
+      }
+    };
+    collect(this.designedFields);
+    return ids;
+  }
+
+  private loadFormJsonIntoDesigner(form: any): void {
+    const parsed = this.parseFormJsonSafely(form?.formJson);
+    if (!parsed) {
+      this.toasterService.showInfo('No form JSON found for selected form.');
+      return;
+    }
+
+    this.formConfig.title = form?.clientFormName || parsed.title || form?.formName || this.formConfig.title;
+    this.formConfig.description = parsed.description || '';
+    this.formConfig.layout = parsed.layout || 'vertical';
+    // Merge top-level fields and children sections so children are visible in the designer
+    const directFields = Array.isArray(parsed.fields) ? parsed.fields : [];
+    const childSections = Array.isArray(parsed.children) ? parsed.children : [];
+    this.designedFields = this.mapIncomingFields([...directFields, ...childSections]);
+    this.editing = false;
+    this.editIndex = -1;
+    this.editData = {};
+    this.cdr.detectChanges();
+  }
+
+  private parseFormJsonSafely(formJson: any): any {
+    if (!formJson) return null;
+    try {
+      return typeof formJson === 'string' ? JSON.parse(formJson) : formJson;
+    } catch (error) {
+      console.warn('Invalid formJson payload:', error);
+      return null;
+    }
+  }
+
+  private mapIncomingFields(fields: any[]): FormField[] {
+    if (!Array.isArray(fields)) return [];
+    return fields.map((field: any) => this.mapIncomingField(field));
+  }
+
+  private mapIncomingField(field: any): FormField {
+    const generatedId = 'field_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const type = this.normalizeControlType(field?.type || 'text');
+    // Sections use 'title' instead of 'label'
+    const label = field?.label || field?.title || type;
+    const mapped: FormField = {
+      id: field?.id || generatedId,
+      type,
+      name: this.normalizeFieldName(field?.name || field?.id || `${type}_${Date.now()}`, type),
+      label,
+      fields: undefined,
+      optionItems: this.normalizeOptionItems(field?.optionItems),
+      optionSource: field?.optionSource || 'manual',
+      optionApiUrl: field?.optionApiUrl || '',
+      optionTextKey: field?.optionTextKey || 'name',
+      optionValueKey: field?.optionValueKey || 'id',
+      optionFormCode: field?.optionFormCode || '',
+      optionFormTableName: field?.optionFormTableName || '',
+      optionFormTextColumn: field?.optionFormTextColumn || '',
+      optionFormValueColumn: field?.optionFormValueColumn || 'id',
+      currencyType: field?.currencyType || 'INR',
+      currencySymbol: field?.currencySymbol || '₹',
+      placeholder: field?.placeholder || label || '',
+      value: field?.value,
+      isRequired: !!field?.isRequired,
+      isEnable: field?.isEnable !== false,
+      isVisible: field?.isVisible !== false,
+      fieldLock: !!(field?.fieldLock ?? field?.readonly),
+      regexPattern: field?.regexPattern || '',
+      controlCss: field?.controlCss || 'form-control',
+      errorMessage: field?.errorMessage || `${label || type} is required`,
+      min: field?.min,
+      max: field?.max,
+      multiple: field?.multiple,
+      dataType: field?.dataType || this.defaultDataType(type)
+    };
+
+    if (type === 'section' || type === 'repeater') {
+      // Merge direct fields and children sections so designer shows the full structure
+      const directFields = Array.isArray(field?.fields) ? this.mapIncomingFields(field.fields) : [];
+      const childSections = Array.isArray(field?.children)
+        ? field.children.map((c: any) => this.mapIncomingField(c))
+        : [];
+      mapped.fields = [...directFields, ...childSections];
+    }
+
+    return this.normalizeField(mapped);
+  }
+
+  createField(c: any): FormField {
+
+    const type = this.normalizeControlType(c.type);
+
+    return this.normalizeField({
+
+      id: 'field_' + Date.now(),
+
+      type,
+      label: c.label,
+
+      name: type + '_' + Date.now(),
+
+      fields: (type == 'section' || type == 'repeater') ? [] : undefined,
+
+      optionItems: [],
+      optionSource: 'manual',
+      optionApiUrl: '',
+      optionTextKey: 'name',
+      optionValueKey: 'id',
+      optionFormCode: '',
+      optionFormTableName: '',
+      optionFormTextColumn: '',
+      optionFormValueColumn: 'id',
+
+      ...(type === 'currency' && { currencyType: 'INR', currencySymbol: '₹' }),
+
+      placeholder: c.label,
+      value: undefined,
+
+      isRequired: false,
+      isEnable: true,
+      isVisible: true,
+      fieldLock: false,
+
+      regexPattern: '',
+      controlCss: 'form-control',
+      errorMessage: c.label + ' is required',
+      dataType: this.defaultDataType(type),
+
+      ...(type === 'range' && { min: c.min ?? 0, max: c.max ?? 100 }),
+      ...(type === 'file' && { multiple: c.multiple ?? false })
+
+    })
+
+  }
+
+  dropRoot(event: CdkDragDrop<any>) {
+
+    if (event.previousContainer === event.container) {
+
+      moveItemInArray(
+        this.designedFields,
+        event.previousIndex,
+        event.currentIndex
+      )
+
+      return
+    }
+
+    const control = event.item.data
+
+    this.designedFields.push(
+      this.createField(control)
+    )
+
+    this.cdr.detectChanges()
+
+  }
+
+  dropInside(event: CdkDragDrop<any>, parent: FormField) {
+
+    if (!parent.fields) parent.fields = []
+
+    if (event.previousContainer === event.container) {
+
+      moveItemInArray(
+        parent.fields,
+        event.previousIndex,
+        event.currentIndex
+      )
+
+    }
+    else {
+
+      const control = event.item.data
+
+      parent.fields.push(
+        this.createField(control)
+      )
+
+    }
+
+    this.cdr.detectChanges()
+
+  }
+
+  removeField(i: number) {
+    this.designedFields.splice(i, 1)
+  }
+
+  editField(i: number) {
+
+    this.editIndex = i
+    this.editData = { ...this.designedFields[i] }
+    if (!Array.isArray(this.editData.optionItems)) this.editData.optionItems = []
+    if (!this.editData.optionSource) this.editData.optionSource = 'manual'
+    if (this.isFormOptionType(this.editData.type)) {
+      this.prepareFormOptionSource();
+    }
+    this.editing = true
+
+  }
+
+  editNestedField(fieldRef: FormField, parent: FormField): void {
+    const idx = parent.fields?.indexOf(fieldRef) ?? -1;
+    if (idx > -1) {
+      this.editingParent = parent;
+      this.editIndex = idx;
+      this.editData = { ...fieldRef };
+      if (!Array.isArray(this.editData.optionItems)) this.editData.optionItems = []
+      if (!this.editData.optionSource) this.editData.optionSource = 'manual'
+      if (this.isFormOptionType(this.editData.type)) {
+        this.prepareFormOptionSource();
+      }
+      this.editing = true;
+      this.cdr.detectChanges();
+    }
+  }
+
+  removeNestedField(fieldRef: FormField, parent: FormField): void {
+    if (parent.fields) {
+      const idx = parent.fields.indexOf(fieldRef);
+      if (idx > -1) parent.fields.splice(idx, 1);
+      this.cdr.detectChanges();
+    }
+  }
+
+  /** When label changes, keep the _timestamp suffix but update the slug part */
+  onLabelChange(newLabel: string) {
+    const currentName: string = this.editData.name || ''
+    // Extract trailing _<digits> timestamp suffix
+    const match = currentName.match(/(_\d+)$/)
+    const suffix = match ? match[1] : ('_' + Date.now())
+    const slug = newLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'field'
+    this.editData.name = slug + suffix
+    this.editData.errorMessage = newLabel + ' is required'
+    this.editData.placeholder = newLabel
+  }
+
+  onFieldNameChange(newName: string) {
+    this.editData.name = this.normalizeFieldName(newName, this.editData?.type)
+  }
+
+  isInputType(type: string): boolean {
+    return ['text', 'email', 'password', 'url', 'tel', 'number', 'textarea', 'date', 'time', 'datetime'].includes(this.normalizeControlType(type))
+  }
+
+  isRegexType(type: string): boolean {
+    return ['text', 'email', 'url', 'tel', 'textarea'].includes(this.normalizeControlType(type))
+  }
+
+  defaultDataType(type: string): string {
+    const map: Record<string, string> = {
+      text: 'varchar',
+      email: 'varchar',
+      password: 'varchar',
+      url: 'varchar',
+      tel: 'varchar',
+      number: 'integer',
+      date: 'date',
+      time: 'timestamp',
+      datetime: 'timestamp',
+      textarea: 'text',
+      select: 'varchar',
+      multiselect: 'jsonb',
+      radio: 'varchar',
+      checkbox: 'boolean',
+      toggle: 'boolean',
+      range: 'numeric',
+      currency: 'bigint',
+      file: 'varchar',
+      photowithcomment: 'jsonb',
+      documentwithexpiration: 'jsonb',
+      documentwithexpirationandremarknote: 'jsonb',
+      gps: 'jsonb',
+      hidden: 'varchar',
+      section: 'jsonb',
+      repeater: 'jsonb'
+    }
+    return map[this.normalizeControlType(type)] ?? 'varchar'
+  }
+
+  isOptionsType(type: string): boolean {
+    return ['select', 'multiselect', 'radio', 'buttongroup'].includes(this.normalizeControlType(type))
+  }
+
+  isCardOptionsType(type: string): boolean {
+    return ['cardselect', 'card'].includes(this.normalizeControlType(type))
+  }
+
+  isFormOptionType(type: string): boolean {
+    return this.isOptionsType(type) || this.isCardOptionsType(type)
+  }
+
+  onOptionSourceChange(source: 'manual' | 'api' | 'form') {
+    this.editData.optionSource = source;
+    if (source === 'form') {
+      this.prepareFormOptionSource();
+    }
+  }
+
+  async onOptionFormChange(formCode: string): Promise<void> {
+    this.editData.optionFormCode = formCode || '';
+    this.editData.optionFormTextColumn = '';
+    this.editData.optionFormValueColumn = 'id';
+    this.optionFormColumns = [];
+
+    const selected = this.findFormByCode(this.editData.optionFormCode);
+    this.editData.optionFormTableName = selected?.clientFormName || selected?.formName || '';
+
+    if (!this.editData.optionFormCode) {
+      this.cdr.detectChanges();
+      return;
+    }
+
+    await this.loadOptionFormColumns(this.editData.optionFormCode);
+
+    if (this.optionFormColumns.length > 0) {
+      this.editData.optionFormTextColumn = this.optionFormColumns[0].value;
+    }
+    this.cdr.detectChanges();
+  }
+
+  async generateOptionsFromSelectedForm(): Promise<void> {
+    if (!this.editData?.optionFormCode) {
+      this.toasterService.showInfo('Please select a source form.');
+      return;
+    }
+
+    const selected = this.findFormByCode(this.editData.optionFormCode);
+    const tableName = this.editData.optionFormTableName || selected?.clientFormName || selected?.formName || '';
+    const textColumn = this.editData.optionFormTextColumn;
+    const valueColumn = 'id';
+
+    if (!tableName || !textColumn || !valueColumn) {
+      this.toasterService.showInfo('Please choose a source column for Text.');
+      return;
+    }
+
+    this.isGeneratingFormOptions = true;
+    try {
+      const headers = this.authService.getJwtToken();
+      const url = `${this.envService.siteUrl}/api/FormGeneration/LoadDropDownValues`;
+
+      const [textRows, valueRows] = await Promise.all([
+        firstValueFrom(this.http.post<any>(url, {
+          FormCode: this.editData.optionFormCode || '',
+          OptionFieldName: textColumn,
+          TableName: tableName,
+          FieldName: textColumn,
+          RefrenceColumnName: null,
+          DataValue: null,
+          DataText: null,
+          UserEmail: localStorage.getItem('userEmail') || ''
+        }, { headers })),
+        firstValueFrom(this.http.post<any>(url, {
+          FormCode: this.editData.optionFormCode || '',
+          OptionFieldName: valueColumn,
+          TableName: tableName,
+          FieldName: valueColumn,
+          RefrenceColumnName: null,
+          DataValue: null,
+          DataText: null,
+          UserEmail: localStorage.getItem('userEmail') || ''
+        }, { headers }))
+      ]);
+
+      const textList = this.unwrapApiList(textRows);
+      const valueList = this.unwrapApiList(valueRows);
+      const maxLen = Math.max(textList.length, valueList.length);
+
+      const generatedItems = Array.from({ length: maxLen }).map((_, idx) => {
+        const textItem = textList[idx] ?? {};
+        const valueItem = valueList[idx] ?? {};
+        const text = String(textItem?.dataText ?? textItem?.DataText ?? textItem?.text ?? '').trim();
+        const value = String(valueItem?.dataText ?? valueItem?.DataText ?? valueItem?.text ?? '').trim() || text;
+        return { text, value };
+      }).filter((x) => !!x.text || !!x.value);
+
+      if (generatedItems.length === 0) {
+        this.toasterService.showInfo('No option data found in the selected form source.');
+        return;
+      }
+
+      this.editData.optionItems = generatedItems;
+      this.editData.optionSource = 'form';
+      this.editData.optionFormTableName = tableName;
+      this.editData.optionFormValueColumn = 'id';
+      this.toasterService.showSuccess(`Loaded ${generatedItems.length} options from source form.`);
+    } catch (error) {
+      console.error('Error loading form-based options:', error);
+      this.toasterService.showError('Failed to load options from source form columns.');
+    } finally {
+      this.isGeneratingFormOptions = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  private unwrapApiList(response: any): any[] {
+    const list = response?.apidata ?? response?.apiData ?? response;
+    return Array.isArray(list) ? list : [];
+  }
+
+  private findFormByCode(formCode: string): any {
+    if (!formCode) return null;
+    return this.formsList.find((f: any) =>
+      String(f?.formCode ?? '').toLowerCase() === String(formCode).toLowerCase()
+    );
+  }
+
+  private async prepareFormOptionSource(): Promise<void> {
+    if (!this.editData) return;
+
+    if (!this.editData.optionFormCode && this.selectedFormCode) {
+      this.editData.optionFormCode = this.selectedFormCode;
+    }
+
+    const selected = this.findFormByCode(this.editData.optionFormCode);
+    if (selected && !this.editData.optionFormTableName) {
+      this.editData.optionFormTableName = selected?.clientFormName || selected?.formName || '';
+    }
+
+    if (this.editData.optionFormCode) {
+      await this.loadOptionFormColumns(this.editData.optionFormCode);
+      if (!this.editData.optionFormTextColumn && this.optionFormColumns.length > 0) {
+        this.editData.optionFormTextColumn = this.optionFormColumns[0].value;
+      }
+      this.editData.optionFormValueColumn = 'id';
+    } else {
+      this.optionFormColumns = [];
+      this.editData.optionFormValueColumn = 'id';
+    }
+    this.cdr.detectChanges();
+  }
+
+  private async loadOptionFormColumns(formCode: string): Promise<void> {
+    if (!formCode) {
+      this.optionFormColumns = [];
+      return;
+    }
+
+    this.isLoadingOptionFormColumns = true;
+    try {
+      const columns = await this.formGridSettingService.GetFormGridDataSettingsList(formCode);
+      const mapped = (Array.isArray(columns) ? columns : []).map((col: any) => {
+        const value = String(col?.fieldName ?? col?.field_name ?? '').trim();
+        const label = String(col?.gridLabel ?? col?.grid_label ?? value).trim();
+        return { value, label };
+      }).filter((x) => !!x.value);
+
+      // Deduplicate by field name while preserving the first label.
+      const seen = new Set<string>();
+      this.optionFormColumns = mapped.filter((x) => {
+        const key = x.value.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    } catch (error) {
+      console.error('Error loading option form columns:', error);
+      this.optionFormColumns = [];
+      this.toasterService.showError('Failed to load columns from selected form.');
+    } finally {
+      this.isLoadingOptionFormColumns = false;
+    }
+  }
+
+  addOption() {
+    if (!this.editData.optionItems) this.editData.optionItems = []
+    this.editData.optionItems.push({ text: '', value: '' })
+  }
+
+  removeOption(i: number) {
+    this.editData.optionItems.splice(i, 1)
+  }
+
+  addCardOption() {
+    if (!this.editData.optionItems) this.editData.optionItems = []
+    this.editData.optionItems.push({ text: '', value: '', icon: '' })
+  }
+
+  addCascadeItem() {
+    if (!this.editData.cascadeItems) this.editData.cascadeItems = []
+    this.editData.cascadeItems.push({ parent: '', text: '', value: '' })
+  }
+
+  removeCascadeItem(i: number) {
+    this.editData.cascadeItems!.splice(i, 1)
+  }
+
+  saveEdit() {
+
+    if (this.editingParent && this.editingParent.fields) {
+      this.editingParent.fields[this.editIndex] = this.normalizeField({ ...this.editData });
+    } else {
+      this.designedFields[this.editIndex] = this.normalizeField({ ...this.editData });
+    }
+    this.cancelEdit()
+
+  }
+
+  cancelEdit() {
+
+    this.editing = false
+    this.editIndex = -1
+    this.editingParent = null
+
+  }
+
+  generateJSON() {
+    this.generatedJSON = this.buildJSON()
+    this.showJsonModal = true
+    this.jsonCopied = false
+  }
+
+  copyJSON() {
+    navigator.clipboard.writeText(JSON.stringify(this.generatedJSON, null, 2))
+    this.jsonCopied = true
+    setTimeout(() => this.jsonCopied = false, 2000)
+  }
+
+  createFormOnly() {
+    const json = this.buildJSON()
+    this.generatedJSON = json
+    console.log('Generated Form JSON:', json)
+
+    const anyFieldLocked = (fields: any[]): boolean =>
+      fields.some((f: any) => !!f.fieldLock || anyFieldLocked(f.fields ?? []))
+
+    const hasFieldLock = anyFieldLocked(this.designedFields)
+    if (!hasFieldLock) {
+      this.toasterService.showError('At least one field must have Field Lock enabled before creating the form.')
+      return
+    }
+
+    this.createForm(json)
+  }
+
+  buildJSON() {
+
+    const convert = (f: any) => {
+
+      const obj: any = {
+
+        type: this.normalizeControlType(f.type),
+        label: f.label,
+        name: this.normalizeFieldName(f.name, f.type),
+
+        isRequired: f.isRequired,
+        isEnable: f.isEnable,
+        isVisible: f.isVisible,
+        fieldLock: !!f.fieldLock,
+
+        regexPattern: f.regexPattern,
+        controlCss: f.controlCss
+
+      }
+
+      if (f.placeholder) obj.placeholder = f.placeholder
+      if (f.value !== undefined && f.value !== '') obj.value = f.value
+      if (f.errorMessage) obj.errorMessage = f.errorMessage
+      if (f.dataType) obj.dataType = f.dataType
+      if (this.normalizeControlType(f.type) === 'currency') {
+        obj.currencyType = f.currencyType || 'INR'
+        obj.currencySymbol = f.currencySymbol || '₹'
+      }
+      if (f.optionItems?.length) obj.optionItems = this.normalizeOptionItems(f.optionItems)
+      if (f.optionSource === 'api') {
+        obj.optionSource = f.optionSource
+        obj.optionApiUrl = f.optionApiUrl
+        obj.optionTextKey = f.optionTextKey
+        obj.optionValueKey = f.optionValueKey
+      }
+
+      if (f.optionSource === 'form') {
+        obj.optionSource = f.optionSource
+        obj.optionFormCode = f.optionFormCode
+        obj.optionFormTableName = f.optionFormTableName
+        obj.optionFormTextColumn = f.optionFormTextColumn
+        obj.optionFormValueColumn = 'id'
+      }
+
+      if (f.fields?.length)
+        obj.fields = f.fields.map(convert)
+
+      return obj
+
+    }
+
+    return {
+
+      id: "generatedForm",
+      title: this.formConfig.title || 'Untitled Form',
+      description: this.formConfig.description || '',
+      type: "section",
+      layout: this.formConfig.layout,
+
+      fields: this.designedFields.map(convert)
+
+    }
+
+  }
+
+
+  async createForm(formJson: any) {
+    this.operationProgressMessage = 'Creating form, please wait...';
+    try {
+      const data: any = await this.commonDataUpdateService.createForm(formJson.title, formJson);
+      if (data.apidata.toString().includes('Success')) {
+        this.toasterService.showSuccess('Form created successfully');
+        this.commonDataUpdateService.notifyFormListChanged();
+        await this.loadAllFormsForDropdown();
+        this.cdr.detectChanges();
+      } else {
+        this.toasterService.showError('Form creation failed');
+      }
+    } catch (err) {
+      console.error('Error creating form:', err);
+      this.toasterService.showError('Error creating form');
+    } finally {
+      this.operationProgressMessage = '';
+    }
+  }
 }
 
-}
 
-dropRoot(event:CdkDragDrop<any>){
 
-if(event.previousContainer===event.container){
 
-moveItemInArray(
-this.designedFields,
-event.previousIndex,
-event.currentIndex
-)
-
-return
-}
-
-const control=event.item.data
-
-this.designedFields.push(
-this.createField(control)
-)
-
-}
-
-dropInside(event:CdkDragDrop<any>,parent:FormField){
-
-if(!parent.fields) parent.fields=[]
-
-if(event.previousContainer===event.container){
-
-moveItemInArray(
-parent.fields,
-event.previousIndex,
-event.currentIndex
-)
-
-}
-else{
-
-const control=event.item.data
-
-parent.fields.push(
-this.createField(control)
-)
-
-}
-
-}
-
-removeField(i:number){
-this.designedFields.splice(i,1)
-}
-
-editField(i:number){
-
-this.editIndex=i
-this.editData={...this.designedFields[i]}
-this.editing=true
-
-}
-
-saveEdit(){
-
-this.designedFields[this.editIndex]={...this.editData}
-this.cancelEdit()
-
-}
-
-cancelEdit(){
-
-this.editing=false
-this.editIndex=-1
-
-}
-
-generateJSON(){
-
-const convert=(f:any)=>{
-
-const obj:any={
-
-type:f.type,
-label:f.label,
-name:f.name,
-
-isRequired:f.isRequired,
-isEnable:f.isEnable,
-isVisible:f.isVisible,
-readonly:f.readonly,
-
-regexPattern:f.regexPattern,
-controlCss:f.controlCss
-
-}
-
-if(f.options?.length)
-obj.options=f.options
-
-if(f.fields?.length)
-obj.fields=f.fields.map(convert)
-
-return obj
-
-}
-
-this.generatedJSON={
-
-id:"generatedForm",
-title:"Generated Form",
-type:"section",
-layout:"vertical",
-
-fields:this.designedFields.map(convert)
-
-}
-
-}
-
-}

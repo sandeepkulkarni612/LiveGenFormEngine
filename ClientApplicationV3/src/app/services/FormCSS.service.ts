@@ -17,9 +17,7 @@ export class FormCSSService {
     ) { }
     
     GetAllFormList(): Promise<any[]> {
-        return new Promise((resolve, reject) => {
-            debugger;
-            const headers = this.authService.getJwtToken();
+        return new Promise((resolve, reject) => {            const headers = this.authService.getJwtToken();
             const url = `${this.envService.siteUrl}/api/FormCSS/ListOfAllFormNames`;
 
             this.http.get<any[]>(url, { headers }).subscribe({
@@ -47,9 +45,7 @@ export class FormCSSService {
 
             this.http.get<any[]>(url, { headers }).subscribe({
                 next: (data: any) => {
-                    console.log('Form list fetched successfully:', data);
-                    debugger;
-                    var camelCaseData = this.utilityHelperService.toCamelCaseKeys(data);
+                    console.log('Form list fetched successfully:', data);                    var camelCaseData = this.utilityHelperService.toCamelCaseKeys(data);
                     resolve(camelCaseData);
                 },
                 error: (err) => {
@@ -72,9 +68,7 @@ export class FormCSSService {
             this.http.get<any[]>(url, { headers }).subscribe({
                 next: (data: any) => {
                     console.log('Form Field list fetched successfully:', data);
-                    var camelCaseData = this.utilityHelperService.toCamelCaseKeys(data);
-                    debugger;
-                    resolve(camelCaseData);
+                    var camelCaseData = this.utilityHelperService.toCamelCaseKeys(data);                    resolve(camelCaseData);
                 },
                 error: (err) => {
                     console.error('Error fetching form list', err);

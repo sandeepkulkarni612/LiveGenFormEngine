@@ -16,9 +16,7 @@ export class MobileUsersService {
       ) { }
   
       getAllMobileUsersList(): Promise<any[]> {
-          return new Promise((resolve, reject) => {
-              debugger;
-              const headers = this.authService.getJwtToken();
+          return new Promise((resolve, reject) => {              const headers = this.authService.getJwtToken();
               const url = `${this.envService.siteUrl}/api/MobileUsers/GetListOfAllMobileUsers`;
   
               this.http.get<any[]>(url, { headers }).subscribe({
@@ -35,9 +33,7 @@ export class MobileUsersService {
       }
 
        getAllMobileJobsList(): Promise<any[]> {
-          return new Promise((resolve, reject) => {
-              debugger;
-              const headers = this.authService.getJwtToken();
+          return new Promise((resolve, reject) => {              const headers = this.authService.getJwtToken();
               const url = `${this.envService.siteUrl}/api/MobileUsers/GetListOfAllMobileJobs`;
 
               this.http.get<any[]>(url, { headers }).subscribe({
@@ -47,6 +43,23 @@ export class MobileUsersService {
                   },
                   error: (err) => {
                       console.error('Error fetching form list', err);
+                      reject(err);
+                  }
+              });
+          });
+      }
+
+      getAllPortalUsersList(): Promise<any[]> {
+          return new Promise((resolve, reject) => {
+              const headers = this.authService.getJwtToken();
+              const url = `${this.envService.siteUrl}/api/UserRegistration/GetPortalUsers`;
+
+              this.http.get<any[]>(url, { headers }).subscribe({
+                  next: (data: any) => {
+                      resolve(data);
+                  },
+                  error: (err) => {
+                      console.error('Error fetching portal user list', err);
                       reject(err);
                   }
               });
