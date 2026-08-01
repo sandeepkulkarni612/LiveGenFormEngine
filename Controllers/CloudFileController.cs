@@ -45,74 +45,74 @@ namespace LiveGenFormEngineServer.Controllers
             };
         }
 
-        // â”€â”€ LIST â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // LIST
         [HttpGet("list"), Authorize]
         public async Task<IActionResult> ListFiles([FromQuery] string path = "")
             => Map(await _service.ListAsync(path));
 
-        // â”€â”€ UPLOAD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // UPLOAD
         [HttpPost("upload"), Authorize]
         [RequestSizeLimit(500L * 1024 * 1024)]
         [RequestFormLimits(MultipartBodyLengthLimit = 500L * 1024 * 1024)]
         public async Task<IActionResult> UploadFile([FromForm] IFormFile file, [FromQuery] string path = "")
             => Map(await _service.UploadAsync(file, path));
 
-        // â”€â”€ DELETE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // DELETE
         [HttpDelete("delete"), Authorize]
         public async Task<IActionResult> DeleteFile([FromQuery] string path)
             => Map(await _service.DeleteAsync(path));
 
-        // â”€â”€ MOVE TO TRASH â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  MOVE TO TRASH
         [HttpPost("trash"), Authorize]
         public async Task<IActionResult> MoveToTrash([FromQuery] string path)
             => Map(await _service.MoveToTrashAsync(path));
 
-        // â”€â”€ LIST TRASH â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  LIST TRASH
         [HttpGet("list-trash"), Authorize]
         public async Task<IActionResult> ListTrash()
             => Map(await _service.ListTrashAsync());
 
-        // â”€â”€ RESTORE FROM TRASH â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // RESTORE FROM TRASH 
         [HttpPost("restore"), Authorize]
         public async Task<IActionResult> RestoreFromTrash([FromQuery] string name)
             => Map(await _service.RestoreFromTrashAsync(name));
 
-        // â”€â”€ EMPTY TRASH â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // â”€â”€ EMPTY TRASH 
         [HttpDelete("empty-trash"), Authorize]
         public async Task<IActionResult> EmptyTrash()
             => Map(await _service.EmptyTrashAsync());
 
-        // â”€â”€ CREATE FOLDER â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  CREATE FOLDER
         [HttpPost("create-folder"), Authorize]
         public async Task<IActionResult> CreateFolder([FromQuery] string path)
             => Map(await _service.CreateFolderAsync(path));
 
-        // â”€â”€ RENAME â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  RENAME
         [HttpPost("rename"), Authorize]
         public async Task<IActionResult> Rename([FromQuery] string oldPath, [FromQuery] string newPath)
             => Map(await _service.RenameAsync(oldPath, newPath));
 
-        // â”€â”€ COPY â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  COPY
         [HttpPost("copy"), Authorize]
         public async Task<IActionResult> Copy([FromQuery] string source, [FromQuery] string destination)
             => Map(await _service.CopyAsync(source, destination));
 
-        // â”€â”€ MOVE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // MOVE
         [HttpPost("move"), Authorize]
         public async Task<IActionResult> Move([FromQuery] string source, [FromQuery] string destination)
             => Map(await _service.MoveAsync(source, destination));
 
-        // â”€â”€ DOWNLOAD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  DOWNLOAD
         [HttpGet("download"), Authorize]
         public async Task<IActionResult> DownloadFile([FromQuery] string path)
             => Map(await _service.DownloadAsync(path));
 
-        // â”€â”€ PREVIEW â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  PREVIEW 
         [HttpGet("preview"), AllowAnonymous]
         public async Task<IActionResult> PreviewFile([FromQuery] string path)
             => Map(await _service.PreviewAsync(path));
 
-        // â”€â”€ SHARE GENERATE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  SHARE GENERATE 
         [HttpPost("share"), Authorize]
         public async Task<IActionResult> GenerateShareLink([FromQuery] string path, [FromQuery] int expiryHours = 72)
         {
@@ -120,12 +120,12 @@ namespace LiveGenFormEngineServer.Controllers
             return Map(await _service.GenerateShareLinkAsync(path, expiryHours, requestBase));
         }
 
-        // â”€â”€ SHARED (PUBLIC) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // SHARED (PUBLIC)   
         [HttpGet("shared/{token}"), AllowAnonymous]
         public async Task<IActionResult> GetSharedFile(string token, [FromQuery] bool inline = false)
             => Map(await _service.GetSharedFileAsync(token, inline));
 
-        // â”€â”€ STORAGE INFO â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  STORAGE INFO 
         [HttpGet("storage-info"), Authorize]
         public async Task<IActionResult> GetStorageInfo()
             => Map(await _service.GetStorageInfoAsync());
