@@ -50,9 +50,7 @@ export class FormGridSettingService {
       this.http.get<any[]>(url, { headers }).subscribe({
         next: (data: any) => {
          console.log('Form Field list fetched successfully:', data);
-         var camelCaseData = this.utilityHelperService.toCamelCaseKeys(data);
-         debugger;
-         resolve(camelCaseData);
+         var camelCaseData = this.utilityHelperService.toCamelCaseKeys(data);         resolve(camelCaseData);
         },
         error: (err) => {
           console.error('Error fetching form list', err);

@@ -2,6 +2,8 @@
 {
     public class LoadDropdown
     {
+        public string? FormCode { get; set; }
+        public string? OptionFieldName { get; set; }
         public string FieldName { get; set; }
         public string TableName { get; set; }
         public string? RefrenceColumnName { get; set; }

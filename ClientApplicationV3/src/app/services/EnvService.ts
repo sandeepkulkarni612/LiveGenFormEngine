@@ -8,6 +8,9 @@ import { HttpHeaders } from '@angular/common/http';
 export class EnvService {
     siteUrl = environment.siteUrl;
     jwtTokenKey = environment.jwtTokenKey;
+    notificationWsPath = environment.notificationWsPath;
+    notificationWsEnabled = environment.notificationWsEnabled;
+    notificationPollingMs = environment.notificationPollingMs;
 
    
 

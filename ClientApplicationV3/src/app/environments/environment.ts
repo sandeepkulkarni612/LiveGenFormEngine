@@ -20,5 +20,8 @@ export const environment = {
     //siteUrl: 'https://localhost:44377', // IIS Express
     //siteUrl: 'https://localhost:44383', // IIS Express
     //siteUrl: 'http://localhost:8080', // IIS Express
+    notificationWsPath: '/ws/notifications',
+    notificationWsEnabled: true,
+    notificationPollingMs: 30000,
     jwtTokenKey: 'authGuard'
 };

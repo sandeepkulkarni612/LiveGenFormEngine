@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ToastrNotificationService } from '../../../services/ToastrNotification.service';
 
 @Component({
   selector: 'app-field-setting',
@@ -168,7 +169,7 @@ import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angula
 export class FieldSettingComponent {
   fieldSettingsForm: FormGroup;
 
-  constructor(private fb: FormBuilder) {
+  constructor(private fb: FormBuilder, private toastr: ToastrNotificationService) {
     this.fieldSettingsForm = this.fb.group({
       fieldType: ['text', Validators.required],
       fieldLabel: ['', Validators.required],
@@ -189,7 +190,7 @@ export class FieldSettingComponent {
   onSave() {
     if (this.fieldSettingsForm.valid) {
       console.log('Field settings saved:', this.fieldSettingsForm.value);
-      alert('Field settings updated successfully!');
+      this.toastr.showSuccess('Field settings updated successfully!');
     }
   }
 }

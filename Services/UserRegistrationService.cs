@@ -61,6 +61,26 @@ namespace LiveGenFormEngineServer.Services
             return await _userRegistrationRepository.InsertUserAsync(data);
         }
 
+        public async Task<Dictionary<string, object>> CreatePortalUserAsync(Dictionary<string, object> data)
+        {
+            return await _userRegistrationRepository.InsertPortalUserAsync(data);
+        }
+
+        public async Task<List<Dictionary<string, object>>> GetPortalUsersAsync()
+        {
+            return await _userRegistrationRepository.GetPortalUsersAsync();
+        }
+
+        public async Task<Dictionary<string, object>> UpdatePortalUserAsync(Dictionary<string, object> data)
+        {
+            return await _userRegistrationRepository.UpdatePortalUserAsync(data);
+        }
+
+        public async Task<Dictionary<string, object>> DeletePortalUserAsync(string recordId)
+        {
+            return await _userRegistrationRepository.DeletePortalUserAsync(recordId);
+        }
+
         public async Task<Dictionary<string, object>> UpdateUserAsync(Dictionary<string, object> data)
         {
             return await _userRegistrationRepository.UpdateUserAsync(data);
@@ -76,6 +96,25 @@ namespace LiveGenFormEngineServer.Services
             return await _userRegistrationRepository.GetUserByIdAsync(recordId);
         }
 
+        public async Task<Dictionary<string, object>?> GetUserByEmailAsync(string email)
+        {
+            return await _userRegistrationRepository.GetUserByEmailAsync(email);
+        }
+
+        public async Task<Dictionary<string, object>> ProfileUpdateAsync(Dictionary<string, object> data)
+        {
+            return await _userRegistrationRepository.ProfileUpdateAsync(data);
+        }
+
+        public async Task<Dictionary<string, object>> ChangePasswordAsync(string email, string currentPassword, string newPassword)
+        {
+            return await _userRegistrationRepository.ChangePasswordAsync(email, currentPassword, newPassword);
+        }
+
+        public async Task<Dictionary<string, object>> RegisterWithOTPAsync(Dictionary<string, object> data)
+        {
+            return await _userRegistrationRepository.RegisterWithOTPAsync(data);
+        }
 
     }
 }

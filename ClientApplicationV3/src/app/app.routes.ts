@@ -3,9 +3,39 @@ import { AuthGuard } from './services/auth.guard';
 
 export const routes: Routes = [
   {
+    path: 'home',
+    loadComponent: () =>
+      import('./pages/home/home').then(m => m.HomeComponent)
+  },
+  {
     path: 'login',
     loadComponent: () =>
       import('./pages/login/login.component').then(m => m.LoginComponent)
+  },
+  {
+    path: 'register',
+    loadComponent: () =>
+      import('./pages/register/register.component').then(m => m.RegisterComponent)
+  },
+  {
+    path: 'mobile-form',
+    loadComponent: () =>
+      import('./pages/mobile-form/mobile-form.component').then(m => m.MobileFormComponent)
+  },
+  {
+    path: 'public-booking',
+    loadComponent: () =>
+      import('./pages/public-booking/public-booking.component').then(m => m.PublicBookingComponent)
+  },
+  {
+    path: 'view-record',
+    loadComponent: () =>
+      import('./pages/view-record/view-record.component').then(m => m.ViewRecordComponent)
+  },
+  {
+    path: 'article-view/:id',
+    loadComponent: () =>
+      import('./pages/public-article-view/public-article-view.component').then(m => m.PublicArticleViewComponent)
   },
   {
     path: 'dashboard',
@@ -19,55 +49,141 @@ export const routes: Routes = [
           import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent)
       },
       {
-        path: 'forms/:code',
+        path: 'forms/:id',
         loadComponent: () =>
-          import('./pages/form-builder/dynamic-form/dynamic-form.component').then(m => m.DynamicFormComponent)
+          import('./pages/form-builder/dynamic-grid/dynamic-grid.component').then(m => m.DynamicGridComponent)
       },
-      // {
-      //   path: 'builder',
-      //   loadComponent: () =>
-      //     import('./pages/form-builder/dynamic-form/dynamic-form.component').then(m => m.DynamicFormComponent)
-      // },
-      // {
-      //   path: 'form-designer',
-      //   loadComponent: () =>
-      //     import('./pages/form-builder/form-builder-drag-drop/form-builder-drag-drop2.component').then(m => m.FormBuilderDragDropComponent2)
-      // },
-      // {
-      //   path: 'profile',
-      //   loadComponent: () =>
-      //     import('./pages/profile/profile.component').then(m => m.ProfileComponent)
-      // },
-      // {
-      //   path: 'account-settings',
-      //   loadComponent: () =>
-      //     import('./pages/account-settings/account-settings.component').then(m => m.AccountSettingsComponent)
-      // },
-      // {
-      //   path: 'create-form',
-      //   loadComponent: () =>
-      //     import('./pages/settings/create-form/create-form.component').then(m => m.CreateFormComponent)
-      // },
-      // {
-      //   path: 'form-setting',
-      //   loadComponent: () =>
-      //     import('./pages/settings/form-setting/form-setting.component').then(m => m.FormSettingComponent)
-      // },
-      // {
-      //   path: 'field-setting',
-      //   loadComponent: () =>
-      //     import('./pages/settings/field-setting/field-setting.component').then(m => m.FieldSettingComponent)
-      // },
-      // {
-      //   path: 'grid-setting',
-      //   loadComponent: () =>
-      //     import('./pages/settings/grid-setting/grid-setting.component').then(m => m.GridSettingComponent)
-      // }
+      {
+        path: 'form-designer',
+        loadComponent: () =>
+          import('./pages/form-builder/form-builder-drag-drop/form-builder-drag-drop2.component').then(m => m.FormBuilderDragDropComponent2)
+      },
+      {
+        path: 'profile',
+        loadComponent: () =>
+          import('./pages/profile/profile.component').then(m => m.ProfileComponent)
+      },
+      {
+        path: 'account-settings',
+        loadComponent: () =>
+          import('./pages/account-settings/account-settings.component').then(m => m.AccountSettingsComponent)
+      },
+      {
+        path: 'create-form',
+        loadComponent: () =>
+          //import('./pages/settings/create-form/create-form.component').then(m => m.CreateFormComponent)
+          import('./pages/form-builder/form-builder-drag-drop/form-builder-drag-drop2.component').then(m => m.FormBuilderDragDropComponent2)
+      },
+      {
+        path: 'form-setting',
+        loadComponent: () =>
+          import('./pages/settings/form-setting/form-setting.component').then(m => m.FormSettingComponent)
+      },
+      {
+        path: 'field-setting',
+        loadComponent: () =>
+          import('./pages/settings/field-setting/field-setting.component').then(m => m.FieldSettingComponent)
+      },
+      {
+        path: 'grid-setting',
+        loadComponent: () =>
+          import('./pages/settings/grid-setting/grid-setting.component').then(m => m.GridSettingComponent)
+      },
+      {
+        path: 'mobile-user-registration',
+        loadComponent: () =>
+          import('./pages/settings/mobile-user-registration/mobile-user-registration.component').then(m => m.MobileUserRegistrationComponent)
+      },
+      {
+        path: 'portal-user-creation',
+        loadComponent: () =>
+          import('./pages/settings/portal-user-creation/portal-user-creation.component').then(m => m.PortalUserCreationComponent)
+      },
+      {
+        path: 'role-management',
+        loadComponent: () =>
+          import('./pages/settings/role-management/role-management.component').then(m => m.RoleManagementComponent)
+      },
+      {
+        path: 'role-management/user-role-assignments',
+        loadComponent: () =>
+          import('./pages/settings/role-management/user-role-assignments-section.component').then(m => m.UserRoleAssignmentsSectionComponent)
+      },
+      {
+        path: 'role-management/form-permission',
+        loadComponent: () =>
+          import('./pages/settings/role-management/assigned-forms-section.component').then(m => m.AssignedFormsSectionComponent)
+      },
+      {
+        path: 'role-management/assigned-forms',
+        redirectTo: 'role-management/form-permission',
+        pathMatch: 'full'
+      },
+      {
+        path: 'cloud-drive',
+        loadComponent: () =>
+          import('./pages/cloud-drive/cloud-drive.component').then(m => m.CloudDriveComponent)
+      },
+      {
+        path: 'job-board',
+        loadComponent: () =>
+          import('./pages/job-board/job-board.component').then(m => m.JobBoardComponent)
+      },
+      {
+        path: 'sticky-notes',
+        loadComponent: () =>
+          import('./pages/sticky-notes/sticky-notes.component').then(m => m.StickyNotesComponent)
+      },
+      {
+        path: 'brainstorm-ideas',
+        loadComponent: () =>
+          import('./pages/brainstorm-ideas/brainstorm-ideas.component').then(m => m.BrainstormIdeasComponent)
+      },
+      {
+        path: 'whiteboard',
+        loadComponent: () =>
+          import('./pages/whiteboard/whiteboard.component').then(m => m.WhiteboardComponent)
+      },
+      {
+        path: 'application-help',
+        loadComponent: () =>
+          import('./pages/application-help/application-help.component').then(m => m.ApplicationHelpComponent)
+      },
+      {
+        path: 'knowledge-hub',
+        loadComponent: () =>
+          import('./pages/knowledge-hub/knowledge-hub.component').then(m => m.KnowledgeHubComponent)
+      },
+      {
+        path: 'knowledge-hub',
+        redirectTo: 'knowledge-hub',
+        pathMatch: 'full'
+      },
+      {
+        path: 'bulk-upload',
+        loadComponent: () =>
+          import('./pages/bulk-upload/bulk-upload.component').then(m => m.BulkUploadComponent)
+      },
+      {
+        path: 'ai-form-builder',
+        loadComponent: () =>
+          import('./pages/ai-form-builder/ai-form-builder.component').then(m => m.AIFormBuilderComponent)
+      },
+      {
+        path: 'calendar-event-management',
+        loadComponent: () =>
+          import('./pages/calendar-event-management/calendar-event-management.component').then(m => m.CalendarEventManagementComponent)
+      },
+      {
+        path: 'live-meetings',
+        loadComponent: () =>
+          import('./pages/live-meetings/live-meetings.component').then(m => m.LiveMeetingsComponent)
+      }
     ]
   },
   {
     path: '',
-    redirectTo: '/dashboard',
+    redirectTo: '/home',
     pathMatch: 'full'
   },
   {

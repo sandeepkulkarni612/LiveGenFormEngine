@@ -3,6 +3,7 @@ using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
 using LiveGenFormEngineServer.UtilityHelper;
+using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Npgsql;
 using NpgsqlTypes;
 using System.Globalization;
@@ -19,6 +20,12 @@ namespace LiveGenFormEngineServer.Connections
         Task<List<Dictionary<string, object>>> QuerySingleAsync(string sql, params NpgsqlParameter[] parameters);
         Task<int> ExecuteAsync(string sql, params NpgsqlParameter[] parameters);
         Task<object> ScalarAsync(string sql, params NpgsqlParameter[] parameters);
+        Task EnsureStickyNotesTableAsync(string schemaName);
+        Task EnsureKnowledgeHubTableAsync(string schemaName);
+        Task EnsureCalendarEventsTableAsync(string schemaName);
+        Task EnsureWhiteboardTablesAsync(string schemaName);
+        Task EnsureLiveMeetingSettingsTableAsync(string schemaName);
+        Task EnsureBrainstormTablesAsync(string schemaName);
     }
 
     public class DbColumnInfo
@@ -246,6 +253,346 @@ namespace LiveGenFormEngineServer.Connections
             throw new Exception("Unable to generate a unique schema after multiple attempts.");
         }
 
+        public async Task EnsureStickyNotesTableAsync(string schemaName)
+        {
+            if (string.IsNullOrWhiteSpace(schemaName) || !Regex.IsMatch(schemaName, "^[a-zA-Z0-9_]+$"))
+                throw new ArgumentException("Invalid schema name", nameof(schemaName));
+
+            string sql = $@"
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""sticky_notes""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    title             TEXT NOT NULL DEFAULT '',
+                    note_text_enc     TEXT NOT NULL,
+                    note_color        VARCHAR(30) NULL DEFAULT '#fef08a',
+                    is_pinned         BOOLEAN NOT NULL DEFAULT FALSE,
+                    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_delete         BOOLEAN NOT NULL DEFAULT FALSE,
+                    file_upload_guid  UUID NULL,
+                    created_by        VARCHAR(255) NULL,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_by        VARCHAR(255) NULL,
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW()
+                );
+
+                CREATE UNIQUE INDEX IF NOT EXISTS sticky_notes_record_id_uidx
+                    ON ""{schemaName}"".""sticky_notes"" (record_id);
+
+                CREATE INDEX IF NOT EXISTS sticky_notes_updated_date_idx
+                    ON ""{schemaName}"".""sticky_notes"" (updated_date DESC);
+
+                ALTER TABLE ""{schemaName}"".""sticky_notes""
+                    ADD COLUMN IF NOT EXISTS file_upload_guid UUID;
+            ";
+
+            await ExecuteAsync(sql);
+        }
+
+        public async Task EnsureKnowledgeHubTableAsync(string schemaName)
+        {
+            if (string.IsNullOrWhiteSpace(schemaName) || !Regex.IsMatch(schemaName, "^[a-zA-Z0-9_]+$"))
+                throw new ArgumentException("Invalid schema name", nameof(schemaName));
+
+            string sql = $@"
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""knowledge_hub_articles""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    title             TEXT NOT NULL DEFAULT '',
+                    category          VARCHAR(80) NULL,
+                    content_html_enc  TEXT NOT NULL,
+                    excerpt           TEXT NULL,
+                    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_delete         BOOLEAN NOT NULL DEFAULT FALSE,
+                    file_upload_guid  UUID NULL,
+                    created_by        VARCHAR(255) NULL,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_by        VARCHAR(255) NULL,
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW()
+                );
+
+                CREATE UNIQUE INDEX IF NOT EXISTS knowledge_hub_articles_record_id_uidx
+                    ON ""{schemaName}"".""knowledge_hub_articles"" (record_id);
+
+                CREATE INDEX IF NOT EXISTS knowledge_hub_articles_updated_date_idx
+                    ON ""{schemaName}"".""knowledge_hub_articles"" (updated_date DESC);
+
+                ALTER TABLE ""{schemaName}"".""knowledge_hub_articles""
+                    ADD COLUMN IF NOT EXISTS category VARCHAR(80) NULL;
+
+                ALTER TABLE ""{schemaName}"".""knowledge_hub_articles""
+                    ADD COLUMN IF NOT EXISTS excerpt TEXT NULL;
+
+                ALTER TABLE ""{schemaName}"".""knowledge_hub_articles""
+                    ADD COLUMN IF NOT EXISTS file_upload_guid UUID;
+            ";
+
+            await ExecuteAsync(sql);
+        }
+
+        public async Task EnsureCalendarEventsTableAsync(string schemaName)
+        {
+            if (string.IsNullOrWhiteSpace(schemaName) || !Regex.IsMatch(schemaName, "^[a-zA-Z0-9_]+$"))
+                throw new ArgumentException("Invalid schema name", nameof(schemaName));
+
+            string sql = $@"
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""calendar_events""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    event_title       TEXT NOT NULL,
+                    event_description TEXT NULL,
+                    event_location    TEXT NULL,
+                    event_date        DATE NOT NULL,
+                    start_time        TIME NULL,
+                    end_time          TIME NULL,
+                    event_color       VARCHAR(30) NULL DEFAULT '#3b82f6',
+                    is_all_day        BOOLEAN NOT NULL DEFAULT FALSE,
+                    is_recurring_yearly BOOLEAN NOT NULL DEFAULT FALSE,
+                    recurrence_type   VARCHAR(20) NULL,
+                    recurring_month   SMALLINT NULL,
+                    recurring_day     SMALLINT NULL,
+                    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_delete         BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_by        VARCHAR(255) NULL,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_by        VARCHAR(255) NULL,
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW()
+                );
+
+                ALTER TABLE ""{schemaName}"".""calendar_events""
+                    ADD COLUMN IF NOT EXISTS is_recurring_yearly BOOLEAN NOT NULL DEFAULT FALSE;
+
+                ALTER TABLE ""{schemaName}"".""calendar_events""
+                    ADD COLUMN IF NOT EXISTS recurrence_type VARCHAR(20) NULL;
+
+                ALTER TABLE ""{schemaName}"".""calendar_events""
+                    ADD COLUMN IF NOT EXISTS recurring_month SMALLINT NULL;
+
+                ALTER TABLE ""{schemaName}"".""calendar_events""
+                    ADD COLUMN IF NOT EXISTS recurring_day SMALLINT NULL;
+
+                CREATE UNIQUE INDEX IF NOT EXISTS calendar_events_record_id_uidx
+                    ON ""{schemaName}"".""calendar_events"" (record_id);
+
+                CREATE INDEX IF NOT EXISTS calendar_events_event_date_idx
+                    ON ""{schemaName}"".""calendar_events"" (event_date ASC);
+
+                CREATE INDEX IF NOT EXISTS calendar_events_recurring_idx
+                    ON ""{schemaName}"".""calendar_events"" (is_recurring_yearly, recurring_month, recurring_day);
+            ";
+
+            await ExecuteAsync(sql);
+        }
+
+        public async Task EnsureWhiteboardTablesAsync(string schemaName)
+        {
+            if (string.IsNullOrWhiteSpace(schemaName) || !Regex.IsMatch(schemaName, "^[a-zA-Z0-9_]+$"))
+                throw new ArgumentException("Invalid schema name", nameof(schemaName));
+
+            string sql = $@"
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""whiteboards""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    title             TEXT NOT NULL DEFAULT '',
+                    board_data_enc    TEXT NOT NULL,
+                    background_color  VARCHAR(30) NULL DEFAULT '#ffffff',
+                    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_delete         BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_by        VARCHAR(255) NULL,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_by        VARCHAR(255) NULL,
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW()
+                );
+
+                CREATE UNIQUE INDEX IF NOT EXISTS whiteboards_record_id_uidx
+                    ON ""{schemaName}"".""whiteboards"" (record_id);
+
+                CREATE INDEX IF NOT EXISTS whiteboards_updated_date_idx
+                    ON ""{schemaName}"".""whiteboards"" (updated_date DESC);
+
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""whiteboard_comments""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    board_record_id   UUID NOT NULL,
+                    comment_text_enc  TEXT NOT NULL,
+                    x_axis            NUMERIC(12,3) NULL,
+                    y_axis            NUMERIC(12,3) NULL,
+                    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_delete         BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_by        VARCHAR(255) NULL,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_by        VARCHAR(255) NULL,
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    CONSTRAINT fk_whiteboard_comments_board
+                        FOREIGN KEY (board_record_id)
+                        REFERENCES ""{schemaName}"".""whiteboards""(record_id)
+                        ON DELETE CASCADE
+                );
+
+                CREATE UNIQUE INDEX IF NOT EXISTS whiteboard_comments_record_id_uidx
+                    ON ""{schemaName}"".""whiteboard_comments"" (record_id);
+
+                CREATE INDEX IF NOT EXISTS whiteboard_comments_board_idx
+                    ON ""{schemaName}"".""whiteboard_comments"" (board_record_id, created_date ASC);
+            ";
+
+            await ExecuteAsync(sql);
+        }
+
+        public async Task EnsureLiveMeetingSettingsTableAsync(string schemaName)
+        {
+            if (string.IsNullOrWhiteSpace(schemaName) || !Regex.IsMatch(schemaName, "^[a-zA-Z0-9_]+$"))
+                throw new ArgumentException("Invalid schema name", nameof(schemaName));
+
+            string sql = $@"
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""live_meeting_settings""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    features_json     TEXT NOT NULL,
+                    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_delete         BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_by        VARCHAR(255) NULL,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_by        VARCHAR(255) NULL,
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW()
+                );
+
+                CREATE UNIQUE INDEX IF NOT EXISTS live_meeting_settings_record_id_uidx
+                    ON ""{schemaName}"".""live_meeting_settings"" (record_id);
+
+                CREATE INDEX IF NOT EXISTS live_meeting_settings_updated_date_idx
+                    ON ""{schemaName}"".""live_meeting_settings"" (updated_date DESC);
+            ";
+
+            await ExecuteAsync(sql);
+        }
+
+        public async Task EnsureBrainstormTablesAsync(string schemaName)
+        {
+            if (string.IsNullOrWhiteSpace(schemaName) || !Regex.IsMatch(schemaName, "^[a-zA-Z0-9_]+$"))
+                throw new ArgumentException("Invalid schema name", nameof(schemaName));
+
+            string sql = $@"
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""brainstorm_ideas""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    board_code        VARCHAR(120) NOT NULL DEFAULT 'default_board',
+                    title             TEXT NOT NULL DEFAULT '',
+                    description_enc   TEXT NOT NULL,
+                    note_color        VARCHAR(30) NULL DEFAULT '#fef08a',
+                    category          VARCHAR(100) NULL,
+                    tags_json         TEXT NULL,
+                    kanban_status     VARCHAR(40) NOT NULL DEFAULT 'backlog',
+                    sort_order        INT NOT NULL DEFAULT 0,
+                    position_x        NUMERIC(12,3) NULL,
+                    position_y        NUMERIC(12,3) NULL,
+                    votes_count       INT NOT NULL DEFAULT 0,
+                    comments_count    INT NOT NULL DEFAULT 0,
+                    is_task           BOOLEAN NOT NULL DEFAULT FALSE,
+                    file_upload_guid  UUID NULL,
+                    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_delete         BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_by        VARCHAR(255) NULL,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_by        VARCHAR(255) NULL,
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW()
+                );
+
+                CREATE UNIQUE INDEX IF NOT EXISTS brainstorm_ideas_record_id_uidx
+                    ON ""{schemaName}"".""brainstorm_ideas"" (record_id);
+
+                CREATE INDEX IF NOT EXISTS brainstorm_ideas_board_idx
+                    ON ""{schemaName}"".""brainstorm_ideas"" (board_code, is_delete, updated_date DESC);
+
+                CREATE INDEX IF NOT EXISTS brainstorm_ideas_kanban_idx
+                    ON ""{schemaName}"".""brainstorm_ideas"" (kanban_status, sort_order ASC);
+
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""brainstorm_comments""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    idea_record_id    UUID NOT NULL,
+                    comment_text_enc  TEXT NOT NULL,
+                    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+                    is_delete         BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_by        VARCHAR(255) NULL,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_by        VARCHAR(255) NULL,
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    CONSTRAINT fk_brainstorm_comments_idea
+                        FOREIGN KEY (idea_record_id)
+                        REFERENCES ""{schemaName}"".""brainstorm_ideas""(record_id)
+                        ON DELETE CASCADE
+                );
+
+                CREATE UNIQUE INDEX IF NOT EXISTS brainstorm_comments_record_id_uidx
+                    ON ""{schemaName}"".""brainstorm_comments"" (record_id);
+
+                CREATE INDEX IF NOT EXISTS brainstorm_comments_idea_idx
+                    ON ""{schemaName}"".""brainstorm_comments"" (idea_record_id, created_date ASC);
+
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""brainstorm_votes""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    idea_record_id    UUID NOT NULL,
+                    voted_by          VARCHAR(255) NOT NULL,
+                    vote_value        SMALLINT NOT NULL DEFAULT 1,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    CONSTRAINT fk_brainstorm_votes_idea
+                        FOREIGN KEY (idea_record_id)
+                        REFERENCES ""{schemaName}"".""brainstorm_ideas""(record_id)
+                        ON DELETE CASCADE,
+                    CONSTRAINT uq_brainstorm_votes_unique UNIQUE (idea_record_id, voted_by)
+                );
+
+                CREATE INDEX IF NOT EXISTS brainstorm_votes_idea_idx
+                    ON ""{schemaName}"".""brainstorm_votes"" (idea_record_id);
+
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""brainstorm_history""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    idea_record_id    UUID NOT NULL,
+                    action_type       VARCHAR(40) NOT NULL,
+                    snapshot_json_enc TEXT NOT NULL,
+                    action_by         VARCHAR(255) NULL,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    CONSTRAINT fk_brainstorm_history_idea
+                        FOREIGN KEY (idea_record_id)
+                        REFERENCES ""{schemaName}"".""brainstorm_ideas""(record_id)
+                        ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS brainstorm_history_idea_idx
+                    ON ""{schemaName}"".""brainstorm_history"" (idea_record_id, created_date DESC);
+
+                CREATE TABLE IF NOT EXISTS ""{schemaName}"".""brainstorm_notifications""
+                (
+                    id                BIGSERIAL PRIMARY KEY,
+                    record_id         UUID NOT NULL DEFAULT (md5(random()::text || clock_timestamp()::text)::uuid),
+                    user_email        VARCHAR(255) NOT NULL,
+                    idea_record_id    UUID NULL,
+                    message_enc       TEXT NOT NULL,
+                    is_read           BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_date      TIMESTAMP NOT NULL DEFAULT NOW(),
+                    updated_date      TIMESTAMP NOT NULL DEFAULT NOW()
+                );
+
+                CREATE INDEX IF NOT EXISTS brainstorm_notifications_user_idx
+                    ON ""{schemaName}"".""brainstorm_notifications"" (user_email, is_read, created_date DESC);
+            ";
+
+            await ExecuteAsync(sql);
+        }
+
         // Apply common default values for insert/update
         public void ApplyCommonDefaults(Dictionary<string, object> data, bool isInsert)
         {
@@ -263,12 +610,16 @@ namespace LiveGenFormEngineServer.Connections
         public void ApplyPasswordRule(Dictionary<string, object> data)
         {
             if (!data.TryGetValue("Password", out var pwdRaw) || string.IsNullOrWhiteSpace(pwdRaw?.ToString()))
+                data.TryGetValue("password", out pwdRaw);
+
+            if (string.IsNullOrWhiteSpace(pwdRaw?.ToString()))
                 throw new ArgumentException("Password is required");
 
             var pwd = _passwordHashService.PasswordConvertInHashAndSalt(pwdRaw!.ToString()!);
 
             data["password_hash"] = pwd.PasswordHash;
             data["salt"] = pwd.PasswordSalt;
+            data.Remove("Password");
             data.Remove("password");
         }
 
@@ -372,49 +723,55 @@ namespace LiveGenFormEngineServer.Connections
         // Dynamic Insert
         public async Task<string> DynamicInsertAsync(string schema, string table, Dictionary<string, object> data)
         {
-            var normalized = data.ToDictionary(
-                k => _keyCaseConverter.StringConvertToSnakeCase(k.Key),
-                v => NormalizeJsonValue(v.Value)
-            );
-
-            var columns = await GetTableColumnsAsync(schema, table);
-
-            var insertCols = new List<string>();
-            var insertVals = new List<string>();
-            var parameters = new List<NpgsqlParameter>();
-
-            foreach (var col in columns)
+            try
             {
-                if (col.IsIdentity || col.ColumnName == "id")
-                    continue;
+                var normalized = data.ToDictionary(
+                    k => _keyCaseConverter.StringConvertToSnakeCase(k.Key),
+                    v => NormalizeJsonValue(v.Value)
+                );
 
-                if (!normalized.TryGetValue(col.ColumnName, out var value))
-                    continue;
+                var columns = await GetTableColumnsAsync(schema, table);
 
-                if (value == DBNull.Value && col.HasDefault)
-                    continue;
+                var insertCols = new List<string>();
+                var insertVals = new List<string>();
+                var parameters = new List<NpgsqlParameter>();
 
-                if (value == DBNull.Value && !col.IsNullable)
-                    throw new Exception($"Column '{col.ColumnName}' cannot be NULL");
+                foreach (var col in columns)
+                {
+                    if (col.IsIdentity || col.ColumnName == "id")
+                        continue;
 
-                insertCols.Add($"\"{col.ColumnName}\"");
-                insertVals.Add($"@{col.ColumnName}");
-                parameters.Add(new NpgsqlParameter($"@{col.ColumnName}", value));
-            }
+                    if (!normalized.TryGetValue(col.ColumnName, out var value))
+                        continue;
 
-            if (insertCols.Count == 0)
-                throw new Exception("No valid columns to insert");
+                    if (value == DBNull.Value && col.HasDefault)
+                        continue;
 
-            string sql = $@"
+                    if (value == DBNull.Value && !col.IsNullable)
+                        throw new Exception($"Column '{col.ColumnName}' cannot be NULL");
+
+                    insertCols.Add($"\"{col.ColumnName}\"");
+                    insertVals.Add($"@{col.ColumnName}");
+                    parameters.Add(new NpgsqlParameter($"@{col.ColumnName}", value));
+                }
+
+                if (insertCols.Count == 0)
+                    throw new Exception("No valid columns to insert");
+
+                string sql = $@"
                                INSERT INTO ""{schema}"".""{table}""
                                ({string.Join(", ", insertCols)})
                                VALUES ({string.Join(", ", insertVals)})
                                RETURNING record_id;
                            ";
 
-            var result = await ScalarAsync(sql, parameters.ToArray());
+                var result = await ScalarAsync(sql, parameters.ToArray());
 
-            return result.ToString();
+                return result.ToString();
+            }catch(Exception ex)
+            {
+                throw ex;
+            }
         }
 
         // Dynamic Update
@@ -502,7 +859,7 @@ namespace LiveGenFormEngineServer.Connections
                 //}
 
                 //result = _keyCaseConverter.ListConvertToPascalCase(result);
-
+                await conn.CloseAsync();
                 return result;
             }
             catch (Exception ex)
@@ -556,31 +913,45 @@ namespace LiveGenFormEngineServer.Connections
         // Execute Non-Query (INSERT, UPDATE, DELETE) 
         public async Task<int> ExecuteAsync(string sql, params NpgsqlParameter[] parameters)
         {
-            await using var conn = new NpgsqlConnection(_connectionString);
-            await conn.OpenAsync();
+            try
+            {
+                await using var conn = new NpgsqlConnection(_connectionString);
+                await conn.OpenAsync();
 
-            await using var cmd = new NpgsqlCommand(sql, conn);
-            if (parameters?.Length > 0)
-                cmd.Parameters.AddRange(parameters);
+                await using var cmd = new NpgsqlCommand(sql, conn);
+                if (parameters?.Length > 0)
+                    cmd.Parameters.AddRange(parameters);
 
-            int affectedRows = await cmd.ExecuteNonQueryAsync();
+                int affectedRows = await cmd.ExecuteNonQueryAsync();
 
-            return affectedRows;
+                return affectedRows;
+            }
+            catch (Exception ex)
+            {
+                throw;
+            }
         }
 
         // Scalar value return (eg. COUNT, SUM, Exists, etc.)
         public async Task<object> ScalarAsync(string sql, params NpgsqlParameter[] parameters)
         {
-            await using var conn = new NpgsqlConnection(_connectionString);
-            await conn.OpenAsync();
+            try
+            {
+                await using var conn = new NpgsqlConnection(_connectionString);
+                await conn.OpenAsync();
 
-            await using var cmd = new NpgsqlCommand(sql, conn);
-            if (parameters?.Length > 0)
-                cmd.Parameters.AddRange(parameters);
+                await using var cmd = new NpgsqlCommand(sql, conn);
+                if (parameters?.Length > 0)
+                    cmd.Parameters.AddRange(parameters);
 
-            var result = await cmd.ExecuteScalarAsync();
+                var result = await cmd.ExecuteScalarAsync();
 
-            return result == DBNull.Value ? null : result;
+                return result == DBNull.Value ? null : result;
+            }
+            catch (Exception ex)
+            {
+                throw;
+            }
         }
 
         public async Task<List<Dictionary<string, object>>> GetSingleRowValueAsync(string tableName, string conditionColumn, string conditionParameter)
@@ -689,7 +1060,7 @@ namespace LiveGenFormEngineServer.Connections
             }
         }
 
-        public async Task<string> GetGridVisibleColumnList(string userEmail, string formCode)
+        public async Task<string> GetGridVisibleColumnList(string userEmail, string formCode) //                                 AND created_by = @userEmail
         {
             try
             {
@@ -697,8 +1068,9 @@ namespace LiveGenFormEngineServer.Connections
                               SELECT form_field_unique_name
                               FROM livegen.form_grid_table_info
                               WHERE form_code = @formCode
-                                AND created_by = @userEmail
-                                AND in_grid_view = TRUE order by grid_position asc;
+                                AND in_grid_view = TRUE
+                                AND LOWER(control_type) NOT IN ('section', 'repeater', 'container')
+                              ORDER BY grid_position ASC;
                           ";
 
                 var columns = new List<string>();
@@ -714,10 +1086,10 @@ namespace LiveGenFormEngineServer.Connections
                     Value = formCode.Replace("_", "").ToUpper()
                 });
 
-                cmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text)
-                {
-                    Value = userEmail
-                });
+                //cmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text)
+                //{
+                //    Value = userEmail
+                //});
 
                 // ---------- DATA QUERY ----------
                 await using var reader = await cmd.ExecuteReaderAsync();
@@ -739,63 +1111,54 @@ namespace LiveGenFormEngineServer.Connections
             }
         }
 
-        public async Task<string> GetJoinedTableList(string userEmail, string formCode, string userSchema)
+        public async Task<string> GetTableColumnSingleValue(string tableName, string outputColumnName, string conditionColumn, object parameter)
         {
-            try
+            tableName = _keyCaseConverter.StringConvertToSnakeCase(tableName);
+            outputColumnName = _keyCaseConverter.StringConvertToSnakeCase(outputColumnName);
+            conditionColumn = _keyCaseConverter.StringConvertToSnakeCase(conditionColumn);
+
+            string sql = $@"
+                            SELECT {outputColumnName}
+                            FROM livegen.{tableName}
+                            WHERE {conditionColumn} = @parameter
+                              AND is_active = true
+                            LIMIT 1;";
+
+            await using var conn = new NpgsqlConnection(_connectionString);
+            await conn.OpenAsync();
+
+            await using var cmd = new NpgsqlCommand(sql, conn);
+
+            switch (parameter)
             {
-                string sql = @"
-                          SELECT 
-                                fg.form_name,
-                                fg.form_field_unique_name,
-                                fg.joint_table_name,
-                                fg.joint_column_name,
-                            	ff.control_type	
-                                
-                            FROM livegen.form_grid_table_info fg
-                            LEFT JOIN livegen.form_fields_information ff ON fg.form_field_unique_name = ff.form_field_unique_name
-                            WHERE fg.form_code = @formCode AND fg.joint_column_name <> ''
-                              AND fg.joint_table_name IS NOT NULL
-                              AND fg.joint_column_name IS NOT NULL;
-            ";
+                case Guid guid:
+                    cmd.Parameters.Add("@parameter", NpgsqlTypes.NpgsqlDbType.Uuid).Value = guid;
+                    break;
 
-                var joins = new List<string>();
+                case int intValue:
+                    cmd.Parameters.Add("@parameter", NpgsqlTypes.NpgsqlDbType.Integer).Value = intValue;
+                    break;
 
-                await using var conn = new NpgsqlConnection(_connectionString);
-                await conn.OpenAsync();
+                case long longValue:
+                    cmd.Parameters.Add("@parameter", NpgsqlTypes.NpgsqlDbType.Bigint).Value = longValue;
+                    break;
 
-                await using var cmd = new NpgsqlCommand(sql, conn);
+                case bool boolValue:
+                    cmd.Parameters.Add("@parameter", NpgsqlTypes.NpgsqlDbType.Boolean).Value = boolValue;
+                    break;
 
-                cmd.Parameters.AddWithValue("@formCode", formCode.Replace("_", "").ToUpper());
+                case DateTime dateValue:
+                    cmd.Parameters.Add("@parameter", NpgsqlTypes.NpgsqlDbType.Timestamp).Value = dateValue;
+                    break;
 
-                await using var reader = await cmd.ExecuteReaderAsync();
-
-                while (await reader.ReadAsync())
-                {
-                    string formName = reader.GetString(0);
-                    string formFieldUniqueName = reader.GetString(1);
-                    string jointTableName = reader.GetString(2);
-                    string jointColumnName = reader.GetString(3);
-                    string controlType = reader.GetString(4);
-
-                    var originalJoinedTableName = await GetSingleColumnValueAsync("FormCss", "FormName", "FormCode", jointTableName);
-
-                    if (controlType == "mat-checkbox-list" || controlType == "file" || controlType == "photoWithComment" || controlType == "documentWithExpiration" || controlType == "documentWithExpirationAndRemarkNote")
-                    {
-                       joins.Add($@" LEFT JOIN {userSchema}.{originalJoinedTableName} ON {userSchema}.{formName}.{formFieldUniqueName} = {userSchema}.{originalJoinedTableName}.{jointColumnName}::text");
-                    }
-                    else
-                    {
-                        joins.Add($@" LEFT JOIN {userSchema}.{originalJoinedTableName} ON {userSchema}.{formName}.{formFieldUniqueName} = {userSchema}.{originalJoinedTableName}.{jointColumnName}");
-                   }
-
-                }
-
-                return string.Join(Environment.NewLine, joins);
+                default:
+                    cmd.Parameters.Add("@parameter", NpgsqlTypes.NpgsqlDbType.Text).Value = parameter?.ToString() ?? string.Empty;
+                    break;
             }
-            catch (Exception ex)
-            {
-                throw;
-            }
+
+            var result = await cmd.ExecuteScalarAsync();
+
+            return result?.ToString() ?? string.Empty;
         }
 
     }

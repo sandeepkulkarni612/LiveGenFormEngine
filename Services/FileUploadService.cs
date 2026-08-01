@@ -1,5 +1,6 @@
 ﻿using DocumentFormat.OpenXml.Drawing;
 using DocumentFormat.OpenXml.Drawing.Charts;
+using DocumentFormat.OpenXml.Office.Word;
 using DocumentFormat.OpenXml.Spreadsheet;
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
@@ -57,6 +58,7 @@ namespace LiveGenFormEngineServer.Services
         string generatedRecordId = String.Empty;
         string _fileSecrateKey = String.Empty;
         string uniqueFolderId = String.Empty;
+        string _tempFilesRoot = String.Empty;
         private readonly IHeaderTokenValidationService _headerTokenValidationService;
 
 
@@ -73,10 +75,43 @@ namespace LiveGenFormEngineServer.Services
             // this._uploadDirectory = Directory.GetCurrentDirectory() + $"/" + uploadPath + "/";
             this._uploadDirectory = filePathUtilityService.GetFileUploadPath();
             this._fileSecrateKey = filePathUtilityService.GetJwtSecretKey();// "shri-mahalaxmi-mata-prasnna-kolhapur";
+            this._tempFilesRoot = filePathUtilityService.GetTempFilesPath();
             _dataConversionHelper = dataConversionHelper;
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
             _keyCaseConverter = keyCaseConverter;
 
+        }
+
+        private string GetUploadFolderPath()
+        {
+            var folder = _uploadDirectory;
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                folder = "UploadedFiles";
+            }
+
+            if (!Path.IsPathRooted(folder))
+            {
+                folder = Path.Combine(_webHostEnvironment.ContentRootPath, folder);
+            }
+
+            return folder;
+        }
+
+        private string GetTempRootPath()
+        {
+            var folder = _tempFilesRoot;
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                folder = Path.Combine(Path.GetTempPath(), "LiveGenFormEngine", "TempFiles");
+            }
+
+            if (!Path.IsPathRooted(folder))
+            {
+                folder = Path.Combine(_webHostEnvironment.ContentRootPath, folder);
+            }
+
+            return folder;
         }
 
 
@@ -286,10 +321,10 @@ namespace LiveGenFormEngineServer.Services
                 throw new ArgumentException("File is empty or not provided.");
             }
 
-            string uploadFolder = System.IO.Path.Combine(_webHostEnvironment.ContentRootPath, this._uploadDirectory);
-            if (!Directory.Exists(this._uploadDirectory))
+            string uploadFolder = GetUploadFolderPath();
+            if (!Directory.Exists(uploadFolder))
             {
-                Directory.CreateDirectory(this._uploadDirectory);
+                Directory.CreateDirectory(uploadFolder);
             }
 
 
@@ -310,8 +345,8 @@ namespace LiveGenFormEngineServer.Services
 
             try
             {
-                // 1. Create main temp folder if not exists
-                string tempRoot = Path.Combine(Directory.GetCurrentDirectory(), "TempFiles");
+                // 1. Create main temp folder from app settings (fallback to OS temp).
+                string tempRoot = GetTempRootPath();
                 if (!Directory.Exists(tempRoot))
                     Directory.CreateDirectory(tempRoot);
 
@@ -347,7 +382,7 @@ namespace LiveGenFormEngineServer.Services
             // Generate a unique file name
             string uniqueFileName = $"{imageRecordId.ToUpper()}_{fileName}_{timeStamp}{fileExtension}";
 
-            string filePath = this._uploadDirectory + uniqueFileName;
+            string filePath = Path.Combine(uploadFolder, uniqueFileName);
             try
             {
 
@@ -376,7 +411,7 @@ namespace LiveGenFormEngineServer.Services
                                         (
                                             @clientId,
                                             @clientCode,
-                                            @formName,
+                                            (select client_form_name from livegen.form_css where form_code= @formCode),
                                             @formCode,
                                             @userEmail,
                                             @recordIdForTableJoin,
@@ -401,13 +436,13 @@ namespace LiveGenFormEngineServer.Services
 
                 cmd.Parameters.Add("@clientId", NpgsqlTypes.NpgsqlDbType.Integer).Value = 1001;
                 cmd.Parameters.Add("@clientCode", NpgsqlTypes.NpgsqlDbType.Text).Value = "SAND";
-                cmd.Parameters.Add("@formName", NpgsqlTypes.NpgsqlDbType.Text).Value = "formName" ?? "";
+                //cmd.Parameters.Add("@formName", NpgsqlTypes.NpgsqlDbType.Text).Value = "formName" ?? "";
                 cmd.Parameters.Add("@formCode", NpgsqlTypes.NpgsqlDbType.Text).Value = formCode ?? "";
                 cmd.Parameters.Add("@userEmail", NpgsqlTypes.NpgsqlDbType.Text).Value = userEmail ?? "";
 
                 cmd.Parameters.Add("@recordIdForTableJoin", NpgsqlTypes.NpgsqlDbType.Uuid).Value = new Guid(joinRecordId);
                 cmd.Parameters.Add("@fileUploadColumnName", NpgsqlTypes.NpgsqlDbType.Text).Value = fileUploadColumnName ?? "";
-                cmd.Parameters.Add("@uploadPath", NpgsqlTypes.NpgsqlDbType.Text).Value = this._uploadDirectory ?? "";
+                cmd.Parameters.Add("@uploadPath", NpgsqlTypes.NpgsqlDbType.Text).Value = uploadFolder ?? "";
 
                 cmd.Parameters.Add("@azureFileName", NpgsqlTypes.NpgsqlDbType.Text).Value = uniqueFileName ?? "";
                 cmd.Parameters.Add("@originalFileName", NpgsqlTypes.NpgsqlDbType.Text).Value = file.FileName ?? "";
@@ -449,9 +484,9 @@ namespace LiveGenFormEngineServer.Services
 
                 string cloudStorageFileName = Path.GetFileNameWithoutExtension(tempFilePath);
 
-                string encryptedFileUploadName = Path.GetFileNameWithoutExtension(filePath);
+                string encryptedFileUploadName = Path.GetFileNameWithoutExtension(filePath) ?? string.Empty;
 
-                string encryptedUploadFilePath = this._uploadDirectory + encryptedFileUploadName + ".aes";
+                string encryptedUploadFilePath = Path.Combine(uploadFolder ?? string.Empty, encryptedFileUploadName + ".aes");
 
                 AESFileEncryptionUtilityService.EncryptFile(tempFilePath, encryptedUploadFilePath, key);
                 Console.WriteLine("File encrypted successfully.");
@@ -558,6 +593,7 @@ namespace LiveGenFormEngineServer.Services
             string contentType = String.Empty;
             string fileExtension = String.Empty;
             string fileSize = String.Empty;
+            string uploadPathFromRecord = String.Empty;
             string tempFilePath = String.Empty;
             string tempFolderPath = String.Empty;
 
@@ -583,14 +619,31 @@ namespace LiveGenFormEngineServer.Services
                     contentType = dataList[0]["ContentType"]?.ToString() ?? "application/octet-stream";
                     fileExtension = dataList[0]["FileExtension"]?.ToString();
                     fileSize = dataList[0]["FileSize"]?.ToString();
+                    uploadPathFromRecord = dataList[0].ContainsKey("UploadPath")
+                        ? dataList[0]["UploadPath"]?.ToString() ?? string.Empty
+                        : string.Empty;
 
                     try
                     {
-                        string cloudFilePath = this._uploadDirectory + azureFileName;
+                        if (string.IsNullOrWhiteSpace(azureFileName))
+                        {
+                            throw new FileNotFoundException("Stored file name is missing.");
+                        }
+
+                        string encryptedFilePath = ResolveEncryptedFilePath(azureFileName, uploadPathFromRecord);
 
                         uniqueFolderId = Guid.NewGuid().ToString();
 
-                        tempFilePath = AESFileEncryptionUtilityService.getDecryptedFileFullPath(cloudFilePath, this._fileSecrateKey, uniqueFolderId); // Use strong key 1m4eIt9O-=LyQLj/W3:Ihv5=(cj9mcb-pfN);
+                        var downloadOutputName = string.IsNullOrWhiteSpace(originalFileName)
+                            ? azureFileName
+                            : originalFileName;
+
+                        tempFilePath = AESFileEncryptionUtilityService.getDecryptedFileFullPathFromEncrypted(
+                            encryptedFilePath,
+                            this._fileSecrateKey,
+                            uniqueFolderId,
+                            downloadOutputName,
+                            GetTempRootPath());
                         Console.WriteLine("File decrypted successfully.");
 
                     }
@@ -668,6 +721,105 @@ namespace LiveGenFormEngineServer.Services
             return dataList;
         }
 
+        private string ResolveEncryptedFilePath(string azureFileName, string uploadPathFromRecord)
+        {
+            var candidateRoots = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(uploadPathFromRecord))
+            {
+                candidateRoots.Add(uploadPathFromRecord);
+            }
+
+            candidateRoots.Add(GetUploadFolderPath());
+
+            if (!string.IsNullOrWhiteSpace(_uploadDirectory))
+            {
+                candidateRoots.Add(_uploadDirectory);
+            }
+
+            var distinctRoots = candidateRoots
+                .Where(r => !string.IsNullOrWhiteSpace(r))
+                .Select(NormalizeRootPath)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var fileName = Path.GetFileName(azureFileName) ?? string.Empty;
+            var baseName = Path.GetFileNameWithoutExtension(fileName) ?? string.Empty;
+
+            var candidateEncryptedNames = new[]
+            {
+                fileName,
+                fileName + ".aes",
+                baseName + ".aes"
+            }
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+            foreach (var root in distinctRoots)
+            {
+                foreach (var candidateName in candidateEncryptedNames)
+                {
+                    var exactPath = Path.Combine(root, candidateName);
+                    if (File.Exists(exactPath))
+                    {
+                        return exactPath;
+                    }
+                }
+
+                if (!Directory.Exists(root))
+                {
+                    continue;
+                }
+
+                // Linux is case-sensitive; scan for close encrypted-name matches as a fallback.
+                var expectedNames = new[]
+                {
+                    fileName.ToLowerInvariant(),
+                    (fileName + ".aes").ToLowerInvariant(),
+                    (baseName + ".aes").ToLowerInvariant()
+                };
+
+                var matchedEncrypted = Directory
+                    .EnumerateFiles(root, "*.aes", SearchOption.TopDirectoryOnly)
+                    .FirstOrDefault(file =>
+                    {
+                        var name = Path.GetFileName(file).ToLowerInvariant();
+                        if (expectedNames.Contains(name))
+                        {
+                            return true;
+                        }
+
+                        return name.StartsWith((baseName + "_").ToLowerInvariant(), StringComparison.Ordinal)
+                            || name.StartsWith(baseName.ToLowerInvariant(), StringComparison.Ordinal);
+                    });
+
+                if (!string.IsNullOrWhiteSpace(matchedEncrypted))
+                {
+                    return matchedEncrypted;
+                }
+            }
+
+            if (distinctRoots.Count > 0)
+            {
+                return Path.Combine(distinctRoots[0], fileName + ".aes");
+            }
+
+            return Path.Combine(GetUploadFolderPath(), fileName + ".aes");
+        }
+
+        private string NormalizeRootPath(string root)
+        {
+            var normalized = (root ?? string.Empty).Trim();
+
+            if (!Path.IsPathRooted(normalized))
+            {
+                normalized = Path.Combine(_webHostEnvironment.ContentRootPath, normalized);
+            }
+
+            return normalized;
+        }
+
         public async Task<List<Dictionary<string, object>>> DeleteDataRecordId(string recordId, string formCode)
         {
             try
@@ -712,11 +864,11 @@ namespace LiveGenFormEngineServer.Services
 
                     string DeletedFileName = resultList[0]["DeletedFileName"]?.ToString();
 
-                    string deleteEncryptedFileName = Path.GetFileNameWithoutExtension(this._uploadDirectory + resultList[0]["DeletedFileName"]?.ToString());
+                    string deleteEncryptedFileName = Path.GetFileNameWithoutExtension(resultList[0]["DeletedFileName"]?.ToString());
 
                     string ResultMessage = resultList[0]["DeletedFileName"]?.ToString();
 
-                    string filePath = System.IO.Path.Combine(this._uploadDirectory, deleteEncryptedFileName + ".aes");
+                    string filePath = System.IO.Path.Combine(GetUploadFolderPath(), deleteEncryptedFileName + ".aes");
                     if (File.Exists(filePath))
                     {
                         try
@@ -818,7 +970,7 @@ namespace LiveGenFormEngineServer.Services
 
             // Define the upload folder
             ///string uploadFolder = Path.Combine(_webHostEnvironment.ContentRootPath, "UploadedFiles");
-            string uploadFolder = System.IO.Path.Combine(_webHostEnvironment.ContentRootPath, this._uploadDirectory);
+            string uploadFolder = GetUploadFolderPath();
             if (!Directory.Exists(uploadFolder))
             {
                 Directory.CreateDirectory(uploadFolder);
@@ -864,7 +1016,7 @@ namespace LiveGenFormEngineServer.Services
             // Generate a unique file name
             string uniqueFileName = $"{imageRecordId.ToUpper()}_{fileName}_{timeStamp}{fileExtension}";
 
-            string filePath = this._uploadDirectory + uniqueFileName;
+            string filePath = Path.Combine(uploadFolder, uniqueFileName);
             // string filePath = Path.Combine(uploadFolder, uniqueFileName);
             try
             {
@@ -896,7 +1048,7 @@ namespace LiveGenFormEngineServer.Services
 
                         command.Parameters.Add(new NpgsqlParameter("@OriginalFileName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = file.FileName });
 
-                        command.Parameters.Add(new NpgsqlParameter("@FolderPath", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = this._uploadDirectory });
+                        command.Parameters.Add(new NpgsqlParameter("@FolderPath", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = uploadFolder });
 
                         command.Parameters.Add(new NpgsqlParameter("@ContentType", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = file.ContentType });
 
@@ -1175,7 +1327,7 @@ namespace LiveGenFormEngineServer.Services
             {
                 // Define the upload folder (same as the one used in SaveFileAsync)
                 //string uploadFolder = Path.Combine(_webHostEnvironment.ContentRootPath, "UploadedFiles");
-                string uploadFolder = System.IO.Path.Combine(_webHostEnvironment.ContentRootPath, this._uploadDirectory);
+                string uploadFolder = GetUploadFolderPath();
                 downloadFileName = System.IO.Path.Combine(uploadFolder, downloadFileName);
 
             }
@@ -1370,6 +1522,7 @@ namespace LiveGenFormEngineServer.Services
 
             try
             {
+
                 var columnName = _keyCaseConverter.StringConvertToSnakeCase(dataUpdateHeader);
 
                 string sql = $@"
@@ -1398,7 +1551,7 @@ namespace LiveGenFormEngineServer.Services
                         throw new Exception("Invalid date format");
                     }
                 }
-                else if (dataUpdateHeader == "FileComment")
+                else if (dataUpdateHeader == "FileComment" || dataUpdateHeader == "RemarkNote")
                 {
                     cmd.Parameters.AddWithValue("@dataText", dataText);
                 }
@@ -1422,52 +1575,36 @@ namespace LiveGenFormEngineServer.Services
         {
             object processResult = null;
 
-            List<Dictionary<string, object>> getUniqueGuid = new List<Dictionary<string, object>>();
-
             try
             {
+                string newGuid;
+                bool exists;
 
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
+                do
                 {
-                    await connection.OpenAsync();
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_FormDocumentDetails", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
+                    // Generate new GUID
+                    newGuid = Guid.NewGuid().ToString();
 
-                        command.Parameters.Add(new NpgsqlParameter("@Method", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "GetUniqueGuid" });
+                    // Check if GUID already exists
+                    string sql = @" SELECT COUNT(1)
+                                    FROM livegen.form_document_details
+                                    WHERE record_id_for_table_join = @guid";
 
-                        command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formCode });
+                    var result = await _pgSqlQueryExecutor.ExecuteAsync(sql, new NpgsqlParameter("@guid", newGuid));
 
-                        command.Parameters.Add(new NpgsqlParameter("@DataUpdateHeader", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = columnHeader });
+                    exists = result > 0;
 
+                } while (exists);
 
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-                            getUniqueGuid = _dataConversionHelper.ConvertDataTableToList(ds.Tables[0]);
-                        }
-
-                        processResult = new
-                        {
-
-                            UniqueGuid = getUniqueGuid[0]["UniqueGuid"]?.ToString(),
-
-                        };
-
-                        await connection.CloseAsync();
-
-                    }
-
-                }
+                processResult = newGuid;
             }
-            catch (Exception e)
+            catch (Exception ex)
             {
-                Console.WriteLine(e.Message);
+                Debug.WriteLine($"Error in GetUniqueGuid: {ex.Message}");
+                throw;
             }
 
             return processResult;
-
         }
 
         private static readonly Dictionary<string, List<byte[]>> _fileSignatures = new()

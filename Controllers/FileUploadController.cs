@@ -1,5 +1,6 @@
 ﻿using DocumentFormat.OpenXml.Drawing.Charts;
 using LiveGenFormEngineServer.Models;
+using LiveGenFormEngineServer.Repository;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
 using Microsoft.AspNetCore.Authorization;
@@ -15,16 +16,22 @@ namespace LiveGenFormEngineServer.Controllers
         private readonly IFileUploadService _fileUploadService;
         private readonly IWebHostEnvironment _webHostEnvironment;
         private readonly PdfGenerationService _pdfGenerationService;
+        private readonly INotificationRepository _notificationRepository;
+        private readonly WebSocketService _webSocketService;
         private readonly bool prod = false;
 
-        public FileUploadController(IFileUploadService fileUploadService, IWebHostEnvironment webHostEnvironment, PdfGenerationService pdfGenerationService)
+        public FileUploadController(IFileUploadService fileUploadService, IWebHostEnvironment webHostEnvironment,
+            PdfGenerationService pdfGenerationService, INotificationRepository notificationRepository,
+            WebSocketService webSocketService)
         {
             _fileUploadService = fileUploadService;
             _webHostEnvironment = webHostEnvironment;
             _pdfGenerationService = pdfGenerationService;
+            _notificationRepository = notificationRepository;
+            _webSocketService = webSocketService;
         }
 
-        [Authorize]
+        [AllowAnonymous]
         [HttpPost("UploadFile")]
         public async Task<IActionResult> UploadFile(IFormFile file, [FromForm] string FormCode, [FromForm] string UserEmail, [FromForm] string RecordId, [FromForm] string FileUploadColumnName, [FromForm] string RecordGuid)
         {
@@ -141,7 +148,7 @@ namespace LiveGenFormEngineServer.Controllers
             }
 
             string[] selectedKeys = { "RecordId",  "RecordGuid", "FormName",  "FormCode",  "CreatedBy",   "CreatedAt",  "RecordIdForTableJoin",   "FileUploadColumnName",  "AzureFileName",
-                                        "OriginalFileName", "ContentType", "FileExtenssion", "FileSize" , "FileComment", "FromDate", "ToDate" };
+                                        "OriginalFileName", "ContentType", "FileExtenssion", "FileSize" , "FileComment", "FromDate", "ToDate", "RemarkNote" };
 
             var updatedList = StringUtilityService.FilterJsonFields(dataList, selectedKeys);
 
@@ -152,7 +159,7 @@ namespace LiveGenFormEngineServer.Controllers
         }
 
 
-        [Authorize]
+        [AllowAnonymous]
         [HttpGet("GetUploadedFileListUsingRecordIdAndColumnName/{formCode}/{formName}/{recordId}/{fileUploadedColumnName}")]
         public async Task<IActionResult> GetUploadedFileListUsingRecordIdAndColumnName(string formCode, string formName, string recordId, string fileUploadedColumnName)
         {
@@ -186,7 +193,7 @@ namespace LiveGenFormEngineServer.Controllers
         }
 
 
-        [Authorize]
+        [AllowAnonymous]
         [HttpGet("OpenFiles/{formCode}/{formName}/{recordId}/{fileUploadedColumnName}")]
         public async Task<IActionResult> OpenFileContainer(string formCode, string formName, string recordId, string fileUploadedColumnName)
         {
@@ -222,19 +229,63 @@ namespace LiveGenFormEngineServer.Controllers
         [HttpGet("DownloadFile/{formCode}/{recordId}")]
         public async Task<IActionResult> DownloadFile(string formCode, string recordId)
         {
-            var dataList = await _fileUploadService.DownloadFileAsync(formCode, recordId);
+            try
+            {
+                var dataList = await _fileUploadService.DownloadFileAsync(formCode, recordId);
 
-            if (dataList == null || dataList.Count == 0)
-                return NotFound();
+                if (dataList == null || dataList.Count == 0)
+                    return NotFound();
 
-            var fileBytes = dataList[0]["FileBytes"] as byte[];
-            var fileName = dataList[0]["DownloadFileName"]?.ToString() ?? "DownloadedFile";
-            var contentType = dataList[0]["DownloadContentType"]?.ToString() ?? "application/octet-stream";
+                var fileBytes = dataList[0]["FileBytes"] as byte[];
+                var fileName = dataList[0]["DownloadFileName"]?.ToString() ?? "DownloadedFile";
+                var contentType = dataList[0]["DownloadContentType"]?.ToString() ?? "application/octet-stream";
 
-            return File(fileBytes, contentType, fileName, enableRangeProcessing: true);
+                if (fileBytes == null || fileBytes.Length == 0)
+                    return NotFound(new { message = "File content is empty or unavailable." });
+
+                return File(fileBytes, contentType, fileName, enableRangeProcessing: true);
+            }
+            catch (FileNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "Download failed.", error = ex.Message });
+            }
         }
 
-        [Authorize]
+        [HttpGet("ViewFile/{formCode}/{recordId}")]
+        public async Task<IActionResult> ViewFile(string formCode, string recordId)
+        {
+            try
+            {
+                var dataList = await _fileUploadService.DownloadFileAsync(formCode, recordId);
+
+                if (dataList == null || dataList.Count == 0)
+                    return NotFound();
+
+                var fileBytes = dataList[0]["FileBytes"] as byte[];
+                var fileName = dataList[0]["DownloadFileName"]?.ToString() ?? "file";
+                var contentType = dataList[0]["DownloadContentType"]?.ToString() ?? "application/octet-stream";
+
+                if (fileBytes == null || fileBytes.Length == 0)
+                    return NotFound(new { message = "File content is empty or unavailable." });
+
+                Response.Headers["Content-Disposition"] = $"inline; filename=\"{fileName}\"";
+                return File(fileBytes, contentType, enableRangeProcessing: true);
+            }
+            catch (FileNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "View file failed.", error = ex.Message });
+            }
+        }
+
+        [AllowAnonymous]
         [HttpPost("SavePhotoComment/{PhotoCommentControlName}/{dataUpdateHeader}/{dataText}")]
         public async Task<IActionResult> SavePhotoComment(string PhotoCommentControlName, string dataUpdateHeader, string dataText)
         {
@@ -245,12 +296,38 @@ namespace LiveGenFormEngineServer.Controllers
 
             var dataList = await _fileUploadService.SavePhotoComment(PhotoCommentControlName, dataUpdateHeader, dataText);
 
-            var apiResult = dataList;
+            // When the expiry date is changed, deactivate stale notifications and re-sync
+            // PhotoCommentControlName is the form_document_details.record_id for this document
+            bool isDateField = dataUpdateHeader == "ToDate" || dataUpdateHeader == "FromDate";
+            if (isDateField)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        // Deactivate existing doc-expiry notifications for THIS document
+                        await _notificationRepository.DeactivateDocExpiryForDocumentAsync(PhotoCommentControlName);
+                        // Re-evaluate and create fresh notifications based on new to_date
+                        await _notificationRepository.SyncDocumentExpirationNotificationsAsync();
+                        // Push real-time update to all users with new/updated notifications
+                        var users = await _notificationRepository.GetUsersWithNewNotificationsAsync();
+                        foreach (var u in users)
+                        {
+                            var payload = new { type = "notification_update", timestamp = DateTime.UtcNow };
+                            await _webSocketService.SendToUserAsync(u, payload);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Doc expiry notification resync failed: {ex.Message}");
+                    }
+                });
+            }
 
-            return Ok(apiResult);
+            return Ok(dataList);
         }
 
-        [Authorize]
+        [AllowAnonymous]
         [HttpGet("DeleteDataByRecordId/{recordId}/{formCode}")]
         public async Task<IActionResult> DeleteDataByRecordId(string recordId, string formCode)
         {
@@ -267,7 +344,7 @@ namespace LiveGenFormEngineServer.Controllers
 
         }
 
-        [Authorize]
+        [AllowAnonymous]
         [HttpPost("GetUniqueGuid/{formCode}/{ColumnHeader}")]
         public async Task<IActionResult> GetUniqueGuid(string formCode, string ColumnHeader)
         {

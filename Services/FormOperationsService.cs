@@ -24,6 +24,11 @@ namespace LiveGenFormEngineServer.Services
             return await _formOperationsRepository.ExecuteOperation(formOperation);
         }
 
+        public async Task<List<Dictionary<string, object>>> GetByRecordForQr(FormOperation formOperation)
+        {
+            return await _formOperationsRepository.GetByRecordForQr(formOperation);
+        }
+
         public async Task<object> UpdateFieldData(FormOperation formOperation)
         {
             return await _formOperationsRepository.UpdateFieldData(formOperation);

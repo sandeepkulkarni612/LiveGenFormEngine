@@ -7,9 +7,10 @@ namespace LiveGenFormEngineServer.Services
     public interface IDatabaseService
     {
         Task<string> CreateForm(CreateForm model);
+        Task<string> UpdateForm(UpdateForm model);
         Task<string> AddColumns(CreateForm model);
         Task<string> RemoveColumns(CreateForm model);
-        Task<string> DeleteTable(CreateForm model);
+        Task<string> DeleteForm(CreateForm model);
         Task<List<Dictionary<string, object>>> GetTableColumnsInfo(string formCode);
         Task<List<Dictionary<string, object>>> GetAllDataTypes();
         Task<List<Dictionary<string, object>>> GetAllFormControls();
@@ -27,9 +28,10 @@ namespace LiveGenFormEngineServer.Services
         }
 
         public Task<string> CreateForm(CreateForm model) => _repo.CreateFormAsync(model);
+        public Task<string> UpdateForm(UpdateForm model) => _repo.UpdateFormAsync(model);
         public Task<string> AddColumns(CreateForm model) => _repo.AddColumnsAsync(model);
         public Task<string> RemoveColumns(CreateForm model) => _repo.RemoveColumnsAsync(model);
-        public Task<string> DeleteTable(CreateForm model) => _repo.DeleteTableAsync(model);
+        public Task<string> DeleteForm(CreateForm model) => _repo.DeleteFormAsync(model);
         public Task<List<Dictionary<string, object>>> GetTableColumnsInfo(string formCode) => _repo.GetTableColumnsInfoAsync(formCode);
         public Task<List<Dictionary<string, object>>> GetAllDataTypes() => _repo.GetAllDataTypesAsync();
         public Task<List<Dictionary<string, object>>> GetAllFormControls() => _repo.GetAllFormControlsAsync();

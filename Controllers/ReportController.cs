@@ -10,6 +10,7 @@ using Adobe.PDFServicesSDK;
 using log4net.Config;
 using log4net.Repository;
 using System.Reflection;
+using System.Text;
 using log4net;
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
@@ -58,22 +59,6 @@ namespace LiveGenFormEngineServer.Controllers
             XmlConfigurator.Configure(logRepository, new FileInfo("log4net.config"));
         }
 
-        static void MakeDirectoryEmpty(string directoryPath)
-        {
-            if (Directory.Exists(directoryPath))
-            {
-                foreach (string file in Directory.GetFiles(directoryPath))
-                {
-                    System.IO.File.Delete(file);
-                }
-                Console.WriteLine("All files deleted successfully.");
-            }
-            else
-            {
-                Console.WriteLine("Directory does not exist.");
-            }
-        }
-
 
         [HttpGet("Generate-Html-To-pdf")]
         public async Task<IActionResult> GenerateHtmlToPdf()
@@ -83,55 +68,57 @@ namespace LiveGenFormEngineServer.Controllers
             return File(pdf, "application/pdf", filename);
         }
 
-        //[HttpPost("ExportToImage")]
-        //public async Task<IActionResult> ExportToImage(Report report)
-        //{
-        //    try
-        //    {
-        //        if (this._reportDirectory != null)
-        //        {
-        //            ReportController.MakeDirectoryEmpty(this._reportDirectory);
-        //        }
+        [HttpPost("ExportToImage")]
+        public async Task<IActionResult> ExportToImage(Report report)
+        {
+            try
+            {
+                string reportDirectory = this._filePathUtilityService.GetReportFilePath();
+
+                if (string.IsNullOrEmpty(report.FormName) || string.IsNullOrEmpty(report.RecordId))
+                {
+                    return BadRequest("FormName and RecordId are required.");
+                }
+
+                (byte[] image, string filetype) = await _pdfGenerationService.GenerateImage(report.FormCode, report.FormName, report.RecordId, report.UserEmail);
+
+                if (filetype == "zip")
+                {
+                    string imageFilename = $"{report.RecordId}_{report.FormName}.zip";
+                    return File(image, "application/zip", imageFilename);
+                }
+                else if (filetype == "png")
+                {
+                    string imageFilename = $"{report.RecordId}_{report.FormName}.png";
+                    return File(image, "image/png", imageFilename);
+                }
+                else if (filetype == "pdf")
+                {
+                    string imageFilename = $"{report.RecordId}_{report.FormName}.pdf";
+                    return File(image, "application/pdf", imageFilename);
+                }
+                else if (filetype == "Error")
+                {
+                    string errorMessage = Encoding.UTF8.GetString(image);
+                    return StatusCode(500, $"Image generation failed: {errorMessage}");
+                }
+                else
+                {
+                    return BadRequest($"Unsupported file format: {filetype}");
+                }
+
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
 
 
-        //        if (string.IsNullOrEmpty(report.FormName) || string.IsNullOrEmpty(report.RecordId))
-        //        {
-        //            return BadRequest("FormName and RecordId are required.");
-        //        }
-
-        //        (byte[] image, string filetype) = await _pdfGenerationService.GenerateImage(report.FormCode, report.FormName, report.RecordId);
-
-        //        if (filetype == "zip")
-        //        {
-        //            string imageFilename = $"{report.RecordId}_{report.FormName}.zip";
-        //            //string imagePath = Path.Combine("Reports", imageFilename);
-        //            string imagePath = this._reportDirectory + imageFilename;
-        //            return File(image, "application/zip", imageFilename);
-        //        }
-        //        else if (filetype == "png")
-        //        {
-        //            string imageFilename = $"{report.RecordId}_{report.FormName}.png";
-        //            //string imagePath = Path.Combine("Reports", imageFilename);
-        //            string imagePath = this._reportDirectory + imageFilename;
-        //            return File(image, "image/jpeg", imageFilename);
-        //        }
-        //        else
-        //        {
-        //            return BadRequest("Unsupported file format.");
-        //        }
-
-        //    }
-        //    catch (ArgumentException ex)
-        //    {
-        //        return BadRequest(ex.Message);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        return StatusCode(500, $"Internal server error: {ex.Message}");
-        //    }
-
-
-        //}
+        }
 
         [HttpPost("ExportToPDF")]
         public async Task<IActionResult> ExportToPDF(FormOperation formOperation)
@@ -139,10 +126,6 @@ namespace LiveGenFormEngineServer.Controllers
             try
             {
                 string reportDirectory = this._filePathUtilityService.GetReportFilePath();
-                if (reportDirectory != null)
-                {
-                    ReportController.MakeDirectoryEmpty(reportDirectory);
-                }
 
                 if (string.IsNullOrEmpty(formOperation.TableName) || string.IsNullOrEmpty(formOperation.RecordId))
                 {
@@ -151,6 +134,14 @@ namespace LiveGenFormEngineServer.Controllers
                 // report.FormName = "User Registration";
                 //report.RecordId = "F99DFA25-FAF2-4018-BB85-A1D8679BF8B5";
                 byte[] pdf = await _pdfGenerationService.GeneratePdfAsync(formOperation);
+                if (pdf == null || pdf.Length < 4 || Encoding.ASCII.GetString(pdf, 0, Math.Min(4, pdf.Length)) != "%PDF")
+                {
+                    var errorText = pdf == null || pdf.Length == 0
+                        ? "PDF generation failed: empty output from generator."
+                        : $"PDF generation failed: {Encoding.UTF8.GetString(pdf)}";
+                    return StatusCode(500, errorText);
+                }
+
                 string filename = $"{formOperation.RecordId}_{formOperation.TableName}.pdf";
 
                 if (!Directory.Exists(reportDirectory) && reportDirectory != null)
@@ -164,20 +155,6 @@ namespace LiveGenFormEngineServer.Controllers
 
                 // Save the file to the specified path
                 await System.IO.File.WriteAllBytesAsync(filePath, pdf);
-
-                // Clean up temporary files
-                if (System.IO.File.Exists(filePath))
-                {
-                    string directoryPath = System.IO.Path.GetDirectoryName(filePath);
-                    if (Directory.Exists(directoryPath))
-                    {
-                        Directory.Delete(directoryPath, true);  // true = delete recursively
-                        Console.WriteLine("Temporary files deleted successfully.");
-                    }
-
-                }
-
-
 
                 return File(pdf, "application/pdf", filename);
             }

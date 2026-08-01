@@ -60,7 +60,7 @@ namespace LiveGenFormEngineServer.Services
             {
                 // Read IV from file start
                 byte[] ivBytes = new byte[16];
-                fsInput.Read(ivBytes, 0, ivBytes.Length);
+                fsInput.ReadExactly(ivBytes, 0, ivBytes.Length);
 
                 using (Aes aes = Aes.Create())
                 {
@@ -78,16 +78,32 @@ namespace LiveGenFormEngineServer.Services
         }
 
         // Return Decrypted File Path
-        public static string getDecryptedFileFullPath(string inputFilePath, string key, string tempFolderGuid)
+        public static string getDecryptedFileFullPath(string inputFilePath, string key, string tempFolderGuid, string? tempRootOverride = null)
         {
-            //string key = this.fileSecrateKey; // Use strong key 1m4eIt9O-=LyQLj/W3:Ihv5=(cj9mcb-pfN
-
             string aesFileName = System.IO.Path.GetFileNameWithoutExtension(inputFilePath);
             string ext = System.IO.Path.GetExtension(inputFilePath);
-            _uploadDirectory = System.IO.Path.GetDirectoryName(inputFilePath);
+            string outputFileName = aesFileName + ext;
 
-            // 1. Create main temp folder if not exists
-            string tempRoot = System.IO.Path.Combine(Directory.GetCurrentDirectory(), "TempFiles");
+            string encryptedInputPath = inputFilePath.EndsWith(".aes", StringComparison.OrdinalIgnoreCase)
+                ? inputFilePath
+                : inputFilePath + ".aes";
+
+            return getDecryptedFileFullPathFromEncrypted(encryptedInputPath, key, tempFolderGuid, outputFileName, tempRootOverride);
+        }
+
+        public static string getDecryptedFileFullPathFromEncrypted(string encryptedFilePath, string key, string tempFolderGuid, string outputFileName, string? tempRootOverride = null)
+        {
+            if (string.IsNullOrWhiteSpace(encryptedFilePath) || !File.Exists(encryptedFilePath))
+            {
+                throw new FileNotFoundException("Encrypted file not found.", encryptedFilePath);
+            }
+
+            string tempRoot = string.IsNullOrWhiteSpace(tempRootOverride)
+                ? System.IO.Path.Combine(Path.GetTempPath(), "LiveGenFormEngine", "TempFiles")
+                : tempRootOverride;
+            if (!Path.IsPathRooted(tempRoot))
+                tempRoot = Path.Combine(Directory.GetCurrentDirectory(), tempRoot);
+
             if (!Directory.Exists(tempRoot))
                 Directory.CreateDirectory(tempRoot);
 
@@ -95,12 +111,13 @@ namespace LiveGenFormEngineServer.Services
             if (!Directory.Exists(tempFolderPath))
                 Directory.CreateDirectory(tempFolderPath); // ensure folder created
 
-            string encryptedFileName =  aesFileName + ".aes";
-            string encryptedFilePath = System.IO.Path.Combine(_uploadDirectory, encryptedFileName);
+            string safeOutputFileName = Path.GetFileName(outputFileName);
+            if (string.IsNullOrWhiteSpace(safeOutputFileName))
+            {
+                safeOutputFileName = Path.GetFileNameWithoutExtension(encryptedFilePath);
+            }
 
-            // 3. Prepare file path inside GUID folder
-            string tempFileName = aesFileName + ext;  // original uploaded file name
-            string tempFilePath = System.IO.Path.Combine(tempFolderPath, tempFileName);
+            string tempFilePath = System.IO.Path.Combine(tempFolderPath, safeOutputFileName);
 
             byte[] keyBytes = SHA256.HashData(Encoding.UTF8.GetBytes(key)); // 256-bit key
 
@@ -108,7 +125,7 @@ namespace LiveGenFormEngineServer.Services
             {
                 // Read IV from file start
                 byte[] ivBytes = new byte[16];
-                fsInput.Read(ivBytes, 0, ivBytes.Length);
+                fsInput.ReadExactly(ivBytes, 0, ivBytes.Length);
 
                 using (Aes aes = Aes.Create())
                 {

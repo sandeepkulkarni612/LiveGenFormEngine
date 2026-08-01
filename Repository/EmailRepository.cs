@@ -1,6 +1,7 @@
 using DocumentFormat.OpenXml.Drawing.Charts;
 using DocumentFormat.OpenXml.Wordprocessing;
 using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Services;
 using Npgsql;
 using NpgsqlTypes;
 using System.Diagnostics;
@@ -12,19 +13,22 @@ namespace LiveGenFormEngineServer.Repository
     {
         private readonly string _connectionString;
         private readonly PgSqlQueryExecutor _repo;
+        private readonly IHeaderTokenValidationService _headerTokenValidationService;
 
-        public EmailRepository(SqlConnectionService sqlConnectionService, PgSqlQueryExecutor repo)
+        public EmailRepository(SqlConnectionService sqlConnectionService, PgSqlQueryExecutor repo, IHeaderTokenValidationService headerTokenValidationService)
         {
             _connectionString = sqlConnectionService.GetConnectionString();
             _repo = repo;
+            _headerTokenValidationService = headerTokenValidationService;
         }
 
         public async Task<List<Dictionary<string, object>>> GetEmailsAsync()
         {
             try
             {
-                string sql = @"SELECT * FROM livegen.email_jobs WHERE is_delete = false ORDER BY id DESC;";
-                return await _repo.QueryListAsync(sql);
+                string userEmail = _headerTokenValidationService.GetUserEmail();
+                string sql = @"SELECT * FROM livegen.email_jobs WHERE is_delete = false AND created_by = @userEmail ORDER BY id DESC;";
+                return await _repo.QueryListAsync(sql, new NpgsqlParameter("@userEmail", userEmail));
             }
             catch (Exception ex)
             {

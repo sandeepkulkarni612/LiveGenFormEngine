@@ -18,8 +18,10 @@ using QuestPDF.Infrastructure;
 using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using System.Web.Services.Description;
 
 
@@ -45,21 +47,27 @@ namespace LiveGenFormEngineServer.Services
         int counter = 0;
         string _uploadDirectory;
         string _clientIcons;
+        string _tempFilesRoot;
         List<Dictionary<string, object>> documentData;
         List<Dictionary<string, object>> pdfFiles;
+        List<Dictionary<string, object>> signatureData = new();
+        List<Dictionary<string, object>> matrixData = new();
         string fileSecrateKey = String.Empty;
         string tempReportFolderName = String.Empty;
         string tempFilePath = String.Empty;
         PgSqlQueryExecutor _pgSqlQueryExecutor;
         FileUploadService _fileUploadService;
         ClientHelperUitilityService _clientHelperUitilityService;
+        IHttpContextAccessor _httpContextAccessor;
+        FormFieldOptionResolverService _optionResolver;
         List<Dictionary<string, object>> userDetails = new();
         List<Dictionary<string, object>> clientDetails = new();
         List<Dictionary<string, object>> recordDetails = new();
 
 
         public PdfGenerationService(SqlConnectionService sqlConnectionService, AppSettingUtilityService appSettingUtilityService, FileUploadService fileUploadService,
-            AppSettingUtilityService filePathUtilityService, PgSqlQueryExecutor pgSqlQueryExecutor, ClientHelperUitilityService clientHelperUitilityService)
+            AppSettingUtilityService filePathUtilityService, PgSqlQueryExecutor pgSqlQueryExecutor, ClientHelperUitilityService clientHelperUitilityService,
+            IHttpContextAccessor httpContextAccessor, FormFieldOptionResolverService optionResolver)
         {
             QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
             //ExcelPackage.License = new EPPlusLicenseContext(LicenseContext.NonCommercial);
@@ -69,18 +77,274 @@ namespace LiveGenFormEngineServer.Services
             this.fileSecrateKey = filePathUtilityService.GetJwtSecretKey();// "shri-mahalaxmi-prasnna";
             this._uploadDirectory = appSettingUtilityService.GetFileUploadPath();
             this._clientIcons = appSettingUtilityService.GetClientIconsPath();
+            this._tempFilesRoot = appSettingUtilityService.GetTempFilesPath();
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
             _fileUploadService = fileUploadService;
             _clientHelperUitilityService = clientHelperUitilityService;
+            _httpContextAccessor = httpContextAccessor;
+            _optionResolver = optionResolver;
 
         }
 
-        public async Task<(byte[] image, string filetype)> GenerateImage(string formCode, string formName, string recordId)
+        private bool IsIconAssetPath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(this._clientIcons))
+                return false;
+
+            try
+            {
+                var fullPath = Path.GetFullPath(path);
+                var fullIconRoot = Path.GetFullPath(this._clientIcons);
+                return fullPath.StartsWith(fullIconRoot, StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static string GetDictStringValue(Dictionary<string, object> row, string key)
+        {
+            if (row == null || string.IsNullOrWhiteSpace(key))
+                return string.Empty;
+
+            foreach (var kv in row)
+            {
+                if (string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase))
+                    return kv.Value?.ToString() ?? string.Empty;
+            }
+
+            return string.Empty;
+        }
+
+        private string ResolveEncryptedUploadedFilePath(string azureFileName, string uploadPathFromRecord)
+        {
+            var candidateRoots = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(uploadPathFromRecord))
+                candidateRoots.Add(uploadPathFromRecord);
+
+            if (!string.IsNullOrWhiteSpace(_uploadDirectory))
+                candidateRoots.Add(_uploadDirectory);
+
+            var distinctRoots = candidateRoots
+                .Where(r => !string.IsNullOrWhiteSpace(r))
+                .Select(r =>
+                {
+                    var normalized = (r ?? string.Empty).Trim();
+                    if (!Path.IsPathRooted(normalized))
+                        normalized = Path.GetFullPath(normalized);
+                    return normalized;
+                })
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var fileName = Path.GetFileName(azureFileName) ?? string.Empty;
+            var baseName = Path.GetFileNameWithoutExtension(fileName) ?? string.Empty;
+
+            var candidateEncryptedNames = new[]
+            {
+                fileName,
+                fileName + ".aes",
+                baseName + ".aes"
+            }
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+            foreach (var root in distinctRoots)
+            {
+                foreach (var candidateName in candidateEncryptedNames)
+                {
+                    var exactPath = Path.Combine(root, candidateName);
+                    if (File.Exists(exactPath))
+                        return exactPath;
+                }
+
+                if (!Directory.Exists(root))
+                    continue;
+
+                var expectedNames = new[]
+                {
+                    fileName.ToLowerInvariant(),
+                    (fileName + ".aes").ToLowerInvariant(),
+                    (baseName + ".aes").ToLowerInvariant()
+                };
+
+                var matchedEncrypted = Directory
+                    .EnumerateFiles(root, "*.aes", SearchOption.TopDirectoryOnly)
+                    .FirstOrDefault(file =>
+                    {
+                        var name = Path.GetFileName(file).ToLowerInvariant();
+                        if (expectedNames.Contains(name))
+                            return true;
+
+                        return !string.IsNullOrWhiteSpace(baseName) &&
+                               (name.StartsWith((baseName + "_").ToLowerInvariant(), StringComparison.Ordinal)
+                                || name.StartsWith(baseName.ToLowerInvariant(), StringComparison.Ordinal));
+                    });
+
+                if (!string.IsNullOrWhiteSpace(matchedEncrypted))
+                    return matchedEncrypted;
+            }
+
+            if (distinctRoots.Count > 0)
+                return Path.Combine(distinctRoots[0], fileName + ".aes");
+
+            return Path.Combine(_uploadDirectory ?? string.Empty, fileName + ".aes");
+        }
+
+        private string ResolvePlainUploadedFilePath(string azureFileName, string uploadPathFromRecord)
+        {
+            var candidateRoots = new List<string>();
+
+            if (!string.IsNullOrWhiteSpace(uploadPathFromRecord))
+                candidateRoots.Add(uploadPathFromRecord);
+
+            if (!string.IsNullOrWhiteSpace(_uploadDirectory))
+                candidateRoots.Add(_uploadDirectory);
+
+            var distinctRoots = candidateRoots
+                .Where(r => !string.IsNullOrWhiteSpace(r))
+                .Select(r =>
+                {
+                    var normalized = (r ?? string.Empty).Trim();
+                    if (!Path.IsPathRooted(normalized))
+                        normalized = Path.GetFullPath(normalized);
+                    return normalized;
+                })
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            var fileName = Path.GetFileName(azureFileName) ?? string.Empty;
+            var baseName = Path.GetFileNameWithoutExtension(fileName) ?? string.Empty;
+
+            var candidateNames = new[]
+            {
+                fileName,
+                baseName
+            }
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+            foreach (var root in distinctRoots)
+            {
+                foreach (var candidateName in candidateNames)
+                {
+                    var exactPath = Path.Combine(root, candidateName);
+                    if (File.Exists(exactPath))
+                        return exactPath;
+                }
+            }
+
+            if (distinctRoots.Count > 0)
+                return Path.Combine(distinctRoots[0], fileName);
+
+            return Path.Combine(_uploadDirectory ?? string.Empty, fileName);
+        }
+
+        private string ResolveRenderableFilePath(string sourcePath, string tempFolderGuid)
+        {
+            // Icons are static assets and are never encrypted.
+            if (IsIconAssetPath(sourcePath))
+                return sourcePath;
+
+            // Uploaded documents/photos are encrypted on disk and must be decrypted for rendering.
+            return AESFileEncryptionUtilityService.getDecryptedFileFullPath(sourcePath, this.fileSecrateKey, tempFolderGuid, GetTempRootPath());
+        }
+
+        private string GetTempRootPath()
+        {
+            var tempRoot = _tempFilesRoot;
+            if (string.IsNullOrWhiteSpace(tempRoot))
+                tempRoot = Path.Combine(Path.GetTempPath(), "LiveGenFormEngine", "TempFiles");
+
+            if (!Path.IsPathRooted(tempRoot))
+                tempRoot = Path.Combine(Directory.GetCurrentDirectory(), tempRoot);
+
+            return tempRoot;
+        }
+
+        private string ResolveDecryptedUploadedFilePath(Dictionary<string, object> fileRow, string tempFolderGuid)
+        {
+            var azureFileName = GetDictStringValue(fileRow, "AzureFileName");
+            var uploadPath = GetDictStringValue(fileRow, "UploadPath");
+            var originalFileName = GetDictStringValue(fileRow, "OriginalFileName");
+
+            var encryptedPath = ResolveEncryptedUploadedFilePath(azureFileName, uploadPath);
+            if (!string.IsNullOrWhiteSpace(encryptedPath) && File.Exists(encryptedPath))
+            {
+                var outputFileName = string.IsNullOrWhiteSpace(originalFileName)
+                    ? Path.GetFileNameWithoutExtension(encryptedPath)
+                    : Path.GetFileName(originalFileName);
+
+                return AESFileEncryptionUtilityService.getDecryptedFileFullPathFromEncrypted(
+                    encryptedPath,
+                    this.fileSecrateKey,
+                    tempFolderGuid,
+                    outputFileName,
+                    GetTempRootPath());
+            }
+
+            // Backward compatibility: some historical files may be stored as plain files.
+            var plainPath = ResolvePlainUploadedFilePath(azureFileName, uploadPath);
+            if (!string.IsNullOrWhiteSpace(plainPath) && File.Exists(plainPath))
+                return plainPath;
+
+            var fallbackOutputFileName = string.IsNullOrWhiteSpace(originalFileName)
+                ? Path.GetFileNameWithoutExtension(encryptedPath)
+                : Path.GetFileName(originalFileName);
+
+            return AESFileEncryptionUtilityService.getDecryptedFileFullPathFromEncrypted(
+                encryptedPath,
+                this.fileSecrateKey,
+                tempFolderGuid,
+                fallbackOutputFileName,
+                GetTempRootPath());
+        }
+
+        private async Task<(byte[]? FileBytes, string FileName, string ContentType)> GetDocumentBytesByFileRecordId(string formCode, string fileRecordId)
+        {
+            if (string.IsNullOrWhiteSpace(fileRecordId))
+                return (null, string.Empty, string.Empty);
+
+            try
+            {
+                var downloaded = await _fileUploadService.DownloadFileAsync(formCode, fileRecordId);
+                if (downloaded == null || downloaded.Count == 0)
+                    return (null, string.Empty, string.Empty);
+
+                var row = downloaded[0];
+                byte[]? fileBytes = null;
+                if (row.ContainsKey("FileBytes") && row["FileBytes"] is byte[] bytes)
+                    fileBytes = bytes;
+
+                var fileName = GetDictStringValue(row, "DownloadFileName");
+                var contentType = GetDictStringValue(row, "DownloadContentType");
+                return (fileBytes, fileName, contentType);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Failed to load file bytes by file record id: {ex.Message}");
+                return (null, string.Empty, string.Empty);
+            }
+        }
+
+        public async Task<(byte[] image, string filetype)> GenerateImage(string formCode, string formName, string recordId, string userEmail)
         {
             try
             {
+                this._formCode = formCode;
+                this._userEmail = userEmail;
+                this._recordId = recordId;
+
                 if (formName != null && recordId != null)
                 {
+                    // Initialise pdfFiles so ComposeMainContent can populate it with attached PDFs
+                    this.pdfFiles = new List<Dictionary<string, object>>();
+                    this.tempReportFolderName = Guid.NewGuid().ToString().ToUpper();
+
                     var document = Document.Create(container =>
                     {
                         container.Page(page =>
@@ -106,12 +370,58 @@ namespace LiveGenFormEngineServer.Services
                     var images = document.GenerateImages();
                     var imageList = images.ToList();
 
-                    if (imageList.Count > 1)
+                    // Collect attached PDF files (decrypted) to add into the zip
+                    var attachedPdfs = new List<(string FileName, byte[] Bytes)>();
+                    string tempFilePath = string.Empty;
+
+                    if (this.pdfFiles != null && this.pdfFiles.Count > 0)
+                    {
+                        foreach (var data in this.pdfFiles)
+                        {
+                            var ext = Path.GetExtension(GetDictStringValue(data, "AzureFileName")).ToLowerInvariant();
+                            if (ext != ".pdf")
+                                continue;
+
+                            try
+                            {
+                                var fileRecordId = GetDictStringValue(data, "RecordId");
+                                var downloaded = await GetDocumentBytesByFileRecordId(this._formCode, fileRecordId);
+                                if (downloaded.FileBytes != null && downloaded.FileBytes.Length > 0)
+                                {
+                                    var originalName = GetDictStringValue(data, "OriginalFileName");
+                                    if (string.IsNullOrWhiteSpace(originalName))
+                                        originalName = GetDictStringValue(data, "AzureFileName");
+                                    if (string.IsNullOrWhiteSpace(originalName))
+                                        originalName = downloaded.FileName;
+                                    attachedPdfs.Add((Path.GetFileName(originalName), downloaded.FileBytes));
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                Debug.WriteLine($"Skipped zipped attachment PDF due to read/decrypt error: {ex.Message}");
+                            }
+                        }
+
+                        // Clean up temp folder
+                        if (!string.IsNullOrEmpty(tempFilePath) && File.Exists(tempFilePath))
+                        {
+                            string directoryPath = System.IO.Path.GetDirectoryName(tempFilePath);
+                            if (!string.IsNullOrEmpty(directoryPath) && Directory.Exists(directoryPath))
+                                Directory.Delete(directoryPath, true);
+                        }
+                    }
+
+                    bool hasPdfs    = attachedPdfs.Count > 0;
+                    bool multiPage  = imageList.Count > 1;
+
+                    // Always return a zip when there are attached PDFs, or when there are multiple PNG pages
+                    if (multiPage || hasPdfs)
                     {
                         using (var memoryStream = new MemoryStream())
                         {
                             using (var archive = new ZipArchive(memoryStream, ZipArchiveMode.Create, true))
                             {
+                                // Add rendered PNG pages
                                 for (int i = 0; i < imageList.Count; i++)
                                 {
                                     var imageEntry = archive.CreateEntry($"Page_{i + 1}.png", System.IO.Compression.CompressionLevel.Fastest);
@@ -121,23 +431,43 @@ namespace LiveGenFormEngineServer.Services
                                         await imageStream.CopyToAsync(entryStream);
                                     }
                                 }
+
+                                // Add attached PDF files
+                                var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                foreach (var (fileName, pdfBytes) in attachedPdfs)
+                                {
+                                    // Ensure unique entry names
+                                    string entryName = fileName;
+                                    int counter = 1;
+                                    while (usedNames.Contains(entryName))
+                                        entryName = $"{System.IO.Path.GetFileNameWithoutExtension(fileName)}_{counter++}{System.IO.Path.GetExtension(fileName)}";
+                                    usedNames.Add(entryName);
+
+                                    var pdfEntry = archive.CreateEntry(entryName, System.IO.Compression.CompressionLevel.Fastest);
+                                    using (var entryStream = pdfEntry.Open())
+                                    using (var pdfStream = new MemoryStream(pdfBytes))
+                                    {
+                                        await pdfStream.CopyToAsync(entryStream);
+                                    }
+                                }
                             }
                             return (memoryStream.ToArray(), "zip");
                         }
                     }
                     else
                     {
-                        return (await Task.FromResult(imageList.FirstOrDefault() ?? Array.Empty<byte>()), "png");
+                        // Single PNG page, no attached PDFs
+                        return (imageList.FirstOrDefault() ?? Array.Empty<byte>(), "png");
                     }
                 }
                 else
                 {
-                    return (await Task.FromResult(Encoding.UTF8.GetBytes("Form name and table name is missing")), "Error");
+                    return (Encoding.UTF8.GetBytes("Form name and table name is missing"), "Error");
                 }
             }
             catch (Exception ex)
             {
-                return (await Task.FromResult(Encoding.UTF8.GetBytes(ex.Message)), "Error");
+                return (Encoding.UTF8.GetBytes(ex.Message), "Error");
             }
         }
 
@@ -244,67 +574,73 @@ namespace LiveGenFormEngineServer.Services
                         // Add pages from each external PDF
                         foreach (var data in this.pdfFiles)
                         {
-                            var imageData = await _fileUploadService.GetDocumentsByRecordId(this._formCode, data["RecordId"].ToString());
-                            foreach (var imageDict in imageData)
+                            var ext = Path.GetExtension(GetDictStringValue(data, "AzureFileName")).ToLowerInvariant();
+                            if (ext == ".pdf")
                             {
-                                var ext = System.IO.Path.GetExtension(imageDict["AzureFileName"]?.ToString() ?? string.Empty).ToLowerInvariant();
-                                if (ext == ".pdf")
+                                try
                                 {
-                                    var imagePath = imageDict["OriginalFileName"]?.ToString();
+                                    var imagePath = GetDictStringValue(data, "OriginalFileName");
                                     var fileName = System.IO.Path.GetFileName(imagePath);
+                                    var pdfIconPath = this._clientIcons + "PDF_file_icon.png";
 
-                                    // Add an attractive page indicating the file merging is starting
-                                    var fileNameDocument = Document.Create(container =>
-                                    {
-                                        container.Page(page =>
+                                        // Add an informative page indicating the file merging is starting
+                                        var fileNameDocument = Document.Create(container =>
                                         {
-                                            page.Margin(50);
-                                            page.Content().AlignCenter().AlignMiddle().Column(col =>
+                                            container.Page(page =>
                                             {
-                                                col.Item().Text("Merged PDF File")
-                                                    .FontSize(32)
-                                                    .Bold()
-                                                    .FontColor(Colors.Blue.Darken2);
+                                                page.Margin(50);
+                                                page.Content().AlignCenter().AlignMiddle().Column(col =>
+                                                {
+                                                    col.Item().Text("Merged PDF File")
+                                                        .FontSize(32)
+                                                        .Bold()
+                                                        .FontColor(Colors.Blue.Darken2);
 
-                                                col.Item().PaddingTop(10).Text(fileName)
-                                                    .FontSize(20)
-                                                    .SemiBold()
-                                                    .FontColor(Colors.Grey.Darken3);
+                                                    col.Item().PaddingTop(10).Text(fileName)
+                                                        .FontSize(20)
+                                                        .SemiBold()
+                                                        .FontColor(Colors.Grey.Darken3);
 
-                                                col.Item().PaddingTop(10).Height(60).Image(this._clientIcons + "PDF_file_icon.png");
+                                                    if (File.Exists(pdfIconPath))
+                                                        col.Item().PaddingTop(10).Height(60).Image(pdfIconPath);
+                                                    else
+                                                        col.Item().PaddingTop(10).Text("PDF attachment")
+                                                            .FontSize(12)
+                                                            .FontColor(Colors.Grey.Darken2);
 
+                                                });
                                             });
                                         });
-                                    });
 
-                                    byte[] fileNamePdfBytes = fileNameDocument.GeneratePdf();
+                                        byte[] fileNamePdfBytes = fileNameDocument.GeneratePdf();
 
-                                    using (var msFileName = new MemoryStream(fileNamePdfBytes))
-                                    {
-                                        var fileNamePdf = PdfReader.Open(msFileName, PdfDocumentOpenMode.Import);
-                                        for (int i = 0; i < fileNamePdf.PageCount; i++)
+                                        using (var msFileName = new MemoryStream(fileNamePdfBytes))
                                         {
-                                            outputPdf.AddPage(fileNamePdf.Pages[i]);
-                                        }
-                                    }
-
-                                    var pdfFilePath = data["UploadPath"].ToString() + "" + data["AzureFileName"].ToString();
-
-                                    tempFilePath = AESFileEncryptionUtilityService.getDecryptedFileFullPath(pdfFilePath, this.fileSecrateKey, tempReportFolderName.ToUpper()); // Use strong key 1m4eIt9O-=LyQLj/W3:Ihv5=(cj9mcb-pfN);
-
-                                    Console.WriteLine("File decrypted successfully.");
-
-                                    if (!string.IsNullOrEmpty(tempFilePath) && File.Exists(tempFilePath))
-                                    {
-                                        using (var pdfStream = File.OpenRead(tempFilePath))
-                                        {
-                                            var inputPdf = PdfReader.Open(pdfStream, PdfDocumentOpenMode.Import);
-                                            for (int i = 0; i < inputPdf.PageCount; i++)
+                                            var fileNamePdf = PdfReader.Open(msFileName, PdfDocumentOpenMode.Import);
+                                            for (int i = 0; i < fileNamePdf.PageCount; i++)
                                             {
-                                                outputPdf.AddPage(inputPdf.Pages[i]);
+                                                outputPdf.AddPage(fileNamePdf.Pages[i]);
                                             }
                                         }
-                                    }
+
+                                        var fileRecordId = GetDictStringValue(data, "RecordId");
+                                        var downloaded = await GetDocumentBytesByFileRecordId(this._formCode, fileRecordId);
+
+                                        if (downloaded.FileBytes != null && downloaded.FileBytes.Length > 0)
+                                        {
+                                            using (var pdfStream = new MemoryStream(downloaded.FileBytes))
+                                            {
+                                                var inputPdf = PdfReader.Open(pdfStream, PdfDocumentOpenMode.Import);
+                                                for (int i = 0; i < inputPdf.PageCount; i++)
+                                                {
+                                                    outputPdf.AddPage(inputPdf.Pages[i]);
+                                                }
+                                            }
+                                        }
+                                }
+                                catch (Exception ex)
+                                {
+                                    Debug.WriteLine($"Skipped merging attachment PDF due to read/decrypt error: {ex.Message}");
                                 }
                             }
                         }
@@ -400,7 +736,7 @@ namespace LiveGenFormEngineServer.Services
                             .FontColor(Colors.Grey.Darken4);
 
                         row2.RelativeItem().AlignLeft()
-                            .Text($"Support Email: " + clientDetails[0]["SupportMail"].ToString())
+                            .Text($"" + clientDetails[0]["SupportMail"].ToString())
                             .SemiBold()
                             .FontColor(Colors.Grey.Darken4);
                     });
@@ -431,8 +767,10 @@ namespace LiveGenFormEngineServer.Services
                    .PaddingTop(5)
                    .PaddingBottom(5)
                    .Height(60)
-                   .Image(this._clientIcons + "logo.png")
-                   .FitArea();     //  keep image proportional inside available space
+                   .AlignCenter()
+                   .AlignMiddle()
+                   .Image(this._clientIcons + clientDetails[0]["Logo"].ToString())
+                   .FitArea();
             });
 
         }
@@ -475,7 +813,7 @@ namespace LiveGenFormEngineServer.Services
 
                 column.Item().PaddingBottom(3).Element(ReportDescriptionContainer);
 
-                column.Item().PaddingBottom(3).Element(ImageGridContainer);
+                //column.Item().PaddingBottom(3).Element(ImageGridContainer);
 
 
                 if (this.documentData.Count > 0)
@@ -486,9 +824,171 @@ namespace LiveGenFormEngineServer.Services
                     column.Item().PaddingTop(0).Element(ImageControlDetailsContainer);
                 }
 
+                if (this.signatureData.Count > 0 || this.matrixData.Count > 0)
+                {
+                    column.Item().Element(SignatureAndMatrixDetailsContainer);
+                }
 
             });
 
+        }
+
+        void SignatureAndMatrixDetailsContainer(IContainer container)
+        {
+            container.Column(column =>
+            {
+                // ── Matrix Tables ────────────────────────────────────────────
+                foreach (var entry in this.matrixData)
+                {
+                    var sectionName = entry["SectionName"]?.ToString() ?? "";
+                    var label       = entry["Label"]?.ToString() ?? "";
+                    var jsonVal     = entry["Value"]?.ToString() ?? "";
+
+                    column.Item().PageBreak();
+                    column.Item().Section(sectionName).Column(col =>
+                    {
+
+                        col.Item().PaddingTop(3).PaddingBottom(5).AlignCenter()
+                           .Text($"Matrix Table — {label}")
+                           .FontSize(19).Bold().Underline();
+
+                        col.Item().PaddingVertical(10).PaddingHorizontal(10).Column(tblCol =>
+                        {
+                            try
+                            {
+                                using var jsonDoc = JsonDocument.Parse(jsonVal);
+                                var root = jsonDoc.RootElement;
+                                var matHeaders = root.GetProperty("colHeaders")
+                                    .EnumerateArray().Select(e => e.GetString() ?? "").ToList();
+                                var matRows = root.GetProperty("data")
+                                    .EnumerateArray()
+                                    .Select(r => r.EnumerateArray().Select(c => c.GetString() ?? "").ToList())
+                                    .ToList();
+
+                                int totalCols = matHeaders.Count;
+                                // ≤5 cols → portrait 11pt
+                                // 6-10 cols → landscape (RotateRight) 9pt
+                                // >10 cols → split into batches of 8 cols on portrait pages
+                                const int portraitLimit  = 5;
+                                const int landscapeLimit = 10;
+                                const int batchSize      = 8;
+
+                                if (totalCols <= landscapeLimit)
+                                {
+                                    bool isWide    = totalCols > portraitLimit;
+                                    float cellPad  = isWide ? 4f : 6f;
+                                    float fontSize = isWide ? 9f : 11f;
+
+                                    Action<TableDescriptor> buildTable = innerTable =>
+                                    {
+                                        innerTable.ColumnsDefinition(cols =>
+                                        {
+                                            for (int c = 0; c < totalCols; c++) cols.RelativeColumn();
+                                        });
+                                        innerTable.Header(hdr =>
+                                        {
+                                            foreach (var h in matHeaders)
+                                                hdr.Cell().Background(Colors.Blue.Lighten4)
+                                                    .Padding(cellPad).Text(h).FontSize(fontSize).Bold();
+                                        });
+                                        foreach (var matRow in matRows)
+                                            foreach (var cell in matRow)
+                                                innerTable.Cell()
+                                                    .Border(1).BorderColor(Colors.Grey.Lighten2)
+                                                    .Padding(cellPad).Text(cell).FontSize(fontSize);
+                                    };
+
+                                    if (isWide)
+                                        tblCol.Item().RotateRight().Table(buildTable);
+                                    else
+                                        tblCol.Item().Table(buildTable);
+                                }
+                                else
+                                {
+                                    // Split wide matrix into column batches — each batch on its own portrait page
+                                    int batchCount = (int)Math.Ceiling(totalCols / (double)batchSize);
+                                    for (int b = 0; b < batchCount; b++)
+                                    {
+                                        int startCol    = b * batchSize;
+                                        int endCol      = Math.Min(startCol + batchSize, totalCols);
+                                        var batchHdrs   = matHeaders.Skip(startCol).Take(endCol - startCol).ToList();
+
+                                        tblCol.Item()
+                                            .PaddingBottom(4)
+                                            .Text($"Part {b + 1} of {batchCount}  (Columns {startCol + 1}–{endCol} of {totalCols})")
+                                            .FontSize(9).FontColor(Colors.Grey.Darken2).Italic();
+
+                                        tblCol.Item().PaddingBottom(10).Table(innerTable =>
+                                        {
+                                            innerTable.ColumnsDefinition(cols =>
+                                            {
+                                                for (int c = 0; c < batchHdrs.Count; c++) cols.RelativeColumn();
+                                            });
+                                            innerTable.Header(hdr =>
+                                            {
+                                                foreach (var h in batchHdrs)
+                                                    hdr.Cell().Background(Colors.Blue.Lighten4)
+                                                        .Padding(4).Text(h).FontSize(9).Bold();
+                                            });
+                                            foreach (var matRow in matRows)
+                                            {
+                                                var slice = matRow.Skip(startCol).Take(endCol - startCol).ToList();
+                                                foreach (var cell in slice)
+                                                    innerTable.Cell()
+                                                        .Border(1).BorderColor(Colors.Grey.Lighten2)
+                                                        .Padding(4).Text(cell).FontSize(9);
+                                            }
+                                        });
+
+                                        if (b < batchCount - 1)
+                                            tblCol.Item().PageBreak();
+                                    }
+                                }
+                            }
+                            catch
+                            {
+                                tblCol.Item()
+                                    .Text("[Unable to render matrix table]")
+                                    .FontColor(Colors.Red.Medium);
+                            }
+                        });
+                    });
+                }
+
+                // ── Signatures ──────────────────────────────────────────────
+                foreach (var entry in this.signatureData)
+                {
+                    var sectionName = entry["SectionName"]?.ToString() ?? "";
+                    var label = entry["Label"]?.ToString() ?? "";
+                    var base64Val = entry["Value"]?.ToString() ?? "";
+
+                    column.Item().PageBreak();
+                    column.Item().Section(sectionName).Column(col =>
+                    {
+
+                        col.Item().PaddingTop(3).PaddingBottom(5).AlignCenter()
+                           .Text($"Signature — {label}")
+                           .FontSize(19).Bold().Underline();
+
+                        col.Item().PaddingVertical(15).AlignCenter().BorderColor(Colors.Grey.Lighten1).Border(1).Column(imgCol =>
+                        {
+                            try
+                            {
+                                var commaIdx = base64Val.IndexOf(',');
+                                var b64 = commaIdx >= 0 ? base64Val[(commaIdx + 1)..] : base64Val;
+                                byte[] imgBytes = Convert.FromBase64String(b64);
+                                imgCol.Item().MaxWidth(500).AlignCenter().Image(imgBytes).FitArea();
+                            }
+                            catch
+                            {
+                                imgCol.Item()
+                                    .Text("[Unable to render signature image]")
+                                    .FontColor(Colors.Red.Medium);
+                            }
+                        });
+                    });
+                }
+            });
         }
 
         void ReportTableHeaderContainer(IContainer container)
@@ -516,7 +1016,7 @@ namespace LiveGenFormEngineServer.Services
 
                 table.Header(header =>
                 {
-                    header.Cell().Element(CellStyleHeader).PaddingLeft(5).PaddingBottom(5).Text("Sr No.");
+                    header.Cell().Element(CellStyleHeader).Width(45).PaddingLeft(5).PaddingBottom(5).Text("Sr No.");
                     header.Cell().Element(CellStyleHeader).PaddingBottom(5).Text("Headers");
                     header.Cell().Element(CellStyleHeader).PaddingBottom(5).Text("Data");
                 });
@@ -524,6 +1024,8 @@ namespace LiveGenFormEngineServer.Services
                 var tbldata = GetReportData(this._formCode, this._recordId, this._userEmail, "PDF").GetAwaiter().GetResult();
                 recordDetails = tbldata;
                 this.documentData = new List<Dictionary<string, object>>();
+                this.signatureData = new List<Dictionary<string, object>>();
+                this.matrixData = new List<Dictionary<string, object>>();
                 int localCounter = 1;
 
                 if (tbldata != null)
@@ -543,7 +1045,7 @@ namespace LiveGenFormEngineServer.Services
                                            ).GetAwaiter().GetResult();
 
                             string identifyThefileControl = _pgSqlQueryExecutor.GetSingleColumnValueAsync(
-                                               "FormFieldsInformation",
+                                               "FormGridTableInfo",
                                                "ControlType",
                                                "FormFieldUniqueName",
                                                column.Key
@@ -561,59 +1063,129 @@ namespace LiveGenFormEngineServer.Services
                             }
 
 
-                            if ((identifyThefileControl == "file" || identifyThefileControl == "photoWithComment" || identifyThefileControl == "documentWithExpiration" || identifyThefileControl == "documentWithExpirationAndRemarkNote")
-                                 && column.Value != null && Guid.TryParse(column.Value.ToString(), out Guid guidValue2))
-                            {
-                                // Add some text
-                                fieldValue = "Photo list of " + orignalFieldName + " is below";
-                            }
-                            else if (column.Key.ToString() == "record_id")
+                            if (column.Key.ToString() == "record_id")
                             {
                                 fieldValue = "Record Number";
                             }
                             else
                             {
-                                fieldValue = column.Value;
+                                fieldValue = column.Value ?? "";
                             }
 
-                            table.Cell().Element(CellStyleRow).Text($"{fieldValue}");
+                            // Resolve buttongroup / cardselect raw stored value → display text
+                            var ctNorm = (identifyThefileControl ?? "").Replace(" ", "").ToLowerInvariant();
+                            if ((ctNorm == "buttongroup" || ctNorm == "cardselect")
+                                && !string.IsNullOrWhiteSpace(fieldValue?.ToString()))
+                            {
+                                fieldValue = _optionResolver
+                                    .ResolveSelectDisplayTextAsync(this._formCode, column.Key, fieldValue.ToString()!)
+                                    .GetAwaiter().GetResult();
+                            }
 
+                            // ---------- SIGNATURE — link to separate page ----------
+                            if (ctNorm == "signature" && !string.IsNullOrWhiteSpace(fieldValue?.ToString()))
+                            {
+                                string sigSection = $"sig_{column.Key}";
+                                this.signatureData.Add(new Dictionary<string, object>
+                                {
+                                    { "SectionName", sigSection },
+                                    { "Label",       orignalFieldName ?? column.Key },
+                                    { "Value",       fieldValue.ToString()! }
+                                });
+                                table.Cell().Element(CellStyleRow).SectionLink(sigSection).Text(text =>
+                                {
+                                    text.Span("Show the Signature (Page ")
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                    text.BeginPageNumberOfSection(sigSection)
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                    text.Span(")")
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                });
+                            }
+                            // ---------- MATRIX — link to separate page ----------
+                            else if (ctNorm == "matrix" && !string.IsNullOrWhiteSpace(fieldValue?.ToString()))
+                            {
+                                string matSection = $"mat_{column.Key}";
+                                this.matrixData.Add(new Dictionary<string, object>
+                                {
+                                    { "SectionName", matSection },
+                                    { "Label",       orignalFieldName ?? column.Key },
+                                    { "Value",       fieldValue.ToString()! }
+                                });
+                                table.Cell().Element(CellStyleRow).SectionLink(matSection).Text(text =>
+                                {
+                                    text.Span("Show the Matrix Table (Page ")
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                    text.BeginPageNumberOfSection(matSection)
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                    text.Span(")")
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                });
+                            }
+                            // ---------- FILE CONTROLS — link to image detail section ----------
+                            else if ((ctNorm == "photowithcomment" || ctNorm == "documentwithexpiration" ||
+                                      ctNorm == "documentwithexpirationandremarknote" || ctNorm == "file" ||
+                                      ctNorm == "webcamphoto" || ctNorm == "imageannotation")
+                                     && !string.IsNullOrWhiteSpace(fieldValue?.ToString()))
+                            {
+                                string fileSection = $"file_{column.Key}";
+                                string fileLinkLabel = ctNorm switch
+                                {
+                                    "photowithcomment"                    => "Show Photos with Comments",
+                                    "documentwithexpiration"              => "Show Documents with Expiration",
+                                    "documentwithexpirationandremarknote" => "Show Documents with Expiration & Remark",
+                                    _                                     => "Show Photos / Files"
+                                };
+                                table.Cell().Element(CellStyleRow).SectionLink(fileSection).Text(text =>
+                                {
+                                    text.Span(fileLinkLabel + " (Page ")
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                    text.BeginPageNumberOfSection(fileSection)
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                    text.Span(")")
+                                        .FontColor(Colors.Blue.Medium)
+                                        .Underline();
+                                });
+                            }
+                            // ---------- TIME — force AM/PM uppercase ----------
+                            else if (ctNorm == "time")
+                            {
+                                var timeDisplay = (fieldValue?.ToString() ?? "")
+                                    .Replace(" am", " AM", StringComparison.OrdinalIgnoreCase)
+                                    .Replace(" pm", " PM", StringComparison.OrdinalIgnoreCase);
+                                table.Cell().Element(CellStyleRow).Text(timeDisplay);
+                            }
+                            // ---------- DEFAULT ----------
+                            else
+                            {
+                                table.Cell().Element(CellStyleRow).Text(
+                                    CultureInfo.CurrentCulture.TextInfo.ToTitleCase(fieldValue.ToString()?.ToLower() ?? "")
+                                );
+                            }
 
                             localCounter++;
 
-                            if (column.Key != "record_id" && Guid.TryParse(column.Value?.ToString(), out Guid guidValue))
+                            if (!string.IsNullOrEmpty(ctNorm) &&
+                                (ctNorm == "file" || ctNorm == "photowithcomment" ||
+                                 ctNorm == "documentwithexpiration" || ctNorm == "documentwithexpirationandremarknote" ||
+                                 ctNorm == "webcamphoto" || ctNorm == "imageannotation"))
                             {
-                                // Synchronously get control type (should be refactored to async if possible)
-                                //string getControlTypeText = GetControlType(this._formCode, column.Key).GetAwaiter().GetResult();
-
-                                //if (!string.IsNullOrEmpty(identifyThefileControl) && identifyThefileControl == "mat-checkbox-list")
-                                //{
-                                //    string getDataColumnName = GetJoinedColumnName(this._formCode, column.Key).GetAwaiter().GetResult();
-
-                                //    string getDropdownDataValues = GetSelectedCheckBoxListData(this._formCode, column.Value.ToString(), column.Key).GetAwaiter().GetResult();
-
-                                //    var dict = (IDictionary<string, object>)tbldata[i];
-                                //    if (dict.ContainsKey(getDataColumnName))
-                                //    {
-                                //        dict[getDataColumnName] = getDropdownDataValues; // update value
-                                //    }
-                                //}
-                                //else 
-                                if (!string.IsNullOrEmpty(identifyThefileControl) &&
-                                         (identifyThefileControl == "file" || identifyThefileControl == "photoWithComment" || identifyThefileControl == "documentWithExpiration" || identifyThefileControl == "documentWithExpirationAndRemarkNote"))
+                                this._imageColumnName = column.Key.ToString();
+                                this.documentData.Add(new Dictionary<string, object>
                                 {
-                                    this._reportRecordId = guidValue.ToString();
-                                    this._imageColumnName = column.Key.ToString();
-
-                                    var rowDetails = new Dictionary<string, object>
-                                        {
-                                            { "RecordId", this._reportRecordId },
-                                            { "ImageColumnName", this._imageColumnName },
-                                            { "ControlType", identifyThefileControl }
-                                        };
-
-                                    this.documentData.Add(rowDetails);
-                                }
+                                    { "RecordId", this._recordId },
+                                    { "ImageColumnName", this._imageColumnName },
+                                    { "ControlType", ctNorm },
+                                    { "SectionName", $"file_{column.Key}" }
+                                });
                             }
 
                         }
@@ -733,24 +1305,76 @@ namespace LiveGenFormEngineServer.Services
             container.Background(Colors.Grey.Lighten3).PaddingTop(0).Column(column =>
             {
                 this.tempReportFolderName = Guid.NewGuid().ToString().ToUpper();
+                var pdfIconPath = this._clientIcons + "PDF_file_icon.png";
+                var imageUnavailablePath = this._clientIcons + "image_not_available.jpg";
                 for (var j = 0; j < this.documentData.Count; j++)
                 {
-                    var imageData = _fileUploadService.GetListOfRecordIdAndColumnName(this._formCode, (string)documentData[j]["RecordId"], (string)documentData[j]["ImageColumnName"]).Result;
+                    string fileSection = documentData[j].ContainsKey("SectionName")
+                        ? documentData[j]["SectionName"]?.ToString() ?? ""
+                        : "";
 
-                    for (var i = 0; i < imageData.Count; i += 3)
+                    string orignalFieldName = documentData[j]["ImageColumnName"]?.ToString() ?? "File";
+                    try
                     {
-
-                        string orignalFieldName = _pgSqlQueryExecutor.GetSingleColumnValueAsync(
+                        var labelValue = _pgSqlQueryExecutor.GetSingleColumnValueAsync(
                                                     "FormGridTableInfo",
                                                     "GridLabel",
                                                     "FormFieldUniqueName",
                                                     (string)documentData[j]["ImageColumnName"]
                                                 ).GetAwaiter().GetResult();
-                        column.Spacing(2);
-                        // Image section header
-                        column.Item().PaddingTop(0).PaddingBottom(5).AlignCenter()
+                        if (!string.IsNullOrWhiteSpace(labelValue))
+                            orignalFieldName = labelValue;
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"Using fallback file section title due to label lookup error: {ex.Message}");
+                    }
+
+                    List<Dictionary<string, object>> imageData;
+                    try
+                    {
+                        imageData = _fileUploadService.GetListOfRecordIdAndColumnName(this._formCode, (string)documentData[j]["RecordId"], (string)documentData[j]["ImageColumnName"]).Result;
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"Skipping file-control section due to file list error: {ex.Message}");
+                        continue;
+                    }
+
+                    if (imageData == null || imageData.Count == 0)
+                    {
+                        var emptyHeaderContainer = !string.IsNullOrEmpty(fileSection)
+                            ? column.Item().Section(fileSection)
+                            : column.Item();
+
+                        emptyHeaderContainer.PaddingTop(0).PaddingBottom(5).AlignCenter()
                             .Text("Photo list Of " + orignalFieldName)
                             .FontSize(19).Bold().Underline();
+
+                        column.Item().PaddingBottom(6).AlignCenter()
+                            .Text("No files found for this control.")
+                            .FontSize(12)
+                            .FontColor(Colors.Grey.Darken2);
+
+                        if (j < documentData.Count - 1)
+                            column.Item().Element(e => e.PageBreak());
+
+                        continue;
+                    }
+
+                    bool isFirstGroup = true;
+
+                    for (var i = 0; i < imageData.Count; i += 3)
+                    {
+                        column.Spacing(2);
+                        // Image section header — first group gets the section anchor for navigation
+                        var headerContainer = (isFirstGroup && !string.IsNullOrEmpty(fileSection))
+                            ? column.Item().Section(fileSection)
+                            : column.Item();
+                        headerContainer.PaddingTop(0).PaddingBottom(5).AlignCenter()
+                            .Text("Photo list Of " + orignalFieldName)
+                            .FontSize(19).Bold().Underline();
+                        isFirstGroup = false;
 
                         // Row of up to 3 images
                         column.Item().Row(row =>
@@ -766,6 +1390,15 @@ namespace LiveGenFormEngineServer.Services
 
                                         var fileName = imageData[index]["AzureFileName"]?.ToString() ?? string.Empty;
                                         var ext = System.IO.Path.GetExtension(fileName.ToString()).ToLowerInvariant();
+
+                                        // Build download URL for this file
+                                        var req = _httpContextAccessor.HttpContext?.Request;
+                                        string baseUrl = req != null ? $"{req.Scheme}://{req.Host}" : string.Empty;
+                                        string fileRecordId = imageData[index]["RecordId"]?.ToString() ?? string.Empty;
+                                        string fileDownloadUrl = !string.IsNullOrEmpty(baseUrl) && !string.IsNullOrEmpty(fileRecordId)
+                                            ? $"{baseUrl}/api/FileUpload/ViewFile/{this._formCode}/{fileRecordId}"
+                                            : string.Empty;
+
                                         if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".gif" || ext == ".bmp" || ext == ".webp" || ext == ".tiff")
                                         {
 
@@ -775,13 +1408,41 @@ namespace LiveGenFormEngineServer.Services
                                             .FontSize(14)
                                             .Bold();
 
-                                            var filePath = imageData[index]["UploadPath"].ToString() + "" + imageData[index]["AzureFileName"].ToString();
+                                            try
+                                            {
+                                                var fileRecordId2 = GetDictStringValue(imageData[index], "RecordId");
+                                                var downloaded = GetDocumentBytesByFileRecordId(this._formCode, fileRecordId2).GetAwaiter().GetResult();
 
-                                            tempFilePath = AESFileEncryptionUtilityService.getDecryptedFileFullPath(filePath, this.fileSecrateKey, tempReportFolderName); // Use strong key 1m4eIt9O-=LyQLj/W3:Ihv5=(cj9mcb-pfN);
-                                            Console.WriteLine("File decrypted successfully.");
+                                                if (downloaded.FileBytes != null && downloaded.FileBytes.Length > 0)
+                                                {
+                                                    if (!string.IsNullOrEmpty(fileDownloadUrl))
+                                                        col.Item().PaddingBottom(3).Hyperlink(fileDownloadUrl).Image(downloaded.FileBytes);
+                                                    else
+                                                        col.Item().PaddingBottom(3).Image(downloaded.FileBytes);
 
-                                            col.Item().PaddingBottom(5)
-                                              .Image(tempFilePath ?? string.Empty);
+                                                    if (!string.IsNullOrEmpty(fileDownloadUrl))
+                                                        col.Item().PaddingBottom(5).AlignCenter().Hyperlink(fileDownloadUrl)
+                                                            .Text("View Photo")
+                                                            .FontSize(11).FontColor(Colors.Blue.Darken2).Underline();
+                                                }
+                                                else
+                                                {
+                                                    if (File.Exists(imageUnavailablePath))
+                                                        col.Item().PaddingBottom(3).AlignCenter().Image(imageUnavailablePath);
+                                                    else
+                                                        col.Item().PaddingBottom(3).AlignCenter().Text("Image unavailable").FontSize(11).FontColor(Colors.Red.Darken2);
+                                                    col.Item().PaddingBottom(5).AlignCenter().Text("Photo unavailable").FontSize(11).FontColor(Colors.Red.Darken2);
+                                                }
+                                            }
+                                            catch (Exception ex)
+                                            {
+                                                Debug.WriteLine($"Skipped rendering uploaded image due to read/decrypt error: {ex.Message}");
+                                                if (File.Exists(imageUnavailablePath))
+                                                    col.Item().PaddingBottom(3).AlignCenter().Image(imageUnavailablePath);
+                                                else
+                                                    col.Item().PaddingBottom(3).AlignCenter().Text("Image unavailable").FontSize(11).FontColor(Colors.Red.Darken2);
+                                                col.Item().PaddingBottom(5).AlignCenter().Text("Photo unavailable").FontSize(11).FontColor(Colors.Red.Darken2);
+                                            }
                                         }
                                         else
                                         {
@@ -792,9 +1453,24 @@ namespace LiveGenFormEngineServer.Services
                                             .FontSize(14)
                                             .Bold();
 
+                                            if (File.Exists(pdfIconPath))
+                                            {
+                                                if (!string.IsNullOrEmpty(fileDownloadUrl))
+                                                    col.Item().PaddingBottom(3).Hyperlink(fileDownloadUrl).Image(pdfIconPath);
+                                                else
+                                                    col.Item().PaddingBottom(3).Image(pdfIconPath);
+                                            }
+                                            else
+                                            {
+                                                col.Item().PaddingBottom(3).AlignCenter().Text("PDF attachment")
+                                                    .FontSize(11)
+                                                    .FontColor(Colors.Grey.Darken2);
+                                            }
 
-                                            col.Item().PaddingBottom(5)
-                                              .Image(this._clientIcons + "PDF_file_icon.png");
+                                            if (!string.IsNullOrEmpty(fileDownloadUrl))
+                                                col.Item().PaddingBottom(5).AlignCenter().Hyperlink(fileDownloadUrl)
+                                                    .Text("View PDF")
+                                                    .FontSize(11).FontColor(Colors.Blue.Darken2).Underline();
 
                                             // Accumulate PDFs instead of replacing - add to list
                                             if (this.pdfFiles == null)
@@ -830,24 +1506,23 @@ namespace LiveGenFormEngineServer.Services
                                     if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".gif" || ext == ".bmp" || ext == ".webp" || ext == ".tiff")
                                     {
 
-                                        if ((string)documentData[j]["ControlType"].ToString() == "photoWithComment")
+                                        if ((string)documentData[j]["ControlType"].ToString() == "photowithcomment")
                                         {
                                             col.Item().Background(Colors.Grey.Lighten1).Padding(5)
                                             .Text("Photo " + (index + 1) + " Comment")
                                             .FontSize(14)
                                             .Bold();
 
-                                            // With this corrected version:
                                             string textValue = imageData[index]["FileComment"] == null ? "" : imageData[index]["FileComment"].ToString();
                                             col.Item().Padding(5)
-                                             .Text(textValue)//.Text("Comment On Photo") // Replace with comment field if available
+                                             .Text(textValue)
                                              .FontSize(14)
                                              .FontColor(Colors.Grey.Darken1);
                                         }
-                                        else if ((string)documentData[j]["ControlType"].ToString() == "documentWithExpiration")
+                                        else if ((string)documentData[j]["ControlType"].ToString() == "documentwithexpiration")
                                         {
                                             col.Item().Background(Colors.Grey.Lighten1).Padding(5)
-                                            .Text("Document " + (index + 1) + " Expiration")
+                                            .Text("Document " + (index + 1) + " Expiration Period")
                                             .FontSize(14)
                                             .Bold();
 
@@ -865,16 +1540,14 @@ namespace LiveGenFormEngineServer.Services
                                             }
 
                                             col.Item().Padding(5)
-                                                //.Text(Path.GetFileName(imageData[index]["ImagePath"].ToString())) // Replace with comment field if available 
-                                                //  .Text(System.IO.Path.GetFileName(imageData[index]["OrignalFileName"].ToString()))
                                                 .Text("Expiration Between from " + fromDate + " To " + toDate)
                                                 .FontSize(14)
                                                 .FontColor(Colors.Grey.Darken1);
                                         }
-                                        else if ((string)documentData[j]["ControlType"].ToString() == "documentWithExpirationAndRemarkNote")
+                                        else if ((string)documentData[j]["ControlType"].ToString() == "documentwithexpirationandremarknote")
                                         {
                                             col.Item().Background(Colors.Grey.Lighten1).Padding(5)
-                                            .Text("Document " + (index + 1) + " Expiration With Remark Note")
+                                            .Text("Document " + (index + 1) + " Expiration Period With Remark Note")
                                             .FontSize(14)
                                             .Bold();
 
@@ -892,16 +1565,13 @@ namespace LiveGenFormEngineServer.Services
                                             }
 
                                             col.Item().Padding(5)
-                                                //.Text(Path.GetFileName(imageData[index]["ImagePath"].ToString())) // Replace with comment field if available 
-                                                //  .Text(System.IO.Path.GetFileName(imageData[index]["OrignalFileName"].ToString()))
                                                 .Text("Expiration Between from " + fromDate + " To " + toDate)
                                                 .FontSize(14)
                                                 .FontColor(Colors.Grey.Darken1);
 
-                                            // With this corrected version:
-                                            string textValue = imageData[index]["FileComment"] == null ? "" : imageData[index]["FileComment"].ToString();
+                                            string textValue = imageData[index]["RemarkNote"] == null ? "" : imageData[index]["RemarkNote"].ToString();
                                             col.Item().Padding(5)
-                                             .Text(textValue)//.Text("Comment On Photo") // Replace with comment field if available
+                                             .Text(textValue)
                                              .FontSize(14)
                                              .FontColor(Colors.Grey.Darken1);
                                         }
@@ -923,24 +1593,23 @@ namespace LiveGenFormEngineServer.Services
                                     else
                                     {
 
-                                        if ((string)documentData[j]["ControlType"].ToString() == "photoWithComment")
+                                        if ((string)documentData[j]["ControlType"].ToString() == "photowithcomment")
                                         {
                                             col.Item().Background(Colors.Grey.Lighten1).Padding(5)
                                            .Text("PDF file " + (index + 1) + " Comment")
                                            .FontSize(14)
                                            .Bold();
 
-                                            // With this corrected version:
                                             string textValue = imageData[index]["FileComment"] == null ? "" : imageData[index]["FileComment"].ToString();
                                             col.Item().Padding(5)
-                                             .Text(textValue)//.Text("Comment On Photo") // Replace with comment field if available
+                                             .Text(textValue)
                                              .FontSize(14)
                                              .FontColor(Colors.Grey.Darken1);
                                         }
-                                        else if ((string)documentData[j]["ControlType"].ToString() == "documentWithExpiration")
+                                        else if ((string)documentData[j]["ControlType"].ToString() == "documentwithexpiration")
                                         {
                                             col.Item().Background(Colors.Grey.Lighten1).Padding(5)
-                                           .Text("Document " + (index + 1) + " Expiration")
+                                           .Text("Document " + (index + 1) + " Expiration Period")
                                            .FontSize(14)
                                            .Bold();
 
@@ -958,18 +1627,16 @@ namespace LiveGenFormEngineServer.Services
                                             }
 
                                             col.Item().Padding(5)
-                                               //.Text(Path.GetFileName(imageData[index]["ImagePath"].ToString())) // Replace with comment field if available 
-                                               //  .Text(System.IO.Path.GetFileName(imageData[index]["OrignalFileName"].ToString()))
-                                               .Text("Expiration Between from " + fromDate + " To " + toDate)
+                                                .Text("Expiration Between from " + fromDate + " To " + toDate)
                                                 .FontSize(14)
                                                 .FontColor(Colors.Grey.Darken1);
                                         }
-                                        else if ((string)documentData[j]["ControlType"].ToString() == "documentWithExpirationAndRemarkNote")
+                                        else if ((string)documentData[j]["ControlType"].ToString() == "documentwithexpirationandremarknote")
                                         {
                                             col.Item().Background(Colors.Grey.Lighten1).Padding(5)
-                                           .Text("Document Expiration " + (index + 1) + " With Comment")
-                                           .FontSize(14)
-                                           .Bold();
+                                            .Text("Document " + (index + 1) + " Expiration Period With Remark Note")
+                                            .FontSize(14)
+                                            .Bold();
 
                                             string fromDate = imageData[index]["FromDate"] == null ? "" : imageData[index]["FromDate"].ToString();
                                             string toDate = imageData[index]["ToDate"] == null ? "" : imageData[index]["ToDate"].ToString();
@@ -985,16 +1652,13 @@ namespace LiveGenFormEngineServer.Services
                                             }
 
                                             col.Item().Padding(5)
-                                                //.Text(Path.GetFileName(imageData[index]["ImagePath"].ToString())) // Replace with comment field if available 
-                                                //  .Text(System.IO.Path.GetFileName(imageData[index]["OrignalFileName"].ToString()))
                                                 .Text("Expiration Between from " + fromDate + " To " + toDate)
                                                 .FontSize(14)
                                                 .FontColor(Colors.Grey.Darken1);
 
-                                            // With this corrected version:
-                                            string textValue = imageData[index]["FileComment"] == null ? "" : imageData[index]["FileComment"].ToString();
+                                            string textValue = imageData[index]["RemarkNote"] == null ? "" : imageData[index]["RemarkNote"].ToString();
                                             col.Item().Padding(5)
-                                             .Text(textValue)//.Text("Comment On Photo") // Replace with comment field if available
+                                             .Text(textValue)
                                              .FontSize(14)
                                              .FontColor(Colors.Grey.Darken1);
                                         }
@@ -1070,22 +1734,21 @@ namespace LiveGenFormEngineServer.Services
                 // ---------- GET ALL VISIBLE COLUMN ----------
                 var gridVisibleColumns = await _pgSqlQueryExecutor.GetGridVisibleColumnList(userEmail, formCode);
 
-                var getJoinedTables = await _pgSqlQueryExecutor.GetJoinedTableList(userEmail, formCode, userSchema);
+                //var getJoinedTables = await _pgSqlQueryExecutor.GetJoinedTableList(userEmail, formCode, userSchema);
 
                 // IMPORTANT: gridVisibleColumns must be pre-sanitized
                 // Example: "first_name,last_name,email"
                 // NEVER accept raw user input here
                 string safeColumns = gridVisibleColumns;
 
-                // ---------- DATA SQL ---------- AND created_at < @toDate + INTERVAL '1 day' , created_at As ""CreatedDate""
+                // ---------- DATA SQL ---------- AND created_at < @toDate + INTERVAL '1 day' , created_at As ""CreatedDate"" {getJoinedTables} {originalTableName}.created_by = @userEmail  AND
                 string dataSql = $@"
                                            SELECT
                                                {originalTableName}.record_id AS ""RecordId"", 
-                                               {safeColumns} 
+                                               {safeColumns} , {originalTableName}.created_by AS ""Created By"", {originalTableName}.created_date AS ""Created Date"" 
                                            FROM {userSchema}.{originalTableName} 
-                                           {getJoinedTables}
-                                           WHERE {originalTableName}.created_by = @userEmail
-                                             AND {originalTableName}.is_active = TRUE 
+                                           
+                                           WHERE {originalTableName}.is_active = TRUE 
                                              AND {originalTableName}.record_id = @recordId;
                                        ";
 
@@ -1128,138 +1791,122 @@ namespace LiveGenFormEngineServer.Services
                         for (int i = 0; i < reader.FieldCount; i++)
                         {
                             string fieldName = reader.GetName(i);
-                            object fieldValue = reader.GetValue(i).ToString();
+                            object fieldValue = reader.IsDBNull(i) ? null : reader.GetValue(i);
                             string controlType = "";
 
-                            // ---------- Get ControlType with cache ----------
+                            // ---------- RecordId ----------
                             if (fieldName == "RecordId")
                             {
-                                rowDict[fieldName] = string.IsNullOrEmpty(fieldValue.ToString()) ? null : fieldValue;
+                                rowDict[fieldName] = fieldValue;
                                 continue;
                             }
-                            else
-                            {
-                                controlType = await _pgSqlQueryExecutor.GetSingleColumnValueAsync("FormFieldsInformation", "ControlType", "FormFieldUniqueName", fieldName);
 
-                                string checkFieldIsJoinedOrNot = await _pgSqlQueryExecutor.IdentifyJoinColumnNames("FormFieldsInformation", "FormCode", "FormFieldUniqueName", fieldName, formCode);
+                            // ---------- Get ControlType ----------
+                            controlType = await _pgSqlQueryExecutor.GetSingleColumnValueAsync("FormGridTableInfo", "ControlType", "FormFieldUniqueName", fieldName);
 
-                                if (checkFieldIsJoinedOrNot == null)
-                                {
-                                    continue;
-                                }
-                            }
+                            // Skip system/unknown columns not registered as form fields
+                            if (string.IsNullOrWhiteSpace(controlType))
+                                continue;
 
+                            string rawValue = fieldValue?.ToString() ?? "";
 
                             // ---------- DATE ----------
-                            if (controlType == "date-picker" && DateTime.TryParse(fieldValue.ToString(), out DateTime dateOnly))
+                            if (controlType == "date" && DateTime.TryParse(rawValue, out DateTime dateOnly))
                             {
                                 rowDict[fieldName] = dateOnly.ToString("dd-MM-yyyy");
                             }
 
                             // ---------- DATETIME ----------
-                            else if (controlType == "mat-date-picker" || fieldName == "CreatedAt")
+                            else if (controlType == "datetime")
                             {
-                                if (DateTime.TryParse(fieldValue.ToString(), out DateTime dateTime))
-                                {
+                                if (DateTime.TryParse(rawValue, out DateTime dateTime))
                                     rowDict[fieldName] = dateTime.ToString("dd-MM-yyyy hh:mm:ss tt");
-                                }
+                                else
+                                    rowDict[fieldName] = rawValue;
                             }
 
                             // ---------- TIME ----------
-                            else if (controlType == "time-picker" && DateTime.TryParse(fieldValue.ToString(), out DateTime time))
+                            else if (controlType == "time" && DateTime.TryParse(rawValue, out DateTime time))
                             {
-                                rowDict[fieldName] = time.ToString("hh:mm:ss tt");
+                                rowDict[fieldName] = time.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
                             }
 
-                            // ---------- CHECKBOX ----------
-                            else if (controlType == "mat-checkbox")
+                            // ---------- CHECKBOX / TOGGLE ----------
+                            else if (controlType == "checkbox" || controlType == "toggle")
                             {
-                                rowDict[fieldName] = bool.TryParse(fieldValue.ToString(), out bool isChecked) ? (isChecked ? "Yes" : "No") : "No";
+                                rowDict[fieldName] = bool.TryParse(rawValue, out bool isChecked) ? (isChecked ? "Yes" : "No") : "No";
                             }
 
                             // ---------- Mat Radio Button ----------
-                            else if (controlType == "mat-radio-button" && long.TryParse(fieldValue.ToString(), out _))
+                            else if (controlType == "radio")
                             {
-
-                                List<Dictionary<string, string>> textValue = await GetJoinedColumnNameDataTextValue(formCode, fieldName, fieldValue.ToString(), userSchema);
-
-                                if (textValue != null && textValue.Count > 0)
+                                if (long.TryParse(rawValue, out _))
                                 {
-                                    rowDict[fieldName] = fieldValue;
-
-                                    string jointColumnName = textValue[0]["JointColumnName"];
-
-                                    rowDict[jointColumnName] = textValue[0]["DataText"];
-
+                                     var displayText = await _optionResolver.ResolveSelectDisplayTextAsync(formCode, fieldName, rawValue);
+                                    rowDict[fieldName] = displayText;
+                                }
+                                else
+                                {
+                                    rowDict[fieldName] = rawValue;
                                 }
                             }
 
-                            // ---------- Mat Select ----------
-                            else if (controlType == "mat-select" && long.TryParse(fieldValue.ToString(), out _))
+                            // ---------- Mat Select / Select ----------
+                            else if (controlType == "select")
                             {
-                                List<Dictionary<string, string>> textValue = await GetJoinedColumnNameDataTextValue(formCode, fieldName, fieldValue.ToString(), userSchema);
-
-                                if (textValue != null && textValue.Count > 0)
+                                if (!string.IsNullOrWhiteSpace(rawValue))
                                 {
-                                    rowDict[fieldName] = fieldValue;
-
-                                    string jointColumnName = textValue[0]["JointColumnName"];
-
-                                    rowDict[jointColumnName] = textValue[0]["DataText"];
-
+                                    var displayText = await _optionResolver.ResolveSelectDisplayTextAsync(formCode, fieldName, rawValue);
+                                    rowDict[fieldName] = displayText;
+                                }
+                                else
+                                {
+                                    rowDict[fieldName] = rawValue;
                                 }
                             }
 
-                            // ---------- Multiple CHECKBOX List ----------
-                            else if (controlType == "mat-checkbox-list" && Guid.TryParse(fieldValue.ToString(), out _))
+                            // ---------- Multiselect / Checkbox List ----------
+                            else if (controlType == "multiselect")
                             {
-                                List<Dictionary<string, string>> textValue = await GetMulitpleCheckBoxDataTextByRecordId(formCode, fieldName, fieldValue.ToString(), userSchema);
-
-                                if (textValue != null && textValue.Count > 0)
+                                if (Guid.TryParse(rawValue, out _))
                                 {
-                                    rowDict[fieldName] = fieldValue;
-
-                                    string jointColumnName = textValue[0]["JointColumnName"];
-
-                                    rowDict[jointColumnName] = textValue[0]["DataText"];
-
+                                    var displayText = await _optionResolver.ResolveMultiSelectDisplayTextAsync(formCode, fieldName, rawValue);
+                                    rowDict[fieldName] = !string.IsNullOrEmpty(displayText) ? displayText : rawValue;
+                                }
+                                else
+                                {
+                                    rowDict[fieldName] = rawValue;
                                 }
                             }
-                            //if ((controlType == "file" || controlType == "photoWithComment" || controlType == "documentWithExpiration" || controlType == "documentWithExpirationAndRemarkNote") && fieldName != null && Guid.TryParse(fieldValue.ToString(), out Guid guidValue2))
-                            //{
-                            //    var imageData = this.pdfGenerationService.GetPhotoImages(formCode, fieldValue, column?.ToString()).Result;
-                            //    string fileList = "";
-                            //    for (int i = 0; i < imageData.Count; i++)
-                            //    {
-                            //        if (prod)
-                            //        {
-                            //            //fileList += "https://localhost:7069/api/FileUpload/DownloadFile/"
-                            //            fileList += "https://livegenformengine.com/api/FileUpload/DownloadFile/"
-                            //                         + formCode + "/"
-                            //                         + imageData[i]["RecordGuid"].ToString()
-                            //                         + imageData[i]["FileExtenssion"].ToString()
-                            //                         // + imageData[i]["OrignalFileName"].ToString()
-                            //                         + " , \n\n ";
-                            //        }
-                            //        else
-                            //        {
-                            //            fileList += "https://localhost:7257/api/FileUpload/DownloadFile/"
-                            //                         //fileList += Environment.UserDomainName + "/api/FileUpload/DownloadFile/"
-                            //                         + formCode + "/"
-                            //                         + imageData[i]["RecordGuid"].ToString()
-                            //                         + imageData[i]["FileExtenssion"].ToString()
-                            //                         // + imageData[i]["OrignalFileName"].ToString()
-                            //                         + " , \n\n ";
-                            //        }
 
-                            //    }
-                            //    // Add some text
-                            //    rowDict[fieldName] = "List of Documents <br> " + "" + fileList + "";
-                            //}
+                            // ---------- File / Photo / Document controls — show original file names ----------
+                            else if (controlType == "file" || controlType == "photowithcomment" ||
+                                     controlType == "documentwithexpiration" || controlType == "documentwithexpirationandremarknote")
+                            {
+                                // Always look up by the form record's UUID + column name so ALL files for the column are returned.
+                                // rawValue (the GUID stored in the form column) is only a join GUID for 'file'; for the other
+                                // control types it stores an individual file UUID, so using it would return only one result.
+                                var docs = await _fileUploadService.GetListOfRecordIdAndColumnName(formCode, recordId, fieldName);
+                                if (docs != null && docs.Count > 0)
+                                {
+                                    var fileNames = docs
+                                        .Select(d => System.IO.Path.GetFileName(d["OriginalFileName"]?.ToString() ?? ""))
+                                        .Where(n => !string.IsNullOrEmpty(n))
+                                        .ToList();
+                                    rowDict[fieldName] = fileNames.Count > 0
+                                        ? string.Join(", ", fileNames)
+                                        : "(files attached — see below)";
+                                }
+                                else
+                                {
+                                    rowDict[fieldName] = "(no files)";
+                                }
+                            }
+
                             // ---------- DEFAULT ----------
                             else
-                                    {
-                                rowDict[fieldName] = string.IsNullOrEmpty(fieldValue.ToString()) ? null : fieldValue;
+                            {
+                                rowDict[fieldName] = string.IsNullOrEmpty(rawValue) ? null : rawValue;
                             }
 
                         }
