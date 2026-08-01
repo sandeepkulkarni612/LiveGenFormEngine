@@ -37,8 +37,8 @@ namespace LiveGenFormEngineServer.Repository
 
         Task<List<Dictionary<string, object>>> DeleteMobileJobByRecordIdRepository(string RecordId);
         Task<List<Dictionary<string, object>>> RegisterLicensesCodeRepository(string RecordId);
-
-
+        Task<Dictionary<string, object>> GetUserByLicenseCodeRepository(string licenseCode);
+        Task<Dictionary<string, object>> GetUserByQrSecrateKeyRepository(string qrSecrateKey);
 
         //Task<List<FormNames>> GetListOfAllFormNamesRepository();
     }
@@ -77,9 +77,9 @@ namespace LiveGenFormEngineServer.Repository
         {
             try
             {
-                string sql = @" SELECT * FROM livegen.mobile_users where is_active=true ORDER BY id ASC ";
+                string sql = @"SELECT * FROM livegen.mobile_users where is_active=true and created_by = @useremail  ORDER BY id ASC ";
 
-                List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(sql);
+                List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@useremail", _headerTokenValidationService.GetUserEmail()));
                 return result;
             }
             catch (Exception ex)
@@ -96,7 +96,8 @@ namespace LiveGenFormEngineServer.Repository
             {
                 string sql = @" SELECT * FROM livegen.mobile_users where record_id = @record_id ";
 
-                List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(sql);
+                List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(sql,
+                    new NpgsqlParameter("@record_id", Guid.Parse(RecordId)));
 
                 return result;
             }
@@ -108,13 +109,24 @@ namespace LiveGenFormEngineServer.Repository
 
         }
 
-        public async Task<List<Dictionary<string, object>>> CheckUserIsExitsOrNot(string userEmail)
+        public async Task<List<Dictionary<string, object>>> CheckUserIsExitsOrNot(UserRegistration user)
         {
             try
             {
-                string sql = @" SELECT * FROM livegen.mobile_users where email = @userEmail and is_active= true ";
+                string sql = ""; List<Dictionary<string, object>> result = null;
 
-                List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@userEmail", userEmail));
+                if (user.Mode == "New User")
+                {
+                    sql = @" SELECT * FROM livegen.mobile_users where email = @userEmail and created_by = @createdBy and is_active= true";
+
+                    result = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@userEmail", user.Email), new NpgsqlParameter("@createdBy", _headerTokenValidationService.GetUserEmail()));
+                }
+                else
+                {
+                    sql = @" SELECT * FROM livegen.mobile_users where email = @userEmail and is_active= true and record_id <> @recordId";
+
+                    result = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@userEmail", user.Email), new NpgsqlParameter("@recordId", Guid.Parse(user.RecordId)));
+                }
 
                 return result;
             }
@@ -132,7 +144,8 @@ namespace LiveGenFormEngineServer.Repository
 
             string loggedInUser = _headerTokenValidationService.GetUserEmail();
 
-            var checkUser = await CheckUserIsExitsOrNot(userRegistration.Email);
+            userRegistration.Mode = "New User";
+            var checkUser = await CheckUserIsExitsOrNot(userRegistration);
 
             if (checkUser.Count == 0)
             {
@@ -150,13 +163,13 @@ namespace LiveGenFormEngineServer.Repository
                             
                             client_id, client_code, form_name, form_code, user_email, is_active, is_delete, created_by,
                             first_name, last_name, email, mobile_number, password_hash, password_salt,
-                            license_code,  user_active, is_registered
+                            license_code, qr_secrate_key, user_active, is_registered
                         )
                         VALUES
                         (
                             @clientId, @clientCode, @formName, @formCode, @userEmail, true,  false, @createdBy,
                             @firstName,  @lastName,  @email,  @mobileNumber,  @passwordHash,  @passwordSalt,
-                            @licenseCode,  @userActive, @isRegistered
+                            @licenseCode, @qrSecrateKey, @userActive, @isRegistered
                         ) RETURNING record_id;
                     ";
 
@@ -209,7 +222,27 @@ namespace LiveGenFormEngineServer.Repository
                     // Now this is guaranteed unique
                     string uniqueLicenseCode = checkLicenseExitsOrNot;
 
+                    string checkQrSecrateKeyExitsOrNot;
+                    string qrSecrateResult;
+
+                    do
+                    {
+                        checkQrSecrateKeyExitsOrNot = _secretsKeyGenerator.GenerateSecureQrSecrateKeyForMobileApp();
+
+                        qrSecrateResult = await _pgSqlQueryExecutor.GetSingleColumnValueAsync(
+                            "MobileUsers",
+                            "QrSecrateKey",
+                            "QrSecrateKey",
+                            checkQrSecrateKeyExitsOrNot
+                        );
+
+                    }
+                    while (!string.IsNullOrEmpty(qrSecrateResult));
+
+                    string uniqueQrSecrateKey = checkQrSecrateKeyExitsOrNot;
+
                     cmd.Parameters.Add("@licenseCode", NpgsqlDbType.Text).Value = uniqueLicenseCode;
+                    cmd.Parameters.Add("@qrSecrateKey", NpgsqlDbType.Text).Value = uniqueQrSecrateKey;
 
                     //cmd.Parameters.Add("@licenseActiveDate", NpgsqlDbType.Timestamp).Value = licenseActiveDate ?? (object)DBNull.Value;
 
@@ -263,7 +296,7 @@ namespace LiveGenFormEngineServer.Repository
                 }
                 catch (Exception ex)
                 {
-
+                    throw;
                 }
             }
             else
@@ -290,7 +323,7 @@ namespace LiveGenFormEngineServer.Repository
 
             string loggedInUser = _headerTokenValidationService.GetUserEmail();
 
-            var checkUser = await CheckUserIsExitsOrNot(userRegistration.Email);
+            var checkUser = await CheckUserIsExitsOrNot(userRegistration);
 
             if (checkUser.Count == 0)
             {
@@ -480,15 +513,15 @@ namespace LiveGenFormEngineServer.Repository
 
             try
             {
-                string sql = @" SELECT * FROM livegen.mobile_jobs where job_status = 'New' and is_active = true ";
+                string sql = @" SELECT * FROM livegen.mobile_jobs where job_status = 'New' and is_active = true and created_by = @useremail ORDER BY id ASC ";
 
-                List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(sql);
+                List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@useremail", _headerTokenValidationService.GetUserEmail()));
 
                 return result;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Error in GetUsersAsync: {ex.Message}");
+                Debug.WriteLine($"Error in GetAllMobileJobRepository: {ex.Message}");
                 throw;
             }
 
@@ -506,26 +539,9 @@ namespace LiveGenFormEngineServer.Repository
 
             try
             {
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-                {
-                    await connection.OpenAsync();
+                string getJobList = @" SELECT *  FROM livegen.mobile_jobs  WHERE  job_assigned_user = @job_assigned_user AND is_active = true AND job_status = 'New';";
 
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_MobileUsersOperations", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-                        command.Parameters.Add(new NpgsqlParameter("@Action", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "GetAllAssignedMobileJobByUser" });
-                        command.Parameters.Add(new NpgsqlParameter("@JobAssignedUser", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = username });
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-                            dataList = _dataConversionHelper.ConvertDataTableToList(ds.Tables[0]);
-                        }
-                    }
-
-                    await connection.CloseAsync();
-                }
+                dataList = await _pgSqlQueryExecutor.QueryListAsync(getJobList, new NpgsqlParameter("@job_assigned_user", NpgsqlDbType.Text) { Value = username });
 
             }
             catch (ArgumentException ex)
@@ -548,26 +564,9 @@ namespace LiveGenFormEngineServer.Repository
 
             try
             {
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-                {
-                    await connection.OpenAsync();
+                string getJobList = @"   SELECT * FROM livegen.mobile_jobs  WHERE record_id_for_table_join = @record_id AND is_active = true;";
 
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_MobileUsersOperations", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-                        command.Parameters.Add(new NpgsqlParameter("@Action", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "GetMobileJobByRecordId" });
-                        command.Parameters.Add(new NpgsqlParameter("@RecordId", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = RecordId });
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-                            dataList = _dataConversionHelper.ConvertDataTableToList(ds.Tables[0]);
-                        }
-                    }
-
-                    await connection.CloseAsync();
-                }
+                dataList = await _pgSqlQueryExecutor.QueryListAsync(getJobList, new NpgsqlParameter("@record_id", NpgsqlDbType.Uuid) { Value = Guid.Parse(RecordId) });
 
             }
             catch (ArgumentException ex)
@@ -589,14 +588,49 @@ namespace LiveGenFormEngineServer.Repository
 
             string loggedInUser = _headerTokenValidationService.GetUserEmail();
 
-            Guid recordId = Guid.Parse(commonPayload.RecordId.ToString().ToUpper());
+            if (!Guid.TryParse(commonPayload?.RecordId?.ToString(), out Guid recordId))
+            {
+                return new List<Dictionary<string, object>>
+                {
+                    new Dictionary<string, object>
+                    {
+                        { "Result", "Error" },
+                        { "ResultMessage", "Invalid or missing record ID." },
+                        { "ResultGuid", string.Empty }
+                    }
+                };
+            }
 
-            string formattedFromDate = Convert.ToDateTime(commonPayload.FromDate).ToString("yyyy-MM-dd");
+            string formName = string.IsNullOrWhiteSpace(commonPayload?.FormName)
+                ? (commonPayload?.FormCode ?? string.Empty)
+                : commonPayload.FormName;
 
-            string formattedToDate = Convert.ToDateTime(commonPayload.ToDate).ToString("yyyy-MM-dd");
+            if (string.IsNullOrWhiteSpace(formName))
+            {
+                return new List<Dictionary<string, object>>
+                {
+                    new Dictionary<string, object>
+                    {
+                        { "Result", "Error" },
+                        { "ResultMessage", "Form name is required to create mobile job." },
+                        { "ResultGuid", string.Empty }
+                    }
+                };
+            }
+
+            DateTime fromDate = DateTime.TryParse(commonPayload?.FromDate, out var parsedFromDate)
+                ? parsedFromDate
+                : DateTime.UtcNow;
+            DateTime toDate = DateTime.TryParse(commonPayload?.ToDate, out var parsedToDate)
+                ? parsedToDate
+                : fromDate;
+
+            string formattedFromDate = fromDate.ToString("yyyy-MM-dd");
+
+            string formattedToDate = toDate.ToString("yyyy-MM-dd");
 
             //  1. Prepare the values
-            var tableName = commonPayload.FormName;
+            var tableName = formName;
             var action = "GETBYRECORDID";
             var recordIdValue = recordId;
             var formCode = commonPayload.FormCode;
@@ -608,7 +642,7 @@ namespace LiveGenFormEngineServer.Repository
             {
                 string sql = @" SELECT * FROM livegen.mobile_jobs where record_id_for_table_join = @record_id and job_status = 'New' and is_active = true";
 
-                checkJobAllReadyExits = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@record_id", recordIdValue.ToString()));
+                checkJobAllReadyExits = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@record_id", NpgsqlDbType.Uuid) { Value = recordIdValue });
 
             }
             catch (Exception ex)
@@ -674,7 +708,7 @@ namespace LiveGenFormEngineServer.Repository
 
                     cmd.Parameters.Add("@clientCode", NpgsqlDbType.Text).Value = "SAND";
 
-                    cmd.Parameters.Add("@formName", NpgsqlDbType.Text).Value = commonPayload.FormName;
+                    cmd.Parameters.Add("@formName", NpgsqlDbType.Text).Value = formName;
 
                     cmd.Parameters.Add("@formCode", NpgsqlDbType.Text).Value = commonPayload.FormCode;
 
@@ -692,7 +726,7 @@ namespace LiveGenFormEngineServer.Repository
 
                     cmd.Parameters.Add("@jobInformation", NpgsqlDbType.Text).Value = commonPayload.JobInformation;
 
-                    cmd.Parameters.Add("@recordId", NpgsqlDbType.Uuid).Value = new Guid(commonPayload.RecordId.ToString());
+                    cmd.Parameters.Add("@recordId", NpgsqlDbType.Uuid).Value = recordId;
 
                     cmd.Parameters.Add("@jobSubmissionEndDate", NpgsqlDbType.TimestampTz).Value = DateTime.UtcNow.AddDays(7);
 
@@ -705,13 +739,21 @@ namespace LiveGenFormEngineServer.Repository
                         {
                             { "Result", "Success" },
                             { "ResultMessage", "Mobile job created successfully" },
-                            { "ResultGuid", insertedId }
+                            { "ResultGuid", insertedRecordId?.ToString() ?? string.Empty }
                         }
                     };
                 }
                 catch (Exception ex)
                 {
-                    throw;
+                    dataList = new List<Dictionary<string, object>>
+                    {
+                        new Dictionary<string, object>
+                        {
+                            { "Result", "Error" },
+                            { "ResultMessage", $"Failed to create mobile job: {ex.Message}" },
+                            { "ResultGuid", string.Empty }
+                        }
+                    };
                 }
             }
             else
@@ -734,60 +776,87 @@ namespace LiveGenFormEngineServer.Repository
 
         public async Task<List<Dictionary<string, object>>> UpdateMobileJobByRecordIdRepository(CommonPayload commonPayload)
         {
-            List<Dictionary<string, object>> dataList = new List<Dictionary<string, object>>();
-
-            Guid recordId = Guid.Parse(commonPayload.RecordId.ToString().ToUpper());
+            List<Dictionary<string, object>> dataList = new();
 
             try
             {
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
+                Guid recordId = Guid.Parse(commonPayload.RecordId.ToString());
+
+                string query = @"
+            UPDATE livegen.mobile_jobs
+            SET
+                job_link = @JobLink,
+                job_information = @JobInformation,
+                job_note = @JobNote,
+                job_status = @JobStatus,
+                job_submission_start_date = CAST(@JobSubmitionStartDate AS TIMESTAMP),
+                job_submission_end_date = CAST(@JobSubmitionEndDate AS TIMESTAMP),
+                job_assigned_user = @JobAssignedUser,
+                updated_by = @UpdatedBy,
+                updated_date = CURRENT_TIMESTAMP
+            WHERE record_id = @RecordId
+              AND is_active = true;";
+
+                await using var conn = new NpgsqlConnection(_connectionString);
+                await conn.OpenAsync();
+
+                await using var cmd = new NpgsqlCommand(query, conn);
+
+                cmd.Parameters.Add("@RecordId", NpgsqlDbType.Uuid).Value = Guid.Parse(recordId.ToString());
+
+                cmd.Parameters.Add("@JobLink", NpgsqlDbType.Text).Value =
+                    (object?)commonPayload.JobLink ?? DBNull.Value;
+
+                cmd.Parameters.Add("@JobInformation", NpgsqlDbType.Text).Value =
+                    (object?)commonPayload.JobInformation ?? DBNull.Value;
+
+                cmd.Parameters.Add("@JobNote", NpgsqlDbType.Text).Value =
+                    (object?)commonPayload.JobInformation ?? DBNull.Value;
+
+                cmd.Parameters.Add("@JobStatus", NpgsqlDbType.Text).Value = "Completed";
+
+                cmd.Parameters.Add("@JobSubmitionStartDate", NpgsqlDbType.Timestamp).Value =
+                    string.IsNullOrWhiteSpace(commonPayload.JobSubmissionStartDate)
+                        ? DBNull.Value
+                        : DateTime.Parse(commonPayload.JobSubmissionStartDate);
+
+                cmd.Parameters.Add("@JobSubmitionEndDate", NpgsqlDbType.Timestamp).Value =
+                    string.IsNullOrWhiteSpace(commonPayload.JobSubmissionEndDate)
+                        ? DBNull.Value
+                        : DateTime.Parse(commonPayload.JobSubmissionEndDate);
+
+                cmd.Parameters.Add("@JobAssignedUser", NpgsqlDbType.Text).Value =
+                    (object?)commonPayload.JobAssignedUser ?? DBNull.Value;
+
+                cmd.Parameters.Add("@UpdatedBy", NpgsqlDbType.Text).Value =
+                    (object?)commonPayload.LoginEmail ?? DBNull.Value;
+
+                int rowsAffected = await cmd.ExecuteNonQueryAsync();
+
+                dataList.Add(new Dictionary<string, object>
                 {
-                    await connection.OpenAsync();
-
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_MobileUsersOperations", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-                        command.Parameters.Add(new NpgsqlParameter("@Action", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "UpdateMobileJobByRecordId" });
-                        command.Parameters.Add(new NpgsqlParameter("@RecordId", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = recordId.ToString() });
-                        command.Parameters.Add(new NpgsqlParameter("@JobLink", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = commonPayload.JobLink });
-                        command.Parameters.Add(new NpgsqlParameter("@JobNote", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = commonPayload.JobNote });
-                        command.Parameters.Add(new NpgsqlParameter("@JobInformation", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = commonPayload.JobInformation });
-                        command.Parameters.Add(new NpgsqlParameter("@JobSubmitionStartDate", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = commonPayload.JobSubmitionStartDate });
-                        command.Parameters.Add(new NpgsqlParameter("@JobSubmitionEndDate", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = commonPayload.JobSubmitionEndDate });
-                        command.Parameters.Add(new NpgsqlParameter("@JobAssignedUser", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = commonPayload.JobAssignedUser });
-
-                        string loggedInUser = _headerTokenValidationService.GetUserEmail();
-
-                        command.Parameters.Add(new NpgsqlParameter("@UpdatedBy", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = loggedInUser });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@MobileNumber", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = userRegistration.MobileNumber });
-                        //command.Parameters.Add(new NpgsqlParameter("@PasswordHash", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = userRegistration.PasswordHash });
-                        //command.Parameters.Add(new NpgsqlParameter("@PasswordSalt", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = userRegistration.PasswordSalt });
-                        //  command.Parameters.Add(new NpgsqlParameter("@LoginWithOTP", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = userRegistration.LoginWithOTP });
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-                            dataList = _dataConversionHelper.ConvertDataTableToList(ds.Tables[0]);
-                        }
-                    }
-
-                    await connection.CloseAsync();
-                }
-
+                    { "RowsAffected", rowsAffected },
+                    { "Status", rowsAffected > 0 ? "Success" : "No Record Found" }
+                });
             }
             catch (ArgumentException ex)
             {
-                errorMessage = $"Bad Request: {ex.Message}";
+                dataList.Add(new Dictionary<string, object>
+                 {
+                     { "Status", "Error" },
+                     { "Message", $"Bad Request: {ex.Message}" }
+                 });
             }
             catch (Exception ex)
             {
-                errorMessage = $"Internal Server Error: {ex.Message}";
+                 dataList.Add(new Dictionary<string, object>
+                 {
+                     { "Status", "Error" },
+                     { "Message", $"Internal Server Error: {ex.Message}" }
+                 });
             }
 
             return dataList;
-
         }
 
         public async Task<List<Dictionary<string, object>>> UpdateMobileJobUserOnlyByRecordIdRepository(CommonPayload commonPayload)
@@ -924,7 +993,7 @@ namespace LiveGenFormEngineServer.Repository
 
                 if (getLicenseDetails.Count > 0)
                 {
-                   
+
                     try
                     {
                         string registerLicense = @"
@@ -991,9 +1060,9 @@ namespace LiveGenFormEngineServer.Repository
                         data["ToEmail"] = userEmail;
                         data["Subject"] = "Mobile User Registration";
 
-                        string fullName = registerLicenseDetails[0]["FirstName"]?.ToString() ?? string.Empty + " " + registerLicenseDetails[0]["LastName"]?.ToString() ?? string.Empty; 
+                        string fullName = registerLicenseDetails[0]["FirstName"]?.ToString() ?? string.Empty + " " + registerLicenseDetails[0]["LastName"]?.ToString() ?? string.Empty;
 
-                        string emailBodyMatter = LicenseCodeRegisteredEmailBody(fullName, licenseCode, licenseRegisterDate, licenseExpiryDate); 
+                        string emailBodyMatter = LicenseCodeRegisteredEmailBody(fullName, licenseCode, licenseRegisterDate, licenseExpiryDate);
 
 
                         data["Body"] = emailBodyMatter;
@@ -1170,6 +1239,129 @@ namespace LiveGenFormEngineServer.Repository
             return emailMatter;
         }
 
+        /// <summary>
+        /// Get user details by license code (public endpoint for mobile forms)
+        /// </summary>
+        public async Task<Dictionary<string, object>> GetUserByLicenseCodeRepository(string licenseCode)
+        {
+            try
+            {
+                string sql = @"
+                    SELECT 
+                        record_id ,
+                        first_name,
+                        last_name ,
+                        email ,
+                        mobile_number,
+                        license_code ,
+                        license_register_date,
+                        license_expiry_date ,
+                        user_active ,
+                        is_registered 
+                    FROM livegen.mobile_users 
+                    WHERE license_code = @licenseCode 
+                    AND user_active = true 
+                    AND is_active = true
+                    LIMIT 1;
+                ";
+
+                var resultList = await _pgSqlQueryExecutor.QueryListAsync(sql,
+                    new NpgsqlParameter("@licenseCode", licenseCode.Trim()));
+
+                if (resultList != null && resultList.Count > 0)
+                {
+                    var result = resultList[0];
+
+                    // Check if license is still valid
+                    if (result.ContainsKey("LicenseExpiryDate") && result["LicenseExpiryDate"] != null)
+                    {
+                        if (DateTime.TryParse(result["LicenseExpiryDate"].ToString(), out DateTime expiryDate))
+                        {
+                            if (expiryDate < DateTime.Now)
+                            {
+                                return new Dictionary<string, object>
+                                {
+                                    { "IsValid", false },
+                                    { "Message", "License code has expired" }
+                                };
+                            }
+                        }
+                    }
+
+                    result["IsValid"] = true;
+                    return result;
+                }
+                else
+                {
+                    return new Dictionary<string, object>
+                    {
+                        { "IsValid", false },
+                        { "Message", "License code not found or inactive" }
+                    };
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error in GetUserByLicenseCodeRepository: {ex.Message}");
+                return new Dictionary<string, object>
+                {
+                    { "IsValid", false },
+                    { "Message", $"Error: {ex.Message}" }
+                };
+            }
+        }
+
+        public async Task<Dictionary<string, object>> GetUserByQrSecrateKeyRepository(string qrSecrateKey)
+        {
+            try
+            {
+                string sql = @"
+                    SELECT 
+                                                record_id,
+                                                first_name,
+                                                last_name,
+                                                email ,
+                                                mobile_number,
+                                                qr_secrate_key,
+                                                user_active ,
+                                                is_registered ,
+                                                is_active ,
+                                                created_by 
+                    FROM livegen.mobile_users 
+                    WHERE qr_secrate_key = @qrSecrateKey
+                      AND is_active = true
+                    LIMIT 1;
+                ";
+
+                var resultList = await _pgSqlQueryExecutor.QueryListAsync(sql,
+                    new NpgsqlParameter("@qrSecrateKey", qrSecrateKey.Trim()));
+
+                if (resultList != null && resultList.Count > 0)
+                {
+                    var result = resultList[0];
+                    result["IsValid"] = true;
+                    return result;
+                }
+
+                return new Dictionary<string, object>
+                {
+                    { "IsValid", false },
+                    { "Message", "Secret key not found or inactive" }
+                };
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error in GetUserByQrSecrateKeyRepository: {ex.Message}");
+                return new Dictionary<string, object>
+                {
+                    { "IsValid", false },
+                    { "Message", $"Error: {ex.Message}" }
+                };
+            }
+        }
+
     }
 }
+
+
 

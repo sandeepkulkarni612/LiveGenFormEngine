@@ -1,5 +1,6 @@
 ﻿using EmailBackgroundWorkerOnly.WebSockets;
 using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.UtilityHelper;
 using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Search;
@@ -13,14 +14,21 @@ namespace EmailBackgroundWorkerOnly.Services
 {
     public class EmailBounceWorker : BackgroundService
     {
-        private readonly IConfiguration _config;
+        private static readonly Regex EmailRegex = new(@"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", RegexOptions.Compiled);
+        private static readonly Regex InvalidRecipientRegex = new(@"(550\s*-?\s*550\s*5\.1\.1|\b550\b.*\b5\.1\.1\b|5\.1\.1\s+Invalid\s+email\s+recipients?)", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.Singleline);
+
+        private readonly AppSettingUtilityService _appSettingUtilityService;
         private readonly string _connectionString;
         private readonly ILogger<EmailBounceWorker> _logger;
         private readonly WebSocketConnectionManager _wsManager;
 
-        public EmailBounceWorker(IConfiguration config, SqlConnectionService db, ILogger<EmailBounceWorker> logger, WebSocketConnectionManager wsManager)
+        public EmailBounceWorker(
+            AppSettingUtilityService appSettingUtilityService,
+            SqlConnectionService db,
+            ILogger<EmailBounceWorker> logger,
+            WebSocketConnectionManager wsManager)
         {
-            _config = config;
+            _appSettingUtilityService = appSettingUtilityService;
             _connectionString = db.GetConnectionString();
             _logger = logger;
             _wsManager = wsManager;
@@ -31,7 +39,7 @@ namespace EmailBackgroundWorkerOnly.Services
             while (!stoppingToken.IsCancellationRequested)
             {
                 await ProcessBounceNotifications();
-                await Task.Delay(TimeSpan.FromMinutes(15), stoppingToken);
+                await Task.Delay(TimeSpan.FromMinutes(2), stoppingToken);
             }
         }
 
@@ -54,7 +62,18 @@ namespace EmailBackgroundWorkerOnly.Services
                             email_bcc,
                             email_bcc_status
                         FROM livegen.email_jobs
-                        WHERE (to_email = @EmailId OR email_cc = @EmailId OR  email_bcc = @EmailId) AND (email_to_status = 'Processing' OR email_cc  = 'Processing' OR  email_bcc  = 'Processing') ORDER BY  created_date,  sent_time desc";
+                                                WHERE (
+                                                                lower(trim(coalesce(to_email, ''))) = lower(trim(@EmailId))
+                                                                OR lower(coalesce(email_cc, '')) LIKE '%' || lower(trim(@EmailId)) || '%'
+                                                                OR lower(coalesce(email_bcc, '')) LIKE '%' || lower(trim(@EmailId)) || '%'
+                                                            )
+                                                    AND (
+                                                                coalesce(email_to_status, '') <> 'Invalid Email Address'
+                                                                OR coalesce(email_cc_status, '') <> 'Invalid Email Address'
+                                                                OR coalesce(email_bcc_status, '') <> 'Invalid Email Address'
+                                                            )
+                                                ORDER BY created_date DESC, sent_time DESC
+                                                LIMIT 1";
 
                 await using var conn = new Npgsql.NpgsqlConnection(_connectionString);
                 await conn.OpenAsync();
@@ -99,6 +118,7 @@ namespace EmailBackgroundWorkerOnly.Services
             try
             {
                 string sql = "";
+                string statusValue = "Invalid Email Address";
 
                 if (emailType == "EmailBcc")
                 {
@@ -109,6 +129,11 @@ namespace EmailBackgroundWorkerOnly.Services
                                    email_bcc_status = @status
                                WHERE record_id =  @recordid;
                            ";
+
+                    if (emailDetails.TryGetValue("EmailBccStatus", out var bccStatusObj) && bccStatusObj is string bccStatus && !string.IsNullOrWhiteSpace(bccStatus))
+                    {
+                        statusValue = bccStatus;
+                    }
                 }
                 else if (emailType == "EmailCc")
                 {
@@ -119,6 +144,11 @@ namespace EmailBackgroundWorkerOnly.Services
                                    email_cc_status =  @status
                                WHERE record_id =  @recordid;
                            ";
+
+                    if (emailDetails.TryGetValue("EmailCcStatus", out var ccStatusObj) && ccStatusObj is string ccStatus && !string.IsNullOrWhiteSpace(ccStatus))
+                    {
+                        statusValue = ccStatus;
+                    }
                 }
                 else if (emailType == "ToEmail")
                 {
@@ -129,6 +159,16 @@ namespace EmailBackgroundWorkerOnly.Services
                                     email_to_status = @status                                    
                                 WHERE record_id =  @recordid;
                             ";
+
+                    if (emailDetails.TryGetValue("EmailToStatus", out var toStatusObj) && toStatusObj is string toStatus && !string.IsNullOrWhiteSpace(toStatus))
+                    {
+                        statusValue = toStatus;
+                    }
+                }
+
+                if (string.IsNullOrWhiteSpace(sql))
+                {
+                    return $"Unsupported email type: {emailType}";
                 }
 
 
@@ -138,8 +178,7 @@ namespace EmailBackgroundWorkerOnly.Services
                 await using var cmd = new Npgsql.NpgsqlCommand(sql, conn);
 
                 cmd.Parameters.AddWithValue("@recordid", emailDetails["RecordId"]);
-                cmd.Parameters.AddWithValue("@status", emailDetails["EmailToStatus"]);
-                cmd.Parameters.AddWithValue("@retrycount", emailDetails["RetryCount"]);
+                cmd.Parameters.AddWithValue("@status", statusValue);
 
                 int affectedRows = await cmd.ExecuteNonQueryAsync();
 
@@ -165,15 +204,30 @@ namespace EmailBackgroundWorkerOnly.Services
             {
                 using (var client = new ImapClient())
                 {
+                    var emailHost = _appSettingUtilityService.GetImapHostForIncoming();
+                    var port = _appSettingUtilityService.GetBouncePort();
+                    var senderEmail = _appSettingUtilityService.GetUserName();
+                    var emailPassword = _appSettingUtilityService.GetPassword();
+                    var enableSsl = _appSettingUtilityService.GetEnableSsl();
 
-                    var emailConfig = _config.GetSection("EmailSettings");
+                    if (string.IsNullOrWhiteSpace(emailHost) ||
+                        string.IsNullOrWhiteSpace(port) ||
+                        string.IsNullOrWhiteSpace(senderEmail) ||
+                        string.IsNullOrWhiteSpace(emailPassword))
+                    {
+                        throw new InvalidOperationException("IMAP settings are missing in AppSettingUtilityService.");
+                    }
 
-                    //// Retrieve the individual settings from the section
+                    if (!int.TryParse(port, out int imapPort))
+                    {
+                        throw new InvalidOperationException($"Invalid IMAP port configured: {port}");
+                    }
 
-                    var emailHost = emailConfig.GetValue<string>("Imap");
-                    var port = emailConfig.GetValue<string>("BouncePort");
-                    var senderEmail = emailConfig.GetValue<string>("UserName");
-                    var emailPassword = emailConfig.GetValue<string>("Password");
+                    bool useSsl = true;
+                    if (!string.IsNullOrWhiteSpace(enableSsl) && bool.TryParse(enableSsl, out bool parsedSsl))
+                    {
+                        useSsl = parsedSsl;
+                    }
 
                     //var emailHost = "imap.gmail.com";// emailConfig.GetValue<string>("Host");
                     //var port = "993";// emailConfig.GetValue<string>("Port");
@@ -181,7 +235,7 @@ namespace EmailBackgroundWorkerOnly.Services
                     //var emailPassword = "yqeo gazs bsuh jxuy"; //"walm wzbl zjoe ktic";// emailConfig.GetValue<string>("Password");
 
                     // Connect to the IMAP server
-                    client.Connect(emailHost, int.Parse(port.ToString()), true);
+                    client.Connect(emailHost, imapPort, useSsl);
 
                     // Authenticate with the email account
                     client.Authenticate(senderEmail.ToString(), emailPassword);
@@ -194,7 +248,7 @@ namespace EmailBackgroundWorkerOnly.Services
 
                     // Fetch the last 25 messages
                     int messageCount = inbox.Count;
-                    int fetchStartIndex = messageCount > 25 ? messageCount - 5 : 0;
+                    int fetchStartIndex = messageCount > 25 ? messageCount - 25 : 0;
                     var messages = inbox.Fetch(fetchStartIndex, messageCount - 1, MessageSummaryItems.Full | MessageSummaryItems.UniqueId);
                     var bouncedEmailExitingUniqueSet = new HashSet<string>();
 
@@ -205,20 +259,19 @@ namespace EmailBackgroundWorkerOnly.Services
                             var message = inbox.GetMessage(messageSummary.UniqueId); // Fetch full message details
 
                             // Check if the message is a bounce notification
-                            if (message.Subject != null && message.Subject.Equals("Delivery Status Notification (Failure)", StringComparison.OrdinalIgnoreCase))
+                            if (IsBounceSubject(message.Subject))
                             {
                                 string body = message.HtmlBody ?? message.TextBody;
+                                string combinedContent = $"{message.Subject}\n{body}";
 
                                 var failedEmails = new HashSet<string>(); // Use HashSet to ensure uniqueness
-                                if (!string.IsNullOrEmpty(body))
+                                if (!string.IsNullOrWhiteSpace(combinedContent) && IsInvalidRecipientBounce(combinedContent))
                                 {
-                                    // Regex for email addresses
-                                    var emailRegex = new Regex(@"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b");
-                                    var matches = emailRegex.Matches(body);
+                                    var matches = EmailRegex.Matches(combinedContent);
 
                                     foreach (Match match in matches)
                                     {
-                                        if (!bouncedEmailExitingUniqueSet.Contains(match.ToString()))
+                                        if (!bouncedEmailExitingUniqueSet.Contains(match.Value))
                                         {
                                             failedEmails.Add(match.Value); // Add email to HashSet, duplicates will be ignored
                                         }
@@ -234,32 +287,32 @@ namespace EmailBackgroundWorkerOnly.Services
 
                                     if (emailDetails.Count > 0)
                                     {
-
-                                        string finalStatus = "";
-
-
-                                        if (email == (string)emailDetails["ToEmail"])
+                                        if (emailDetails.TryGetValue("ToEmail", out var toEmailObj) && toEmailObj is string toEmail && string.Equals(email, toEmail, StringComparison.OrdinalIgnoreCase))
                                         {
                                             emailDetails["EmailToStatus"] = "Invalid Email Address";
-                                            await UpdateProcessedEmailStatusAsync(emailDetails, "ToEmail");
-                                            finalStatus = "To Mail";
+                                            var statusUpdateResult = await UpdateProcessedEmailStatusAsync(emailDetails, "ToEmail");
+                                            _logger.LogInformation("Bounce status update for ToEmail {Email}: {Result}", email, statusUpdateResult);
                                         }
 
-                                        if (email == (string)emailDetails["EmailCc"])
+                                        if (emailDetails.TryGetValue("EmailCc", out var ccEmailObj) && RecipientListContains(ccEmailObj, email))
                                         {
-                                            emailDetails["EmailCc"] = "Invalid Email Address";
-                                            await UpdateProcessedEmailStatusAsync(emailDetails, "EmailCC");
-                                            finalStatus = "CC Mail";
+                                            emailDetails["EmailCcStatus"] = "Invalid Email Address";
+                                            var statusUpdateResult = await UpdateProcessedEmailStatusAsync(emailDetails, "EmailCc");
+                                            _logger.LogInformation("Bounce status update for EmailCc {Email}: {Result}", email, statusUpdateResult);
                                         }
 
-                                        if (email == (string)emailDetails["EmailBcc"])
+                                        if (emailDetails.TryGetValue("EmailBcc", out var bccEmailObj) && RecipientListContains(bccEmailObj, email))
                                         {
-                                            emailDetails["EmailBcc"] = "Invalid Email Address";
-                                            await UpdateProcessedEmailStatusAsync(emailDetails, "EmailBCC");
-                                            finalStatus = "BCC Mail";
+                                            emailDetails["EmailBccStatus"] = "Invalid Email Address";
+                                            var statusUpdateResult = await UpdateProcessedEmailStatusAsync(emailDetails, "EmailBcc");
+                                            _logger.LogInformation("Bounce status update for EmailBcc {Email}: {Result}", email, statusUpdateResult);
                                         }
 
                                         bouncedEmailExitingUniqueSet.Add(email); // Add email to HashSet, duplicates will be ignored
+                                    }
+                                    else
+                                    {
+                                        _logger.LogWarning("Bounce email found but no matching email_jobs record to update for {Email}", email);
                                     }
 
                                     await _wsManager.BroadcastAsync($"Bounce detected for email: {email}");
@@ -282,6 +335,36 @@ namespace EmailBackgroundWorkerOnly.Services
                 Console.WriteLine($"Error: {ex.Message}");
                 return $"Error processing messages: {ex.Message}";
             }
+        }
+
+        private static bool IsBounceSubject(string? subject)
+        {
+            if (string.IsNullOrWhiteSpace(subject))
+            {
+                return false;
+            }
+
+            return subject.Contains("Delivery Status Notification", StringComparison.OrdinalIgnoreCase)
+                || subject.Contains("Mail delivery failed", StringComparison.OrdinalIgnoreCase)
+                || subject.Contains("Undelivered Mail", StringComparison.OrdinalIgnoreCase)
+                || subject.Contains("failure", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsInvalidRecipientBounce(string content)
+        {
+            return InvalidRecipientRegex.IsMatch(content);
+        }
+
+        private static bool RecipientListContains(object? recipientsObj, string targetEmail)
+        {
+            if (recipientsObj is not string recipients || string.IsNullOrWhiteSpace(recipients) || string.IsNullOrWhiteSpace(targetEmail))
+            {
+                return false;
+            }
+
+            return recipients
+                .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Any(r => string.Equals(r, targetEmail, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

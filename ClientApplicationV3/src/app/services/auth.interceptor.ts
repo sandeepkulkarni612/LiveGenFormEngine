@@ -4,6 +4,17 @@ import { throwError } from 'rxjs';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   try {
+    const isKnowledgeHubPublicArticle = req.url.includes('/api/KnowledgeHub/PublicArticle/');
+
+    if (isKnowledgeHubPublicArticle) {
+      return next(req).pipe(
+        catchError(error => {
+          console.error('HTTP Error in Interceptor:', error);
+          return throwError(() => error);
+        })
+      );
+    }
+
     // Get the auth token from localStorage (stored as "authGuard")
     const token = localStorage.getItem('authGuard');
     

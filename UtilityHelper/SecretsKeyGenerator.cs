@@ -34,6 +34,21 @@ namespace LiveGenFormEngineServer.UtilityHelper
             return $"{GenerateBlock(3)}-{GenerateBlock(5)}-{GenerateBlock(3)}";
         }
 
+        public string GenerateSecureQrSecrateKeyForMobileApp()
+        {
+            const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+
+            string GenerateBlock(int length)
+            {
+                var bytes = RandomNumberGenerator.GetBytes(length);
+                return new string(bytes
+                    .Select(b => chars[b % chars.Length])
+                    .ToArray());
+            }
+
+            return $"{GenerateBlock(4)}-{GenerateBlock(4)}-{GenerateBlock(4)}";
+        }
+
     }
 }
 

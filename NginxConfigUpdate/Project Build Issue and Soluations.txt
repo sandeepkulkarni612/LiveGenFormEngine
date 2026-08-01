@@ -3,6 +3,15 @@ set ASPNETCORE_ENVIRONMENT=Production
 
 dotnet publish -c Release -o .\nginx-1.29.1\publish
 
+ng build --configuration production --output-path="../bin/Release/net10.0/publish"
+
+sudo systemctl restart livegenformengine
+
+sudo systemctl restart nginx
+
+sudo systemctl restart livegenformengine
+
+sudo chmod -R 777 /mnt/CloudStorage/DB_Files/
 
 
 If NPM build Failed

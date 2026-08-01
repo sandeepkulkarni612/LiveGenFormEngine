@@ -1,19 +1,32 @@
-import { Component, EventEmitter, Output, HostListener, ElementRef } from '@angular/core';
+import { Component, EventEmitter, Output, HostListener, ElementRef, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
+import { Subscription } from 'rxjs';
+import { UserProfileStateService } from '../../services/UserProfileState.service';
 
 @Component({
   selector: 'app-user-profile-menu',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, MatIconModule],
   template: `
     <div class="relative">
       <button 
         (click)="toggleMenu()"
         class="flex items-center gap-2 text-gray-600 hover:text-gray-800 transition" 
         title="Profile">
-        <div class="w-8 h-8 bg-linear-to-r from-green-400 to-blue-500 rounded-full flex items-center justify-center text-white text-sm font-bold">
-          {{ userInitials }}
+        <!-- Profile photo if available -->
+        <img
+          *ngIf="userPhotoUrl"
+          [src]="userPhotoUrl"
+          [alt]="userName"
+          class="w-8 h-8 rounded-full object-cover border border-gray-300"
+        />
+        <!-- Fallback: mat-icon person in a circle -->
+        <div
+          *ngIf="!userPhotoUrl"
+          class="w-8 h-8 rounded-full flex items-center justify-center bg-gray-200 text-gray-600">
+          <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;">person</mat-icon>
         </div>
         <span class="text-sm font-medium">{{ userName }}</span>
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -46,14 +59,30 @@ import { Router } from '@angular/router';
   `,
   styles: []
 })
-export class UserProfileMenuComponent {
+export class UserProfileMenuComponent implements OnInit, OnDestroy {
   @Output() logout = new EventEmitter<void>();
 
   isOpen = false;
-  userName = 'John Doe';
-  userInitials = 'JD';
+  userName = '';
+  userPhotoUrl: string | null = null;
+  private subs = new Subscription();
 
-  constructor(private router: Router, private elementRef: ElementRef) {}
+  constructor(private router: Router, private elementRef: ElementRef, private profileState: UserProfileStateService) {}
+
+  ngOnInit() {
+    this.subs.add(
+      this.profileState.photo$.subscribe(photo => this.userPhotoUrl = photo)
+    );
+    this.subs.add(
+      this.profileState.name$.subscribe(name => {
+        this.userName = name || localStorage.getItem('userEmail') || '';
+      })
+    );
+  }
+
+  ngOnDestroy() {
+    this.subs.unsubscribe();
+  }
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent) {

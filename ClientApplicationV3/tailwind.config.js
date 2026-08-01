@@ -4,11 +4,7 @@ module.exports = {
     "./src/**/*.{ts,html}",
   ],
   theme: {
-    extend: {
-      backgroundImage: {
-        'linear-to-r': 'linear-gradient(to right, var(--tw-gradient-stops))',
-      },
-    },
+    extend: {},
   },
   plugins: [],
 };

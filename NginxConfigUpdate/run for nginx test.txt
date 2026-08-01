@@ -26,3 +26,7 @@ Run the nginx server
 Step 6
 
 Visit the ngrok link in browser
+
+
+
+https://chatgpt.com/s/t_6a1b71d23f3081918852e3c4da7a7528

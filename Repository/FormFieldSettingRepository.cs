@@ -2,6 +2,7 @@ using DocumentFormat.OpenXml.Drawing;
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Repositories;
+using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
 using Npgsql;
 using System.Data;
@@ -21,13 +22,15 @@ namespace LiveGenFormEngineServer.Repositories
         private readonly string _connectionString;
         private readonly DataConversionHelper _dataConversionHelper;
         private readonly PgSqlQueryExecutor _pgSqlQueryExecutor;
+        private readonly IHeaderTokenValidationService _headerTokenValidationService;
         string errorMessage = "";
 
-        public FormFieldSettingRepository(SqlConnectionService sqlConnectionService, DataConversionHelper dataConversionHelper, PgSqlQueryExecutor pgSqlQueryExecutor)
+        public FormFieldSettingRepository(SqlConnectionService sqlConnectionService, DataConversionHelper dataConversionHelper, PgSqlQueryExecutor pgSqlQueryExecutor, IHeaderTokenValidationService headerTokenValidationService)
         {
             _connectionString = sqlConnectionService.GetConnectionString();
             _dataConversionHelper = dataConversionHelper;
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
+            _headerTokenValidationService = headerTokenValidationService;
         }
 
         // GET BY Form Code
@@ -35,7 +38,7 @@ namespace LiveGenFormEngineServer.Repositories
         {
             try
             {
-                string sql = @" SELECT * FROM livegen.form_fields_information WHERE form_code = @formCode AND is_delete = false order by position_in_form asc;";
+                string sql = @" SELECT * FROM livegen.form_grid_table_info WHERE form_code = @formCode AND is_delete = false order by field_number asc;";
 
                 var list = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@formCode", formCode));
 

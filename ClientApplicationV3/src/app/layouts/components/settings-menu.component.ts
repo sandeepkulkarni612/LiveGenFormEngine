@@ -1,12 +1,14 @@
-import { Component, EventEmitter, Output, HostListener, ElementRef } from '@angular/core';
+import { Component, EventEmitter, Output, HostListener, ElementRef, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { RoleService } from '../../services/Role.service';
 
 interface SettingItem {
   label: string;
   icon: string;
   path?: string;
   action?: string;
+  sidebarCode?: string;
 }
 
 @Component({
@@ -42,19 +44,72 @@ interface SettingItem {
   `,
   styles: []
 })
-export class SettingsMenuComponent {
+export class SettingsMenuComponent implements OnInit {
   @Output() settingSelected = new EventEmitter<string>();
 
   isOpen = false;
 
-  settingsMenu: SettingItem[] = [
-    { label: 'Create Form', icon: '➕', action: 'createForm' },
-    { label: 'Form Setting', icon: '⚙️', action: 'formSetting' },
-    { label: 'Field Setting', icon: '📋', action: 'fieldSetting' },
-    { label: 'Grid Setting', icon: '📊', action: 'gridSetting' }
+  private staticCodeBySidebarCode: Record<string, string> = {
+    'CREATE-FORM-001': 'STATIC_CREATE_FORM',
+    'FORM-SETTING-001': 'STATIC_FORM_SETTING',
+    'GRID-SETTING-001': 'STATIC_GRID_SETTING',
+    'MOBILE-USER-CREATION-001': 'STATIC_MOBILE_USER_CREATION',
+    'PORTAL-USER-CREATION-001': 'STATIC_PORTAL_USER_CREATION'
+  };
+
+  private allSettingsMenu: SettingItem[] = [
+    { label: 'Create Form', icon: '➕', action: 'createForm', sidebarCode: 'CREATE-FORM-001' },
+    { label: 'Form Setting', icon: '⚙️', action: 'formSetting', sidebarCode: 'FORM-SETTING-001' },
+    //{ label: 'Field Setting', icon: '📋', action: 'fieldSetting' },
+    { label: 'Grid Setting', icon: '📊', action: 'gridSetting', sidebarCode: 'GRID-SETTING-001' },
+    { label: 'Mobile User Registration', icon: '📱', action: 'mobileUserRegistration', sidebarCode: 'MOBILE-USER-CREATION-001' },
+    { label: 'Portal User Creation', icon: '🌐', action: 'portalUserCreation', sidebarCode: 'PORTAL-USER-CREATION-001' }
   ];
 
-  constructor(private router: Router, private elementRef: ElementRef) {}
+  settingsMenu: SettingItem[] = [...this.allSettingsMenu];
+
+  private normalizeCode(value: any): string {
+    return String(value ?? '').trim().toUpperCase();
+  }
+
+  constructor(
+    private router: Router,
+    private elementRef: ElementRef,
+    private roleService: RoleService
+  ) {}
+
+  async ngOnInit(): Promise<void> {
+    await this.applyRoleAccessFilter();
+  }
+
+  private async applyRoleAccessFilter(): Promise<void> {
+    const roleName = (localStorage.getItem('userRoleName') || '').trim().toLowerCase();
+    const roleId = (localStorage.getItem('userRoleId') || '').trim();
+
+    // Admin or unassigned role: keep full menu.
+    if (!roleId || roleName === 'admin') {
+      this.settingsMenu = [...this.allSettingsMenu];
+      return;
+    }
+
+    try {
+      const accessRows = await this.roleService.getFormAccess(roleId);
+      const allowedCodes = new Set(
+        (accessRows || [])
+          .map((row: any) => this.normalizeCode(row?.formCode))
+          .filter((code: string) => !!code)
+      );
+
+      this.settingsMenu = this.allSettingsMenu.filter((item) => {
+        const sidebarCode = this.normalizeCode(item.sidebarCode);
+        const staticCode = this.staticCodeBySidebarCode[sidebarCode];
+        return staticCode ? allowedCodes.has(this.normalizeCode(staticCode)) : true;
+      });
+    } catch (error) {
+      console.error('Failed to apply role-based settings menu filtering:', error);
+      this.settingsMenu = [];
+    }
+  }
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent) {
@@ -79,7 +134,9 @@ export class SettingsMenuComponent {
         'createForm': '/dashboard/create-form',
         'formSetting': '/dashboard/form-setting',
         'fieldSetting': '/dashboard/field-setting',
-        'gridSetting': '/dashboard/grid-setting'
+        'gridSetting': '/dashboard/grid-setting',
+        'mobileUserRegistration': '/dashboard/mobile-user-registration',
+        'portalUserCreation': '/dashboard/portal-user-creation'
       };
       const route = routeMap[item.action];
       if (route) {

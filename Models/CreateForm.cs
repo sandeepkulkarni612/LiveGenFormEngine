@@ -11,5 +11,6 @@
         public string? GridColumnInJsonFormat { get; set; }
         public string? FormCode { get; set; }
         public string? UserEmail { get; set; }
+        public string? FormControlsJson { get; set; }
     }
 }
