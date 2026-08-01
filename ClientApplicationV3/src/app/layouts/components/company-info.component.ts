@@ -1,23 +1,39 @@
-import { Component } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-company-info',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, MatIconModule],
   template: `
-    <div class="px-6 py-4 border-b border-gray-700">
-      <div class="flex items-center gap-2 mb-3">
-        <div class="w-8 h-8 bg-linear-to-r from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-          <span class="text-white font-bold text-xs">DF</span>
-        </div>
-        <span class="text-sm font-bold text-white">Dynamic Forms</span>
+    <div
+      class="h-20 flex items-center border-b border-slate-700/50 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 shadow-lg"
+      [ngClass]="isCollapsed ? 'justify-center px-0' : 'px-4 gap-3'">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center shadow-lg">
+        <!-- Assignment/Form -->
+        <!-- <mat-icon class="text-white !text-[24px] !w-6 !h-6">
+          assignment
+        </mat-icon> -->
+
+        <!-- Dynamic Form -->
+        <mat-icon class="text-white !text-[24px] !w-6 !h-6">
+          dynamic_form
+        </mat-icon>
       </div>
-      <p class="text-xs text-gray-400 leading-relaxed">
-        Building powerful, dynamic form solutions for modern applications.
-      </p>
+
+      <div *ngIf="!isCollapsed" class="overflow-hidden">
+        <h2 class="text-lg font-bold text-white truncate">
+          <span class="text-cyan-400">LiveGen &nbsp;</span> <span class="text-amber-300">Form Engine</span>
+        </h2>
+        <p class="text-xs text-slate-400 truncate">
+          No-Code Platform for Dynamic Form Creation and Management
+        </p>
+      </div>
     </div>
   `,
   styles: []
 })
-export class CompanyInfoComponent {}
+export class CompanyInfoComponent {
+  @Input() isCollapsed: boolean = false;
+}

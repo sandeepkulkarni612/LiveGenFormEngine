@@ -1,14 +1,22 @@
 
+<ng-container *ngIf="field.isVisible !== false">
 <div class="field-wrapper space-y-2" [formGroup]="group">
-  <label class="block text-sm font-medium text-gray-700">
+  <label *ngIf="field.type !== 'checkbox' && field.type !== 'toggle' && field.type !== 'heading'" class="block text-sm font-medium text-gray-700 mt-2 mb-0">
     {{ field.label }}
     <span *ngIf="field.isRequired" class="text-red-500">*</span>
+    <mat-icon *ngIf="field.fieldLock || field.readonly"
+              class="align-middle text-amber-600 ml-1"
+              style="font-size:16px;width:16px;height:16px;line-height:16px;"
+              title="Locked field">vpn_key</mat-icon>
   </label>
 
   <!-- Text Input -->
   <input *ngIf="field.type === 'text'" 
          type="text"
-         [formControlName]="field.name"
+         [formControlName]="field.name" 
+         [placeholder]="field.placeholder || field.label"
+         [required]="field.isRequired" [pattern]="field.regexPattern"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
 
@@ -16,6 +24,9 @@
   <input *ngIf="field.type === 'email'" 
          type="email"
          [formControlName]="field.name"
+         [placeholder]="field.placeholder || field.label"
+         [required]="field.isRequired" [pattern]="field.regexPattern"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
 
@@ -23,6 +34,9 @@
   <input *ngIf="field.type === 'password'" 
          type="password"
          [formControlName]="field.name"
+         [placeholder]="field.placeholder || field.label"
+         [required]="field.isRequired" [pattern]="field.regexPattern"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
 
@@ -30,6 +44,9 @@
   <input *ngIf="field.type === 'url'" 
          type="url"
          [formControlName]="field.name"
+         [placeholder]="field.placeholder || field.label"
+         [required]="field.isRequired" [pattern]="field.regexPattern"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
 
@@ -37,6 +54,9 @@
   <input *ngIf="field.type === 'number'" 
          type="number"
          [formControlName]="field.name"
+         [placeholder]="field.placeholder || field.label"
+         [required]="field.isRequired" [pattern]="field.regexPattern"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
 
@@ -44,6 +64,9 @@
   <input *ngIf="field.type === 'tel'" 
          type="tel"
          [formControlName]="field.name"
+         [placeholder]="field.placeholder || field.label"
+         [required]="field.isRequired" [pattern]="field.regexPattern"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
          
@@ -51,6 +74,8 @@
   <input *ngIf="field.type === 'date'" 
          type="date"
          [formControlName]="field.name"
+         [required]="field.isRequired"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
 
@@ -58,79 +83,1252 @@
   <input *ngIf="field.type === 'time'" 
          type="time"
          [formControlName]="field.name"
+         [required]="field.isRequired"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
 
   <!-- Textarea -->
   <textarea *ngIf="field.type === 'textarea'"
          [formControlName]="field.name"
+         [placeholder]="field.placeholder || field.label"
+         [required]="field.isRequired"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 min-h-24"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}"></textarea>
 
   <!-- Select Dropdown -->
   <select *ngIf="field.type === 'select'"
          [formControlName]="field.name"
-         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+         [required]="field.isRequired"
+         class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 capitalize"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}">
     <option value="">-- Select --</option>
-    <option *ngFor="let option of field.options" [value]="option">{{ option }}</option>
+    <option *ngFor="let option of field.optionItems" [value]="option.value" class="capitalize">{{ option.text }}</option>
   </select>
 
   <!-- Radio Buttons - 3 Column Grid -->
-  <div *ngIf="field.type === 'radio'" class="grid grid-cols-3 gap-4">
-    <label *ngFor="let option of field.options" class="flex items-center space-x-2">
+  <div *ngIf="field.type === 'radio'" class="grid grid-cols-3 gap-2">
+    <label *ngFor="let option of field.optionItems"
+      class="flex items-center gap-2 px-3 py-2 rounded-md border cursor-pointer transition-colors"
+      [ngClass]="group.get(field.name)?.value == option.value
+        ? 'bg-blue-50 border-blue-400 text-blue-700'
+        : 'border-gray-200 hover:bg-gray-50 text-gray-700'">
       <input type="radio"
              [formControlName]="field.name"
-             [value]="option"
-             class="w-4 h-4 border border-gray-300 rounded-full cursor-pointer" />
-      <span class="text-sm text-gray-700 cursor-pointer">{{ option }}</span>
+             [name]="field.name"
+             [value]="option.value" 
+             style="position:absolute; opacity:0; width:0; height:0; pointer-events:none;" />
+      <span class="text-sm font-medium capitalize truncate flex-1">{{ option.text }}</span>
+      <!-- Dot indicator -->
+      <span class="shrink-0 w-4 h-4 rounded-full border-2 flex items-center justify-center"
+            [ngClass]="group.get(field.name)?.value == option.value ? 'border-blue-600' : 'border-gray-300'">
+        <span *ngIf="group.get(field.name)?.value == option.value"
+              class="w-2 h-2 rounded-full bg-blue-600"></span>
+      </span>
     </label>
   </div>
 
   <!-- Checkbox Single -->
-  <label *ngIf="field.type === 'checkbox'" class="flex items-center space-x-2">
+  <label *ngIf="field.type === 'checkbox'" class="flex items-center space-x-2 mt-2">
     <input type="checkbox"
            [formControlName]="field.name"
            class="w-4 h-4 border border-gray-300 rounded" />
     <span class="text-sm text-gray-700">{{ field.label }}</span>
+        <span *ngIf="field.isRequired" class="text-red-500">*</span>
+    <mat-icon *ngIf="field.fieldLock || field.readonly"
+              class="align-middle text-amber-600"
+              style="font-size:16px;width:16px;height:16px;line-height:16px;"
+              title="Locked field">vpn_key</mat-icon>
   </label>
 
   <!-- Toggle Switch -->
-  <div *ngIf="field.type === 'toggle'" class="flex items-center space-x-3">
-    <div class="relative">
-      <input type="checkbox"
-             [formControlName]="field.name"
-             class="sr-only peer"
-             id="toggle-{{ field.name }}" />
-      <label [for]="'toggle-' + field.name"
-             class="relative w-11 h-6 bg-gray-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full cursor-pointer transition peer-checked:bg-blue-600"
-             [ngClass]="{'ring-2 ring-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}">
-        <span class="absolute left-1 top-0.5 bg-white w-5 h-5 rounded-full transition peer-checked:translate-x-5"></span>
-      </label>
-    </div>
-    <span class="text-sm text-gray-700">{{ field.label }}</span>
-  </div>
-
-  <!-- Multi-Select Checkboxes - 3 Column Grid -->
-  <div *ngIf="field.type === 'multiselect'" class="grid grid-cols-3 gap-4">
-    <label *ngFor="let option of field.options" class="flex items-center space-x-2">
-      <input type="checkbox"
-             [formControl]="getMultiSelectControl(field.name, option)"
-             class="w-4 h-4 border border-gray-300 rounded cursor-pointer" />
-      <span class="text-sm text-gray-700 cursor-pointer">{{ option }}</span>
+  <div *ngIf="field.type === 'toggle'" class="flex items-center mt-4">
+    <label class="inline-flex items-center cursor-pointer gap-3">
+      <!-- Track: position:relative + overflow:hidden keeps the sr-only input
+           contained here so it does not escape to the viewport corner -->
+      <div class="relative w-11 h-6 rounded-full overflow-hidden transition-colors duration-200"
+           [ngClass]="group.get(field.name)?.value ? 'bg-blue-600' : 'bg-gray-300'">
+        <input type="checkbox"
+               [formControlName]="field.name"
+               class="sr-only" />
+        <!-- Thumb -->
+        <div class="absolute top-0.5 w-5 h-5 bg-white rounded-full drop-shadow transition-all duration-200"
+             [ngStyle]="{'left': group.get(field.name)?.value ? '22px' : '2px'}">
+        </div>
+      </div>
+      <span class="text-sm text-gray-700">{{ field.label }}</span>
+      <span *ngIf="field.isRequired" class="text-red-500">*</span>
+      <mat-icon *ngIf="field.fieldLock || field.readonly"
+                class="align-middle text-amber-600"
+                style="font-size:16px;width:16px;height:16px;line-height:16px;"
+                title="Locked field">vpn_key</mat-icon>
     </label>
   </div>
 
-  <!-- File Upload -->
-  <input *ngIf="field.type === 'file'"
-         type="file"
-         (change)="onFileSelected($event, field.name)"
-         [multiple]="field.multiple || false"
+  <!-- Multi-Select Checkboxes - 3 Column Grid -->
+  <div *ngIf="field.type === 'multiselect'" class="grid grid-cols-3 gap-2">
+    <label *ngFor="let option of field.optionItems"
+      class="flex items-center gap-2 px-3 py-2 rounded-md border cursor-pointer transition-colors"
+      [ngClass]="getMultiSelectControl(field.name, option.value).value
+        ? 'bg-blue-50 border-blue-400 text-blue-700'
+        : 'border-gray-200 hover:bg-gray-50 text-gray-700'">
+      <input type="checkbox"
+             [formControl]="getMultiSelectControl(field.name, option.value)"
+             style="position:absolute; opacity:0; width:0; height:0; pointer-events:none;" />
+      <span class="text-sm font-medium capitalize truncate flex-1">{{ option.text }}</span>
+      <svg *ngIf="getMultiSelectControl(field.name, option.value).value"
+           class="w-4 h-4 text-blue-600 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 00-1.414 0L8 12.586 4.707 9.293a1 1 0 00-1.414 1.414l4 4a1 1 0 001.414 0l8-8a1 1 0 000-1.414z" clip-rule="evenodd"/>
+      </svg>
+    </label>
+  </div>
+
+  <!-- Range Slider -->
+  <div *ngIf="field.type === 'range'" class="space-y-1">
+    <input type="range"
+           [formControlName]="field.name"
+           [min]="field.min ?? 0" [max]="field.max ?? 100"
+           class="w-full accent-blue-600" />
+    <div class="flex justify-between text-xs text-gray-400">
+      <span>{{ field.min ?? 0 }}</span>
+      <span class="font-medium text-gray-600">{{ group.get(field.name)?.value }}</span>
+      <span>{{ field.max ?? 100 }}</span>
+    </div>
+  </div>
+
+  <!-- Date with Time -->
+  <input *ngIf="field.type === 'datetime'"
+         type="datetime-local"
+         [formControlName]="field.name"
+         [required]="field.isRequired"
+         [attr.readonly]="field.readonly ? true : null"
          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+
+    <!-- File Upload with Drag & Drop -->
+  <div *ngIf="field.type === 'file'" class="space-y-2">
+    <!-- Drag & Drop Area -->
+    <div
+      class="border-2 border-dashed rounded-lg p-6 text-center transition-all cursor-pointer"
+      (dragover)="onDragOver($event, field.name)"
+      (dragleave)="onDragLeave($event, field.name)"
+      (drop)="onDrop($event, field.name)"
+      [ngClass]="dragActive[field.name] 
+        ? 'border-blue-500 bg-blue-50' 
+        : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
+      (click)="triggerFileInput('file_' + field.name)">
+      <div class="space-y-2">
+        <!-- <div class="text-2xl">📁</div> -->
+        <div class="text-sm font-medium text-gray-700">Drag and drop files here</div>
+        <div class="text-xs text-gray-500">or click to select files</div>
+      </div>
+    </div>
+
+    <!-- Hidden File Input -->
+    <input
+      [id]="'file_' + field.name"
+      type="file"
+      (change)="onFileSelected($event, field.name)"
+      [multiple]="field.multiple || false"
+      accept="{{ field.accept || '' }}"
+      class="hidden" />
+
+    <!-- Uploaded Files List -->
+    <!-- <div *ngIf="getUploadedFiles(field.name).length > 0" class="space-y-2">
+      <div class="text-sm font-medium text-gray-700">Uploaded Files ({{ getUploadedFiles(field.name).length }})</div>
+      <div class="space-y-1">
+        <div
+          *ngFor="let file of getUploadedFiles(field.name); let i = index"
+          class="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg p-3">
+          <div class="flex items-center gap-2 flex-1">
+            <span class="text-green-600">✓</span>
+            <div class="flex-1">
+              <div class="text-sm font-medium text-gray-700">{{ file.name }}</div>
+              <div class="text-xs text-gray-500">{{ getFormattedFileSize(file.size) }}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="removeFile(field.name, i, field.name)"
+            class="text-red-600 hover:text-red-800 hover:bg-red-100 p-1 rounded transition-colors"
+            title="Remove file">
+            ✕
+          </button>
+        </div>
+      </div>
+    </div> -->
+
+    <!-- Error indicators -->
+    <span *ngIf="group.get(field.name)?.invalid && group.get(field.name)?.touched" 
+          class="text-red-500 text-sm">{{ getErrorMessage() }}</span>
+  </div>
+
+  <!-- Photo with Comment -->
+  <div *ngIf="field.type === 'photowithcomment'" class="space-y-2">
+    <div class="space-y-1">
+      <label class="block text-xs text-gray-600 mb-1">File GUID (Auto-filled on upload)</label>
+      <input type="text" 
+             [formControlName]="field.name + '_guid'"
+             [placeholder]="'GUID will be populated after file upload'"
+             [attr.readonly]="true"
+             class="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 text-gray-600 "
+             [ngClass]="{'border-red-500': group.get(field.name + '_guid')?.invalid && group.get(field.name + '_guid')?.touched}" />
+    </div>
+    <div class="space-y-1">
+      <!-- <label class="block text-xs text-gray-600 mb-1">Photo</label> -->
+      <div
+        class="border-2 border-dashed rounded-lg p-4 text-center transition-all cursor-pointer"
+        (dragover)="onDragOver($event, field.name)"
+        (dragleave)="onDragLeave($event, field.name)"
+        (drop)="onDrop($event, field.name)"
+        [ngClass]="dragActive[field.name] 
+          ? 'border-blue-500 bg-blue-50' 
+          : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
+        (click)="triggerFileInput('photo_' + field.name)">
+        <div class="space-y-1">
+          <div class="text-xl">📷</div>
+          <div class="text-xs font-medium text-gray-700">Drag photo here or click</div>
+        </div>
+      </div>
+      <input
+        [id]="'photo_' + field.name"
+        type="file"
+        (change)="onFileSelected($event, field.name)"
+        accept="image/*"
+        class="hidden" />
+      <!-- <div *ngIf="getUploadedFiles(field.name).length > 0" class="flex items-center gap-2 bg-green-50 border border-green-200 rounded p-2">
+        <span class="text-green-600">✓</span>
+        <span class="text-sm text-gray-700">{{ getUploadedFiles(field.name)[0]?.name }}</span>
+        <button
+          type="button"
+          (click)="removeFile(field.name, 0, field.name)"
+          class="ml-auto text-red-600 hover:text-red-800 text-sm">✕</button>
+      </div> -->
+    </div>
+    <!-- <div class="space-y-1">
+      <label class="block text-xs text-gray-600 mb-1">Comment</label>
+      <textarea [formControlName]="field.name + '_comment'"
+             [placeholder]="'Add comment...'"
+             [attr.readonly]="field.readonly ? true : null"
+             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 min-h-20"
+             [ngClass]="{'border-red-500': group.get(field.name + '_comment')?.invalid && group.get(field.name + '_comment')?.touched}"></textarea>
+    </div> -->
+    
+  </div>
+
+  <!-- Photo with Document Expiration -->
+  <div *ngIf="field.type === 'documentwithexpiration'" class="space-y-2">
+    <div class="space-y-1">
+      <label class="block text-xs text-gray-600 mb-1">File GUID (Auto-filled on upload)</label>
+      <input type="text"
+             [formControlName]="field.name + '_guid'"
+             [placeholder]="'GUID will be populated after file upload'"
+             [attr.readonly]="true"
+             class="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 text-gray-600"
+             [ngClass]="{'border-red-500': group.get(field.name + '_guid')?.invalid && group.get(field.name + '_guid')?.touched}" />
+    </div>
+    <div class="space-y-1">
+      <!-- <label class="block text-xs text-gray-600 mb-1">Photo</label> -->
+      <div
+        class="border-2 border-dashed rounded-lg p-4 text-center transition-all cursor-pointer"
+        (dragover)="onDragOver($event, field.name)"
+        (dragleave)="onDragLeave($event, field.name)"
+        (drop)="onDrop($event, field.name)"
+        [ngClass]="dragActive[field.name] 
+          ? 'border-blue-500 bg-blue-50' 
+          : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
+        (click)="triggerFileInput('doc_' + field.name)">
+        <div class="space-y-1">
+          <div class="text-xl">📷</div>
+          <div class="text-xs font-medium text-gray-700">Drag document here or click</div>
+        </div>
+      </div>
+      <input
+        [id]="'doc_' + field.name"
+        type="file"
+        (change)="onFileSelected($event, field.name)"
+        accept="image/*"
+        class="hidden" />
+      <!-- <div *ngIf="getUploadedFiles(field.name).length > 0" class="flex items-center gap-2 bg-green-50 border border-green-200 rounded p-2">
+        <span class="text-green-600">✓</span>
+        <span class="text-sm text-gray-700">{{ getUploadedFiles(field.name)[0]?.name }}</span>
+        <button
+          type="button"
+          (click)="removeFile(field.name, 0)"
+          class="ml-auto text-red-600 hover:text-red-800 text-sm">✕</button>
+      </div> -->
+    </div>
+    <!-- <div class="grid grid-cols-2 gap-2">
+      <div class="space-y-1">
+        <label class="block text-xs text-gray-600 mb-1">From Date</label>
+        <input type="date"
+               [formControlName]="field.name + '_from_date'"
+               [required]="field.isRequired"
+               [attr.readonly]="field.readonly ? true : null"
+               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+               [ngClass]="{'border-red-500': group.get(field.name + '_from_date')?.invalid && group.get(field.name + '_from_date')?.touched}" />
+      </div>
+      <div class="space-y-1">
+        <label class="block text-xs text-gray-600 mb-1">To Date</label>
+        <input type="date"
+               [formControlName]="field.name + '_to_date'"
+               [required]="field.isRequired"
+               [attr.readonly]="field.readonly ? true : null"
+               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+               [ngClass]="{'border-red-500': group.get(field.name + '_to_date')?.invalid && group.get(field.name + '_to_date')?.touched}" />
+      </div>
+    </div> -->
+    
+  </div>
+
+  <!-- Document with Expiration and Remark -->
+  <div *ngIf="field.type === 'documentwithexpirationandremarknote'" class="space-y-2">
+    <div class="space-y-1">
+      <label class="block text-xs text-gray-600 mb-1">File GUID (Auto-filled on upload)</label>
+      <input type="text"
+             [formControlName]="field.name + '_guid'"
+             [placeholder]="'GUID will be populated after file upload'"
+             [attr.readonly]="true"
+             class="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 text-gray-600"
+             [ngClass]="{'border-red-500': group.get(field.name + '_guid')?.invalid && group.get(field.name + '_guid')?.touched}" />
+    </div>
+    <div class="space-y-1">
+      <!-- <label class="block text-xs text-gray-600 mb-1">Document</label> -->
+      <div
+        class="border-2 border-dashed rounded-lg p-4 text-center transition-all cursor-pointer"
+        (dragover)="onDragOver($event, field.name)"
+        (dragleave)="onDragLeave($event, field.name)"
+        (drop)="onDrop($event, field.name)"
+        [ngClass]="dragActive[field.name] 
+          ? 'border-blue-500 bg-blue-50' 
+          : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
+        (click)="triggerFileInput('docRemark_' + field.name)">
+        <div class="space-y-1">
+          <div class="text-xl">📄</div>
+          <div class="text-xs font-medium text-gray-700">Drag document here or click</div>
+        </div>
+      </div>
+      <input
+        [id]="'docRemark_' + field.name"
+        type="file"
+        (change)="onFileSelected($event, field.name)"
+        class="hidden" />
+      <!-- <div *ngIf="getUploadedFiles(field.name).length > 0" class="flex items-center gap-2 bg-green-50 border border-green-200 rounded p-2">
+        <span class="text-green-600">✓</span>
+        <span class="text-sm text-gray-700">{{ getUploadedFiles(field.name)[0]?.name }}</span>
+        <button
+          type="button"
+          (click)="removeFile(field.name, 0)"
+          class="ml-auto text-red-600 hover:text-red-800 text-sm">✕</button>
+      </div> -->
+    </div>
+    <!-- <div class="grid grid-cols-2 gap-2">
+      <div class="space-y-1">
+        <label class="block text-xs text-gray-600 mb-1">From Date</label>
+        <input type="date"
+               [formControlName]="field.name + '_from_date'"
+               [required]="field.isRequired"
+               [attr.readonly]="field.readonly ? true : null"
+               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+               [ngClass]="{'border-red-500': group.get(field.name + '_from_date')?.invalid && group.get(field.name + '_from_date')?.touched}" />
+      </div>
+      <div class="space-y-1">
+        <label class="block text-xs text-gray-600 mb-1">To Date</label>
+        <input type="date"
+               [formControlName]="field.name + '_to_date'"
+               [required]="field.isRequired"
+               [attr.readonly]="field.readonly ? true : null"
+               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+               [ngClass]="{'border-red-500': group.get(field.name + '_to_date')?.invalid && group.get(field.name + '_to_date')?.touched}" />
+      </div>
+    </div> -->
+    <!-- <div class="space-y-1">
+      <label class="block text-xs text-gray-600 mb-1">Remark / Notes</label>
+      <textarea [formControlName]="field.name + '_remark'"
+             [placeholder]="'Add remark...'"
+             [attr.readonly]="field.readonly ? true : null"
+             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 min-h-20"
+             [ngClass]="{'border-red-500': group.get(field.name + '_remark')?.invalid && group.get(field.name + '_remark')?.touched}"></textarea>
+    </div> -->
+    
+  </div>
+
+  <!-- GPS Location -->
+  <div *ngIf="field.type === 'gps'" class="flex items-center gap-3">
+    <button type="button" (click)="captureGps(field.name)"
+      class="flex items-center gap-1.5 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700 hover:bg-blue-100 transition-colors">
+      📍 Get Location
+    </button>
+    <span class="text-sm text-gray-500 font-mono">
+      {{ group.get(field.name)?.value || 'Lat / Lng will appear here' }}
+    </span>
+  </div>
+
+  <!-- Webcam Photo: Open Camera modal OR upload a file -->
+  <div *ngIf="field.type === 'webcamphoto'" class="space-y-3">
+    <!-- Action buttons -->
+    <div class="flex flex-wrap gap-2">
+      <button type="button"
+              (click)="openWebcamModal(field.name)"
+              class="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors">
+        <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">videocam</mat-icon>
+        Open Camera
+      </button>
+      <label [for]="'webcam_file_' + field.name"
+             class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 cursor-pointer transition-colors">
+        <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">upload_file</mat-icon>
+        Upload File
+      </label>
+    </div>
+    <!-- Drag-drop zone -->
+    <div class="border-2 border-dashed rounded-lg p-4 text-center transition-all"
+         (dragover)="onDragOver($event, field.name)"
+         (dragleave)="onDragLeave($event, field.name)"
+         (drop)="onDrop($event, field.name)"
+         [ngClass]="dragActive[field.name] ? 'border-blue-500 bg-blue-50' : 'border-gray-200 bg-gray-50'">
+      <div class="text-xs text-gray-400">or drag and drop an image here</div>
+    </div>
+    <!-- Hidden inputs -->
+    <input [id]="'webcam_file_' + field.name" type="file" accept="image/*"
+           (change)="onFileSelected($event, field.name)" class="hidden" />
+    <input [id]="'webcam_' + field.name" type="file" accept="image/*"
+           (change)="onFileSelected($event, field.name)" class="hidden" />
+    <!-- Camera Modal -->
+    <div *ngIf="webcamModalOpen[field.name]"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/70"
+         (click)="closeWebcamModal(field.name)">
+      <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg mx-4" (click)="$event.stopPropagation()">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold text-gray-800">Webcam Photo</h3>
+          <button type="button" (click)="closeWebcamModal(field.name)" class="text-gray-400 hover:text-gray-600">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <!-- Live video feed -->
+        <ng-container *ngIf="!webcamCaptured[field.name]">
+          <video [id]="field.name + '_webcam'" autoplay muted playsinline
+                 class="w-full rounded-lg bg-black aspect-video object-cover"></video>
+          <div class="flex justify-center mt-4 gap-3">
+            <button type="button" (click)="captureWebcam(field.name)"
+                    class="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+              <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">camera</mat-icon>
+              Capture
+            </button>
+            <button type="button" (click)="closeWebcamModal(field.name)"
+                    class="px-4 py-2.5 border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 transition-colors">
+              Cancel
+            </button>
+          </div>
+        </ng-container>
+        <!-- Captured preview -->
+        <ng-container *ngIf="webcamCaptured[field.name]">
+          <img [src]="webcamCaptured[field.name]" class="w-full rounded-lg object-cover" alt="Captured photo" />
+          <div class="flex justify-center mt-4 gap-3">
+            <button type="button" (click)="useCapture(field.name)"
+                    class="flex items-center gap-2 px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+              <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">check</mat-icon>
+              Use This Photo
+            </button>
+            <button type="button" (click)="retakeWebcam2(field.name)"
+                    class="flex items-center gap-2 px-4 py-2.5 border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 transition-colors">
+              <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">refresh</mat-icon>
+              Retake
+            </button>
+          </div>
+        </ng-container>
+      </div>
+    </div>
+    <span *ngIf="group.get(field.name)?.invalid && group.get(field.name)?.touched"
+          class="text-red-500 text-sm">{{ getErrorMessage() }}</span>
+  </div>
+
+  <!-- Image Annotation: Upload image → annotate in popup → save annotated version -->
+  <div *ngIf="field.type === 'imageannotation'" class="space-y-2">
+    <!-- Upload / drop zone -->
+    <div class="border-2 border-dashed rounded-lg p-6 text-center transition-all cursor-pointer"
+         (dragover)="onDragOver($event, field.name)"
+         (dragleave)="onDragLeave($event, field.name)"
+         (drop)="onAnnotationDrop($event, field.name)"
+         [ngClass]="dragActive[field.name]
+           ? 'border-blue-500 bg-blue-50'
+           : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
+         (click)="triggerFileInput('annotate_' + field.name)">
+      <div class="space-y-2">
+        <mat-icon class="text-gray-400" style="font-size:32px;width:32px;height:32px;line-height:32px;">draw</mat-icon>
+        <div class="text-sm font-medium text-gray-700">Upload image to annotate</div>
+        <div class="text-xs text-gray-500">Click or drag an image (JPG, PNG, WEBP)</div>
+      </div>
+    </div>
+    <input [id]="'annotate_' + field.name" type="file" accept="image/*"
+           (change)="onAnnotationFileSelect($event, field.name)" class="hidden" />
+
+    <!-- Annotation Modal -->
+    <div *ngIf="annotationModalOpen[field.name]"
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/80">
+      <div class="bg-white rounded-xl shadow-2xl flex flex-col w-full max-w-4xl mx-4"
+           style="max-height:95vh;">
+
+        <!-- Modal header -->
+        <div class="flex items-center justify-between px-5 py-3 border-b border-gray-200 shrink-0">
+          <h3 class="text-lg font-semibold text-gray-800">Annotate Image</h3>
+          <button type="button" (click)="closeAnnotationModal(field.name)" class="text-gray-400 hover:text-gray-600">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <!-- Toolbar -->
+        <div class="flex flex-wrap items-center gap-2 px-4 py-2 bg-gray-50 border-b border-gray-200 shrink-0">
+          <!-- Tool buttons -->
+          <button type="button" (click)="annotationTool[field.name] = 'pen'" title="Pen"
+                  [class.bg-blue-100]="(annotationTool[field.name] || 'pen') === 'pen'"
+                  [class.border-blue-500]="(annotationTool[field.name] || 'pen') === 'pen'"
+                  class="p-1.5 border border-gray-300 rounded hover:bg-blue-50 transition-colors">
+            <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;">edit</mat-icon>
+          </button>
+          <button type="button" (click)="annotationTool[field.name] = 'rect'" title="Rectangle"
+                  [class.bg-blue-100]="annotationTool[field.name] === 'rect'"
+                  [class.border-blue-500]="annotationTool[field.name] === 'rect'"
+                  class="p-1.5 border border-gray-300 rounded hover:bg-blue-50 transition-colors">
+            <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;">crop_square</mat-icon>
+          </button>
+          <button type="button" (click)="annotationTool[field.name] = 'circle'" title="Circle"
+                  [class.bg-blue-100]="annotationTool[field.name] === 'circle'"
+                  [class.border-blue-500]="annotationTool[field.name] === 'circle'"
+                  class="p-1.5 border border-gray-300 rounded hover:bg-blue-50 transition-colors">
+            <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;">circle</mat-icon>
+          </button>
+          <button type="button" (click)="annotationTool[field.name] = 'arrow'" title="Arrow"
+                  [class.bg-blue-100]="annotationTool[field.name] === 'arrow'"
+                  [class.border-blue-500]="annotationTool[field.name] === 'arrow'"
+                  class="p-1.5 border border-gray-300 rounded hover:bg-blue-50 transition-colors">
+            <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;">trending_flat</mat-icon>
+          </button>
+          <button type="button" (click)="annotationTool[field.name] = 'text'" title="Text"
+                  [class.bg-blue-100]="annotationTool[field.name] === 'text'"
+                  [class.border-blue-500]="annotationTool[field.name] === 'text'"
+                  class="p-1.5 border border-gray-300 rounded hover:bg-blue-50 transition-colors">
+            <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;">text_fields</mat-icon>
+          </button>
+          <button type="button" (click)="annotationTool[field.name] = 'eraser'" title="Eraser"
+                  [class.bg-blue-100]="annotationTool[field.name] === 'eraser'"
+                  [class.border-blue-500]="annotationTool[field.name] === 'eraser'"
+                  class="p-1.5 border border-gray-300 rounded hover:bg-blue-50 transition-colors">
+            <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;">auto_fix_normal</mat-icon>
+          </button>
+
+          <div class="w-px h-6 bg-gray-300 mx-1"></div>
+
+          <!-- Color picker -->
+          <label class="flex items-center gap-1.5 cursor-pointer text-xs text-gray-600">
+            Color
+            <input type="color"
+                   [value]="annotationColor[field.name] || '#ef4444'"
+                   (input)="annotationColor[field.name] = $any($event.target).value"
+                   class="w-8 h-7 p-0.5 border border-gray-300 rounded cursor-pointer" />
+          </label>
+
+          <!-- Line width -->
+          <label class="flex items-center gap-1.5 text-xs text-gray-600">
+            Size
+            <input type="range" min="1" max="20"
+                   [value]="annotationLineWidth[field.name] || 3"
+                   (input)="annotationLineWidth[field.name] = +$any($event.target).value"
+                   class="w-20 accent-blue-600" />
+            <span class="w-4 text-center">{{ annotationLineWidth[field.name] || 3 }}</span>
+          </label>
+
+          <!-- Text input (text tool only) -->
+          <input *ngIf="annotationTool[field.name] === 'text'"
+                 type="text"
+                 [value]="annotationTextInput[field.name] || ''"
+                 (input)="annotationTextInput[field.name] = $any($event.target).value"
+                 placeholder="Type text, then click on image"
+                 class="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+
+          <div class="w-px h-6 bg-gray-300 mx-1"></div>
+
+          <!-- Undo -->
+          <button type="button" (click)="annotationUndo(field.name)" title="Undo"
+                  class="p-1.5 border border-gray-300 rounded hover:bg-yellow-50 transition-colors">
+            <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;">undo</mat-icon>
+          </button>
+        </div>
+
+        <!-- Canvas area -->
+        <div class="flex-1 overflow-auto p-4 bg-gray-100 flex items-start justify-center min-h-0">
+          <canvas [id]="field.name + '_canvas'"
+                  [style.cursor]="annotationTool[field.name] === 'eraser' ? 'cell' : 'crosshair'"
+                  style="touch-action:none; max-width:100%; display:block;"
+                  class="shadow-md rounded"
+                  (mousedown)="annotationMouseDown($event, field.name)"
+                  (mousemove)="annotationMouseMove($event, field.name)"
+                  (mouseup)="annotationMouseUp($event, field.name)"
+                  (mouseleave)="annotationMouseUp($event, field.name)"></canvas>
+        </div>
+
+        <!-- Modal footer -->
+        <div class="flex justify-end gap-3 px-5 py-3 border-t border-gray-200 shrink-0">
+          <button type="button" (click)="closeAnnotationModal(field.name)"
+                  class="px-4 py-2 border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-50 text-sm">
+            Cancel
+          </button>
+          <button type="button" (click)="saveAnnotation(field.name)"
+                  class="flex items-center gap-2 px-5 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm">
+            <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">save</mat-icon>
+            Save Annotated Image
+          </button>
+        </div>
+      </div>
+    </div>
+    <span *ngIf="group.get(field.name)?.invalid && group.get(field.name)?.touched"
+          class="text-red-500 text-sm">{{ getErrorMessage() }}</span>
+  </div>
+
+  <!-- Uploaded Files - Unified card per file (replaces table + separate details sections) -->
+  <ng-container *ngIf="field && ['file', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(field.type)">
+    <div class="file-list-container mt-4" *ngIf="getFilteredFileListByColumnName(field.name).length > 0">
+      <h3 class="text-sm font-semibold text-gray-700 mb-3">Previously Uploaded Files</h3>
+      <div class="flex flex-col gap-3">
+
+        <div *ngFor="let file of getFilteredFileListByColumnName(field.name); let j = index"
+             [class.border-red-300]="(field.type === 'documentwithexpiration' || field.type === 'documentwithexpirationandremarknote') && isToDateExpired(file.recordId)"
+             class="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
+
+          <!-- ── Card header: icon · name · type badge · size · actions ── -->
+          <div class="flex items-center gap-3 px-4 py-3 bg-gray-50 border-b border-gray-100">
+            <!-- File icon -->
+            <div class="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg bg-blue-100">
+              <mat-icon style="font-size:20px;width:20px;height:20px;line-height:20px;" class="text-blue-600">insert_drive_file</mat-icon>
+            </div>
+            <!-- Name + meta -->
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-medium text-blue-600 cursor-pointer hover:underline truncate"
+                 (click)="fileViewer(file, field.name, field.formFieldUniqueName)"
+                 [title]="file.originalFileName">{{ file.originalFileName }}</p>
+              <div class="flex items-center gap-2 mt-0.5">
+                <span class="text-xs font-semibold text-gray-500 bg-gray-200 rounded px-1.5 py-0.5 leading-none">
+                  {{ GetFileType(file.originalFileName) }}
+                </span>
+                <span class="text-xs text-gray-400">{{ formatFileSize(file.fileSize) }}</span>
+                <span *ngIf="(field.type === 'documentwithexpiration' || field.type === 'documentwithexpirationandremarknote') && isToDateExpired(file.recordId)"
+                      class="text-xs font-semibold text-red-600 bg-red-100 rounded px-1.5 py-0.5 leading-none">
+                  &#x26A0; Expired
+                </span>
+              </div>
+            </div>
+            <!-- Action buttons -->
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button type="button"
+                      (click)="fileViewer(file, field.name, field.formFieldUniqueName)"
+                      class="p-1.5 text-green-600 hover:text-green-800 hover:bg-green-100 rounded transition-colors"
+                      title="View">
+                <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">visibility</mat-icon>
+              </button>
+              <button type="button"
+                      (click)="copyDocumentLink(file, j, field.name)"
+                      class="p-1.5 text-blue-500 hover:text-blue-700 hover:bg-blue-100 rounded transition-colors"
+                      title="Copy link">
+                <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">link</mat-icon>
+              </button>
+              <button type="button"
+                      (click)="downloadFile(file, j, field.name)"
+                      class="p-1.5 text-blue-600 hover:text-blue-800 hover:bg-blue-100 rounded transition-colors"
+                      title="Download">
+                <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">download</mat-icon>
+              </button>
+              <button type="button"
+                      (click)="removeFile(file, j, field.name)"
+                      class="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-100 rounded transition-colors"
+                      title="Delete">
+                <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">delete</mat-icon>
+              </button>
+            </div>
+          </div>
+
+          <!-- ── Card body: per-type sub-controls ── -->
+
+          <!-- photowithcomment -->
+          <div *ngIf="field.type === 'photowithcomment'" class="px-4 py-3">
+            <label class="block text-xs font-medium text-gray-600 mb-1">Comment</label>
+            <textarea [formControl]="getPhotoCommentControl(file.recordId)"
+            (blur)="SavePhotoComment(file.recordId, 'PhotoComment')"
+                      class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                      placeholder="Add a comment"
+                      rows="2"></textarea>
+          </div>
+
+          <!-- documentwithexpiration -->
+          <div *ngIf="field.type === 'documentwithexpiration'" class="px-4 py-3 grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">From Date</label>
+              <input type="date" [formControl]="getPhotoCommentControl('from_' + file.recordId)"
+                     [max]="getPhotoCommentControl('to_' + file.recordId).value || ''"
+                     (blur)="SavePhotoComment(file.recordId, 'FromDate')"
+                     class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-300" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">To Date</label>
+              <input type="date" [formControl]="getPhotoCommentControl('to_' + file.recordId)"
+                     [min]="getPhotoCommentControl('from_' + file.recordId).value || ''"
+                      (blur)="SavePhotoComment(file.recordId, 'ToDate')"
+                     class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-yellow-300" />
+            </div>
+          </div>
+
+          <!-- documentwithexpirationandremarknote -->
+          <div *ngIf="field.type === 'documentwithexpirationandremarknote'" class="px-4 py-3 flex flex-col gap-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">From Date</label>
+                <input type="date" [formControl]="getPhotoCommentControl('from_' + file.recordId)"
+                        [max]="getPhotoCommentControl('to_' + file.recordId).value || ''"
+                        (blur)="SavePhotoComment(file.recordId, 'FromDate')"
+                       class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-gray-600 mb-1">To Date</label>
+                <input type="date" [formControl]="getPhotoCommentControl('to_' + file.recordId)"
+                        [min]="getPhotoCommentControl('from_' + file.recordId).value || ''"
+                (blur)="SavePhotoComment(file.recordId, 'ToDate')"
+                       class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-gray-600 mb-1">Remark/Note</label>
+              <textarea [formControl]="getPhotoCommentControl('remark_' + file.recordId)"
+                        (blur)="SavePhotoComment(file.recordId, 'RemarkNote')"
+                        class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
+                        placeholder="Add remarks or notes"
+                        rows="2"></textarea>
+            </div>
+          </div>
+
+        </div><!-- /card -->
+        
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- Hidden Field (invisible to user, value still tracked) -->
+  <input *ngIf="field.type === 'hidden'"
+         type="hidden"
+         [formControlName]="field.name" />
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- INPUT CONTROLS                                         -->
+  <!-- ══════════════════════════════════════════════════════ -->
+
+  <!-- Color Picker -->
+  <div *ngIf="field.type === 'colorpicker'" class="flex items-center gap-3">
+    <input type="color"
+           [formControlName]="field.name"
+           [required]="field.isRequired"
+           class="w-12 h-10 p-0.5 border border-gray-300 rounded-md cursor-pointer" />
+    <span class="text-sm text-gray-600 font-mono">{{ group.get(field.name)?.value || '#000000' }}</span>
+  </div>
+
+  <!-- Currency -->
+  <div *ngIf="field.type === 'currency'"
+       class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md border border-gray-200 bg-gray-50 p-3"
+       [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}">
+    <label class="block">
+      <span class="block text-xs font-medium text-gray-600 mb-1">Initial Price</span>
+      <div class="flex rounded-md border border-gray-300 bg-white overflow-hidden focus-within:border-blue-500">
+        <span class="px-3 py-2 bg-gray-100 text-gray-600 border-r border-gray-300 text-sm">{{ field.currencySymbol || '₹' }}</span>
+        <input type="number" [id]="field.name + '_initial_price'" [attr.name]="field.name + '_initial_price'"
+          [formControlName]="field.name + '_initial_price'"
+          (input)="calculateCurrencyPrices(field.name)" min="0" step="0.01"
+          [readonly]="field.readonly || field.fieldLock"
+          class="w-full min-w-0 px-3 py-2 text-sm outline-none" />
+      </div>
+    </label>
+
+    <label class="block">
+      <span class="block text-xs font-medium text-gray-600 mb-1">Profit (%)</span>
+      <input type="number" [id]="field.name + '_profit_percent'" [attr.name]="field.name + '_profit_percent'"
+        [formControlName]="field.name + '_profit_percent'"
+        (input)="calculateCurrencyPrices(field.name)" min="0" step="0.01"
+        [readonly]="field.readonly || field.fieldLock"
+        class="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-sm outline-none focus:border-blue-500" />
+    </label>
+
+    <label class="block">
+      <span class="block text-xs font-medium text-gray-600 mb-1">Selling Price</span>
+      <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
+        <span class="px-3 py-2 text-gray-500 border-r border-gray-200 text-sm">{{ field.currencySymbol || '₹' }}</span>
+        <input type="number" [id]="field.name + '_selling_price'" [attr.name]="field.name + '_selling_price'"
+          [formControlName]="field.name + '_selling_price'" readonly
+          class="w-full min-w-0 px-3 py-2 bg-gray-100 text-sm text-gray-700 outline-none" />
+      </div>
+    </label>
+
+    <label class="block">
+      <span class="block text-xs font-medium text-gray-600 mb-1">GST (%)</span>
+      <input type="number" [id]="field.name + '_gst_percent'" [attr.name]="field.name + '_gst_percent'"
+        [formControlName]="field.name + '_gst_percent'"
+        (input)="calculateCurrencyPrices(field.name)" min="0" step="0.01"
+        [readonly]="field.readonly || field.fieldLock"
+        class="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-sm outline-none focus:border-blue-500" />
+    </label>
+
+    <label class="block">
+      <span class="block text-xs font-medium text-gray-600 mb-1">Total</span>
+      <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
+        <span class="px-3 py-2 text-gray-500 border-r border-gray-200 text-sm">{{ field.currencySymbol || '₹' }}</span>
+        <input type="number" [id]="field.name + '_total'" [attr.name]="field.name + '_total'"
+          [formControlName]="field.name + '_total'" readonly
+          class="w-full min-w-0 px-3 py-2 bg-gray-100 text-sm text-gray-700 outline-none" />
+      </div>
+    </label>
+
+    <label class="block">
+      <span class="block text-xs font-medium text-gray-600 mb-1">Discount (%)</span>
+      <input type="number" [id]="field.name + '_discount_percent'" [attr.name]="field.name + '_discount_percent'"
+        [formControlName]="field.name + '_discount_percent'"
+        (input)="calculateCurrencyPrices(field.name)" min="0" max="100" step="0.01"
+        [readonly]="field.readonly || field.fieldLock"
+        class="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-sm outline-none focus:border-blue-500" />
+    </label>
+
+    <label class="block sm:col-span-2">
+      <span class="block text-xs font-semibold text-blue-700 mb-1">Final Price</span>
+      <div class="flex rounded-md border border-blue-300 bg-blue-50 overflow-hidden">
+        <span class="px-3 py-2 bg-blue-100 text-blue-700 border-r border-blue-300 text-sm font-semibold">{{ field.currencySymbol || '₹' }}</span>
+        <input type="number" [id]="field.name + '_final_price'" [attr.name]="field.name + '_final_price'"
+          [formControlName]="field.name" [required]="field.isRequired" readonly step="0.01"
+          class="w-full min-w-0 px-3 py-2 bg-blue-50 text-sm font-semibold text-blue-900 outline-none" />
+      </div>
+    </label>
+  </div>
+
+  <!-- OTP Input -->
+  <div *ngIf="field.type === 'otp'" class="flex gap-2 justify-start">
+    <ng-container *ngFor="let _ of getOtpDigits(field.name, field.otpLength || 6); let i = index; trackBy: trackByIndex">
+      <input type="text"
+             inputmode="numeric"
+             maxlength="1"
+             [id]="field.name + '_otp_' + i"
+             [value]="otpValues[field.name]?.[i] || ''"
+             (input)="onOtpInput($event, field.name, i, field.otpLength || 6)"
+             (keydown)="onOtpKeydown($event, field.name, i)"
+             (focus)="$any($event.target).select()"
+             class="w-11 h-12 text-center text-xl font-bold border-2 border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 transition-colors" />
+    </ng-container>
+  </div>
+
+  <!-- Duration Stopwatch -->
+  <div *ngIf="field.type === 'duration'" class="overflow-x-auto">
+    <div class="inline-flex items-center gap-3 min-w-max py-1">
+      <button type="button" (click)="startDuration(field.name)"
+              [disabled]="isDurationRunning(field.name)"
+              class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full disabled:opacity-50 disabled:cursor-not-allowed">
+        Start
+      </button>
+
+      <div class="inline-flex items-center px-4 py-2 rounded-lg border border-gray-300 bg-gray-50">
+        <span class="font-mono text-2xl font-semibold tracking-widest text-gray-800">{{ getDurationDisplay(field.name) }}</span>
+      </div>
+
+      <button type="button" (click)="stopDuration(field.name)"
+              [disabled]="!isDurationRunning(field.name)"
+              class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full disabled:opacity-50 disabled:cursor-not-allowed">
+        Stop
+      </button>
+
+      <button type="button" (click)="resetDuration(field.name)"
+              class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full">
+        Reset
+      </button>
+    </div>
+  </div>
+
+  <!-- Date Range -->
+  <div *ngIf="field.type === 'daterange'" class="grid grid-cols-2 gap-3">
+    <div>
+      <label class="block text-xs text-gray-500 mb-1">From</label>
+      <input type="date"
+             [formControlName]="field.name + '_from'"
+             [max]="group.get(field.name + '_to')?.value || ''"
+             (change)="onDateRangeChange(field.name)"
+             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500" />
+    </div>
+    <div>
+      <label class="block text-xs text-gray-500 mb-1">To</label>
+      <input type="date"
+             [formControlName]="field.name + '_to'"
+             [min]="group.get(field.name + '_from')?.value || ''"
+             (change)="onDateRangeChange(field.name)"
+             class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500" />
+    </div>
+  </div>
+
+  <!-- Tags -->
+  <div *ngIf="field.type === 'tags'">
+    <div class="grid grid-cols-3 gap-2 mb-2" *ngIf="getTagList(field.name).length > 0">
+      <span *ngFor="let tag of getTagList(field.name); let i = index"
+            class="inline-flex items-center justify-between gap-1 w-full px-3 py-1.5 rounded-md border cursor-default text-sm font-medium bg-blue-50 border-blue-400 text-blue-700">
+        <span class="truncate">{{ tag }}</span>
+        <button type="button" (click)="removeTag(field.name, i)"
+                class="ml-1 shrink-0 text-blue-400 hover:text-red-600 transition leading-none">
+          <i class="fa fa-times text-xs"></i>
+        </button>
+      </span>
+    </div>
+    <div class="flex gap-2">
+      <input type="text"
+             [value]="tagInputValues[field.name] || ''"
+             (input)="tagInputValues[field.name] = $any($event.target).value"
+             (keydown)="onTagKeydown($event, field.name)"
+             [placeholder]="field.placeholder || 'Add a tag and press Enter'"
+             class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 text-sm" />
+      <button type="button" (click)="addTag(field.name)"
+              class="px-3 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 text-sm shrink-0">
+        Add
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- SELECTION CONTROLS                                     -->
+  <!-- ══════════════════════════════════════════════════════ -->
+
+  <!-- Star Rating -->
+  <div *ngIf="field.type === 'rating'" class="flex items-center gap-0.5">
+    <button *ngFor="let star of [1,2,3,4,5]" type="button"
+            (click)="setRating(field.name, star)"
+            (mouseenter)="ratingHover[field.name] = star"
+            (mouseleave)="ratingHover[field.name] = 0"
+            class="p-0.5 transition-colors focus:outline-none">
+      <mat-icon style="font-size:30px;width:30px;height:30px;line-height:30px;"
+                [class.text-yellow-400]="star <= (ratingHover[field.name] || getRatingValue(field.name))"
+                [class.text-gray-300]="star > (ratingHover[field.name] || getRatingValue(field.name))">
+        star
+      </mat-icon>
+    </button>
+    <span class="ml-2 text-sm text-gray-500" *ngIf="getRatingValue(field.name) > 0">
+      {{ getRatingValue(field.name) }} / 5
+    </span>
+  </div>
+
+  <!-- Button Group (Segmented) -->
+  <div *ngIf="field.type === 'buttongroup'" class="flex flex-wrap gap-2">
+    <ng-container *ngIf="field.optionItems?.length; else noButtonGroupOptions">
+      <button *ngFor="let option of field.optionItems" type="button"
+              (click)="group.get(field.name)?.setValue(option.value); group.get(field.name)?.markAsTouched()"
+              [class.bg-blue-500]="group.get(field.name)?.value === option.value"
+              [class.text-white]="group.get(field.name)?.value === option.value"
+              [class.border-blue-500]="group.get(field.name)?.value === option.value"
+              [class.bg-white]="group.get(field.name)?.value !== option.value"
+              [class.text-gray-700]="group.get(field.name)?.value !== option.value"
+              class="px-4 py-2 border rounded-full text-sm font-medium transition-all hover:border-blue-400 focus:outline-none">
+        {{ option.text }}
+      </button>
+    </ng-container>
+    <ng-template #noButtonGroupOptions>
+      <span class="text-xs text-gray-400 italic">No options configured. Add options in the Form Builder.</span>
+    </ng-template>
+  </div>
+
+  <!-- Card Select -->
+  <div *ngIf="field.type === 'cardselect'">
+    <ng-container *ngIf="field.optionItems?.length; else noCardSelectOptions">
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <button *ngFor="let option of field.optionItems" type="button"
+                (click)="group.get(field.name)?.setValue(option.value); group.get(field.name)?.markAsTouched()"
+                [class.ring-2]="group.get(field.name)?.value === option.value"
+                [class.ring-blue-500]="group.get(field.name)?.value === option.value"
+                [class.bg-blue-50]="group.get(field.name)?.value === option.value"
+                class="flex flex-col items-center justify-center gap-2 p-4 border rounded-xl text-sm font-medium text-gray-700 hover:border-blue-400 hover:bg-blue-50 transition-all focus:outline-none">
+          <mat-icon *ngIf="option.icon" class="text-blue-500"
+                    style="font-size:28px;width:28px;height:28px;line-height:28px;">{{ option.icon }}</mat-icon>
+          <span>{{ option.text }}</span>
+        </button>
+      </div>
+    </ng-container>
+    <ng-template #noCardSelectOptions>
+      <span class="text-xs text-gray-400 italic">No options configured. Add options in the Form Builder.</span>
+    </ng-template>
+  </div>
+
+  <!-- Autocomplete -->
+  <div *ngIf="field.type === 'autocomplete'" class="relative">
+    <input type="text"
+           [value]="autocompleteInput[field.name] || ''"
+           (input)="autocompleteInput[field.name] = $any($event.target).value; onAutocompleteInput(field.name, field.optionItems || [])"
+           (focus)="onAutocompleteInput(field.name, field.optionItems || [])"
+           (blur)="autocompleteOpen[field.name] = false"
+           [placeholder]="field.placeholder || 'Type to search...'"
+           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500"
+           [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+        <ul *ngIf="autocompleteOpen[field.name] && autocompleteFiltered[field.name].length > 0"
+        class="absolute z-50 w-full bg-white border border-gray-200 rounded-md shadow-lg mt-1 max-h-48 overflow-y-auto">
+      <li *ngFor="let option of autocompleteFiltered[field.name]"
+          (mousedown)="selectAutocomplete(field.name, option)"
+          class="px-3 py-2 text-sm text-gray-700 hover:bg-blue-50 cursor-pointer">
+        {{ option.text }}
+      </li>
+    </ul>
+  </div>
+
+  <!-- Cascade Select -->
+  <div *ngIf="field.type === 'cascadeselect'" class="grid grid-cols-2 gap-3">
+    <div>
+      <label class="block text-xs text-gray-500 mb-1">{{ field.parentLabel || 'Category' }}</label>
+      <select [formControlName]="field.name + '_parent'"
+              (change)="onCascadeParentChange(field)"
+              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 bg-white text-sm">
+        <option value="">Select...</option>
+        <option *ngFor="let opt of getCascadeParentOptions(field)" [value]="opt.value">{{ opt.text }}</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs text-gray-500 mb-1">{{ field.childLabel || 'Sub-category' }}</label>
+      <select [formControlName]="field.name"
+              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 bg-white text-sm">
+        <option value="">Select...</option>
+        <option *ngFor="let opt of cascadeChildOptions[field.name] || []" [value]="opt.value">{{ opt.text }}</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- SMART / COMPUTED CONTROLS                              -->
+  <!-- ══════════════════════════════════════════════════════ -->
+
+  <!-- Formula (read-only computed field) -->
+  <div *ngIf="field.type === 'formula'"
+       class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-md flex items-center gap-2">
+    <mat-icon class="text-purple-500 shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">calculate</mat-icon>
+    <span class="text-sm font-semibold text-gray-800">{{ getFormulaValue(field) }}</span>
+  </div>
+
+  <!-- Counter (auto-increment read-only) -->
+  <div *ngIf="field.type === 'counter'"
+       class="px-3 py-2 bg-gray-50 border border-gray-200 rounded-md flex items-center gap-2">
+    <mat-icon class="text-blue-400 shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">tag</mat-icon>
+    <span class="text-sm font-mono text-gray-700">{{ group.get(field.name)?.value || (field.counterPrefix || '') + '001' }}</span>
+  </div>
+
+  <!-- QR Code Display -->
+  <div *ngIf="field.type === 'qrcodedisplay'" class="flex flex-col items-center gap-2">
+    <div *ngIf="group.get(field.sourceField || field.name)?.value; else noQrValue">
+      <img [src]="getQrCodeUrl(group.get(field.sourceField || field.name)?.value)"
+           alt="QR Code"
+           class="w-36 h-36 border border-gray-200 rounded" />
+      <p class="text-xs text-gray-400 text-center mt-1 truncate max-w-36">
+        {{ group.get(field.sourceField || field.name)?.value }}
+      </p>
+    </div>
+    <ng-template #noQrValue>
+      <div class="w-36 h-36 bg-gray-50 border-2 border-dashed border-gray-300 rounded flex flex-col items-center justify-center gap-1">
+        <mat-icon class="text-gray-300" style="font-size:48px;width:48px;height:48px;line-height:48px;">qr_code</mat-icon>
+        <span class="text-xs text-gray-400 text-center px-2">No value yet</span>
+      </div>
+    </ng-template>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- LAYOUT / DISPLAY CONTROLS                              -->
+  <!-- ══════════════════════════════════════════════════════ -->
+
+  <!-- Heading / Section Divider -->
+  <div *ngIf="field.type === 'heading'" class="py-1">
+    <h3 class="text-base font-semibold text-gray-800 border-b border-gray-200 pb-1">{{ field.label }}</h3>
+    <p *ngIf="field.placeholder" class="text-xs text-gray-500 mt-0.5">{{ field.placeholder }}</p>
+  </div>
+
+  <!-- Status Badge -->
+  <div *ngIf="field.type === 'statusbadge'" class="flex flex-wrap gap-2">
+    <button *ngFor="let option of (field.optionItems?.length ? field.optionItems : defaultStatusOptions)"
+            type="button"
+            (click)="group.get(field.name)?.setValue(option.value); group.get(field.name)?.markAsTouched()"
+            [class]="getStatusBadgeClass(option.value, group.get(field.name)?.value === option.value)">
+      <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">{{ getStatusBadgeIcon(option.value) }}</mat-icon>
+      {{ option.text }}
+    </button>
+  </div>
+
+  <!-- Matrix Table -->
+  <div *ngIf="field.type === 'matrix'" class="space-y-2">
+    <!-- Buttons -->
+    <div class="flex gap-2">
+      <button type="button" (click)="addMatrixRow(field)"
+              class="flex items-center gap-1 px-3 py-1.5 text-sm border border-gray-300 rounded bg-white hover:bg-gray-50 text-gray-700 font-medium transition-colors">
+        <span class="text-base leading-none">+</span> Add Row
+      </button>
+      <button type="button" (click)="addMatrixColumn(field)"
+              class="flex items-center gap-1 px-3 py-1.5 text-sm border border-gray-300 rounded bg-white hover:bg-gray-50 text-gray-700 font-medium transition-colors">
+        <span class="text-base leading-none">+</span> Add Column
+      </button>
+      <button type="button" (click)="removeMatrixRow(field)"
+              [disabled]="getMatrixData(field).length <= 1"
+              class="flex items-center gap-1 px-3 py-1.5 text-sm border border-red-300 rounded bg-white hover:bg-red-50 text-red-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        <span class="text-base leading-none">-</span> Remove Row
+      </button>
+      <button type="button" (click)="removeMatrixColumn(field)"
+              [disabled]="(getMatrixData(field)[0]?.length || 0) <= 1"
+              class="flex items-center gap-1 px-3 py-1.5 text-sm border border-red-300 rounded bg-white hover:bg-red-50 text-red-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        <span class="text-base leading-none">-</span> Remove Column
+      </button>
+      <button type="button" (click)="deleteSelectedMatrixItems(field)"
+              [disabled]="!hasMatrixSelection(field.name)"
+              class="flex items-center gap-1 px-3 py-1.5 text-sm border border-rose-300 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+        Delete Selected
+      </button>
+    </div>
+    <!-- Table -->
+    <div class="border border-gray-300 rounded-lg overflow-x-auto">
+      <table class="w-full border-collapse text-sm">
+        <thead>
+          <tr>
+            <th class="border border-gray-300 bg-white w-12 min-w-12 px-2 py-2 text-xs text-gray-600">Sel</th>
+            <th *ngFor="let col of getMatrixColHeaders(field); let ci = index; trackBy: trackByIndex"
+                class="border border-gray-300 bg-blue-50 px-1 py-1 min-w-28">
+              <div class="flex items-center justify-center mb-1">
+                <input type="checkbox"
+                       class="w-3.5 h-3.5 accent-blue-600"
+                       [checked]="isMatrixColSelected(field.name, ci)"
+                       (change)="toggleMatrixColSelection(field.name, ci, $any($event.target).checked)"
+                       title="Select column" />
+              </div>
+              <input type="text"
+                     [value]="col"
+                     (blur)="onMatrixHeaderBlur($event, field, ci)"
+                     [placeholder]="'Col ' + (ci + 1)"
+                     class="w-full px-1 py-1 text-xs font-semibold text-center bg-transparent border-0 focus:outline-none focus:bg-blue-100 rounded" />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of getMatrixData(field); let r = index; trackBy: trackByIndex">
+            <td class="border border-gray-300 bg-green-50 px-2 py-2 text-xs font-semibold text-center text-gray-600 select-none w-12 min-w-12">
+              <div class="flex flex-col items-center gap-1">
+                <input type="checkbox"
+                       class="w-3.5 h-3.5 accent-blue-600"
+                       [checked]="isMatrixRowSelected(field.name, r)"
+                       (change)="toggleMatrixRowSelection(field.name, r, $any($event.target).checked)"
+                       title="Select row" />
+                <span>{{ r + 1 }}</span>
+              </div>
+            </td>
+            <td *ngFor="let cell of row; let c = index; trackBy: trackByIndex" class="border border-gray-300 bg-white px-1 py-0.5">
+              <input type="text"
+                     [(ngModel)]="matrixData[field.name][r][c]"
+                     [ngModelOptions]="{standalone: true}"
+                     (ngModelChange)="saveMatrixData(field)"
+                     class="w-full px-2 py-2 text-sm text-center focus:outline-none focus:bg-blue-50 transition-colors" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Progress Bar -->
+  <div *ngIf="field.type === 'progressbar'" class="space-y-1">
+    <div class="flex justify-between text-xs text-gray-500">
+      <span>{{ field.progressLabel || 'Progress' }}</span>
+      <span>{{ getProgressValue(field) | number:'1.0-0' }}%</span>
+    </div>
+    <div class="h-3 bg-gray-200 rounded-full overflow-hidden">
+      <div class="h-full rounded-full transition-all duration-500"
+           [style.width.%]="getProgressValue(field)"
+           [class.bg-green-500]="getProgressValue(field) >= 100"
+           [class.bg-blue-500]="getProgressValue(field) >= 50 && getProgressValue(field) < 100"
+           [class.bg-yellow-400]="getProgressValue(field) >= 25 && getProgressValue(field) < 50"
+           [class.bg-red-400]="getProgressValue(field) < 25"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- MEDIA & CAPTURE CONTROLS                               -->
+  <!-- ══════════════════════════════════════════════════════ -->
+
+  <!-- Voice Input -->
+  <div *ngIf="field.type === 'voiceinput'" class="flex gap-2">
+    <textarea [formControlName]="field.name"
+              [placeholder]="field.placeholder || 'Speak or type here...'"
+              [required]="field.isRequired"
+              rows="3"
+              class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 resize-none text-sm"
+              [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}"></textarea>
+    <button type="button"
+            (click)="toggleVoiceInput(field.name)"
+            [class.bg-red-500]="voiceListening[field.name]"
+            [class.bg-blue-500]="!voiceListening[field.name]"
+            class="self-start p-2.5 rounded-full text-white hover:opacity-90 transition-colors shadow shrink-0"
+            [title]="voiceListening[field.name] ? 'Stop recording' : 'Start voice input'">
+      <mat-icon style="font-size:22px;width:22px;height:22px;line-height:22px;">
+        {{ voiceListening[field.name] ? 'stop' : 'mic' }}
+      </mat-icon>
+    </button>
+  </div>
+
+  <!-- Barcode / QR Scanner -->
+  <div *ngIf="field.type === 'barcodescanner'" class="space-y-2">
+    <div class="flex gap-2">
+      <input type="text"
+             [formControlName]="field.name"
+             [placeholder]="field.placeholder || 'Barcode / QR value'"
+             [required]="field.isRequired"
+             class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 text-sm"
+             [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched}" />
+      <label class="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-500 text-white rounded-md cursor-pointer hover:bg-blue-600 text-sm shrink-0">
+        <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">qr_code_scanner</mat-icon>
+        Scan
+        <input type="file" accept="image/*" capture="environment"
+               class="hidden"
+               (change)="onBarcodeFileSelected($event, field.name)" />
+      </label>
+    </div>
+    <p class="text-xs text-gray-400">Enter manually or scan from camera / image file</p>
+  </div>
+
+  <!-- Signature -->
+  <div *ngIf="field.type === 'signature'" class="space-y-2">
+    <div class="relative border-2 border-gray-300 rounded-lg bg-white overflow-hidden"
+         [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched,
+                     'opacity-70 bg-gray-50': operationRecordId !== 'New'}">
+      <canvas
+        [id]="field.name + '_sig_canvas'"
+        width="600"
+        height="200"
+        [class]="operationRecordId !== 'New' ? 'w-full cursor-default touch-none block pointer-events-none select-none' : 'w-full cursor-crosshair touch-none block'"
+        style="height:200px"
+        (mousedown)="operationRecordId === 'New' && signatureMouseDown($event, field.name)"
+        (mousemove)="operationRecordId === 'New' && signatureMouseMove($event, field.name)"
+        (mouseup)="operationRecordId === 'New' && signatureMouseUp($event, field.name)"
+        (mouseleave)="operationRecordId === 'New' && signatureMouseUp($event, field.name)"
+        (touchstart)="operationRecordId === 'New' && signatureTouchStart($event, field.name)"
+        (touchmove)="operationRecordId === 'New' && signatureTouchMove($event, field.name)"
+        (touchend)="operationRecordId === 'New' && signatureTouchEnd($event, field.name)">
+      </canvas>
+      <!-- Placeholder text when canvas is empty -->
+      <p *ngIf="signatureEmpty[field.name] !== false && !group.get(field.name)?.value"
+         class="absolute inset-0 flex items-center justify-center text-gray-400 text-sm pointer-events-none select-none">
+        Sign here
+      </p>
+      <!-- Read-only overlay badge -->
+      <span *ngIf="operationRecordId !== 'New'"
+            class="absolute top-2 right-2 text-xs px-2 py-0.5 rounded bg-gray-200 text-gray-500 select-none pointer-events-none">
+        Read-only
+      </span>
+    </div>
+    <div class="flex items-center justify-between">
+      <p class="text-xs text-gray-400">Draw your signature above using mouse or touch</p>
+      <button *ngIf="operationRecordId === 'New'" type="button"
+              (click)="clearSignature(field.name)"
+              class="px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 rounded border border-gray-300 transition-colors">
+        Clear
+      </button>
+    </div>
+  </div>
 
   <!-- Error Message -->
   <div class="error-text text-red-500 text-sm" *ngIf="group.get(field.name)?.invalid && group.get(field.name)?.touched">
     {{ getErrorMessage() }}
   </div>
+
 </div>
+</ng-container>

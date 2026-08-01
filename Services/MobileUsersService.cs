@@ -22,9 +22,8 @@ namespace LiveGenFormEngineServer.Services
         Task<List<Dictionary<string, object>>> UpdateMobileJobUserOnlyByRecordIdService(CommonPayload userRegistration);
         Task<List<Dictionary<string, object>>> DeleteMobileJobByRecordIdService(string RecordId);
         Task<List<Dictionary<string, object>>> RegisterLicensesCodeService(string RecordId);
-
-
-
+        Task<Dictionary<string, object>> GetUserByLicenseCodeService(string licenseCode);
+        Task<Dictionary<string, object>> GetUserByQrSecrateKeyService(string qrSecrateKey);
 
         // Task<List<FormNames>> GetListOfAllFormNamesService();
     }
@@ -106,6 +105,16 @@ namespace LiveGenFormEngineServer.Services
         public async Task<List<Dictionary<string, object>>> RegisterLicensesCodeService(string RegisterCode)
         {
             return await _repository.RegisterLicensesCodeRepository(RegisterCode);
+        }
+
+        public async Task<Dictionary<string, object>> GetUserByLicenseCodeService(string licenseCode)
+        {
+            return await _repository.GetUserByLicenseCodeRepository(licenseCode);
+        }
+
+        public async Task<Dictionary<string, object>> GetUserByQrSecrateKeyService(string qrSecrateKey)
+        {
+            return await _repository.GetUserByQrSecrateKeyRepository(qrSecrateKey);
         }
 
     }

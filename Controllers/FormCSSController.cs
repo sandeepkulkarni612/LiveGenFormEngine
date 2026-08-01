@@ -23,7 +23,7 @@ namespace LiveGenFormEngineServer.Controllers
         [Route("ListOfAllFormNames")]
         [HttpGet]
         public async Task<ActionResult<List<Dictionary<string, object>>>> GetListOfAllFormNames()
-        {
+            {
             try
             {
                 //// Check token expiry

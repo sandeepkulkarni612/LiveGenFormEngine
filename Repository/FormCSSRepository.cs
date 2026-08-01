@@ -42,18 +42,59 @@ public class FormCSSRepository : IFormCSSRepository
     {
         try
         {
-            string sql = @"SELECT  f.form_code, f.title, f.description,fv.form_json ,'section' as type , 'vertical' as layout 
-                            FROM public.forms f
-                            LEFT JOIN public.form_versions fv ON f.id = fv.form_id
-                            ORDER BY f.id ASC  ;";
+            string? userEmail = _headerTokenValidationService.GetUserEmail();
+            string? userSchemaName = _headerTokenValidationService.GetUserSchemaName();
 
-            List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(sql);
+            if (string.IsNullOrWhiteSpace(userEmail))
+            {
+                return new List<Dictionary<string, object>>();
+            }
 
-            return result;
+            if (userEmail.Contains("livegenformengine"))
+            {
+                userEmail = await _pgSqlQueryExecutor.GetTableColumnSingleValue("UserRegistration", "CreatedBy", "Email", userEmail);
+            }
+
+                        if (string.IsNullOrWhiteSpace(userSchemaName))
+                        {
+                                userSchemaName = await _pgSqlQueryExecutor.GetTableColumnSingleValue("UserRegistration", "UserSchemaName", "Email", userEmail);
+                        }
+
+                        if (!string.IsNullOrWhiteSpace(userSchemaName))
+                        {
+                                string schemaScopedSql = @"SELECT f.*, c.session_time_in_minute, 'section' AS type, 'vertical' AS layout
+                                                                                    FROM livegen.form_css f
+                                                                                    LEFT JOIN livegen.client c ON f.client_code = c.client_code
+                                                                                    WHERE f.is_active = true
+                                                                                        AND COALESCE(f.is_delete, false) = false
+                                                                                        AND EXISTS (
+                                                                                                SELECT 1
+                                                                                                FROM livegen.user_registration ur
+                                                                                                WHERE LOWER(TRIM(COALESCE(ur.email, ''))) = LOWER(TRIM(COALESCE(f.created_by, '')))
+                                                                                                    AND LOWER(TRIM(COALESCE(ur.user_schema_name, ''))) = LOWER(TRIM(@userSchemaName))
+                                                                                                    AND COALESCE(ur.is_delete, false) = false
+                                                                                        )
+                                                                                    ORDER BY f.id ASC;";
+
+                                return await _pgSqlQueryExecutor.QueryListAsync(
+                                        schemaScopedSql,
+                                        new NpgsqlParameter("@userSchemaName", userSchemaName)
+                                );
+                        }
+
+                        string fallbackSql = @"SELECT f.*, c.session_time_in_minute, 'section' AS type, 'vertical' AS layout
+                                                                     FROM livegen.form_css f
+                                                                     LEFT JOIN livegen.client c ON f.client_code = c.client_code
+                                                                     WHERE f.is_active = true
+                                                                         AND COALESCE(f.is_delete, false) = false
+                                                                         AND LOWER(TRIM(COALESCE(f.created_by, ''))) = LOWER(TRIM(@userEmail))
+                                                                     ORDER BY f.id ASC;";
+
+                        return await _pgSqlQueryExecutor.QueryListAsync(fallbackSql, new NpgsqlParameter("@userEmail", userEmail));
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"Error in GetUsersAsync: {ex.Message}");
+            Debug.WriteLine($"Error in GetListOfAllFormNamesRepository: {ex.Message}");
             throw;
         }
     }

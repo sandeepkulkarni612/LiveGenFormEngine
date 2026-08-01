@@ -14,10 +14,12 @@ namespace LiveGenFormEngineServer.Controllers
     public class MobileUsersController : ControllerBase
     {
         private readonly IMobileUsersService _mobileUsersOperationService;
+        private readonly JwtTokenGenerationService _jwtTokenGenerationService;
 
-        public MobileUsersController(IMobileUsersService mobileUsersOperationService)
+        public MobileUsersController(IMobileUsersService mobileUsersOperationService, JwtTokenGenerationService jwtTokenGenerationService)
         {
             _mobileUsersOperationService = mobileUsersOperationService;
+            _jwtTokenGenerationService = jwtTokenGenerationService;
         }
 
         [Authorize]
@@ -35,7 +37,7 @@ namespace LiveGenFormEngineServer.Controllers
                     return Ok(new { apidata = 0 });
                 }
 
-                string[] selectedKeys = { "RecordId", "FirstName", "LastName", "Email", "MobileNumber", "LicenseCode", "LicenseRegisterDate", "LicenseExpiryDate", "UserActive" };
+                string[] selectedKeys = { "RecordId", "FirstName", "LastName", "Email", "MobileNumber", "LicenseCode", "QrSecrateKey", "LicenseRegisterDate", "LicenseExpiryDate", "UserActive", "CreatedDate", "CreatedBy"};
 
                 var updatedList = StringUtilityService.FilterJsonFields(result, selectedKeys);
 
@@ -64,7 +66,7 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 var result = await _mobileUsersOperationService.GetByRecordIdService(RecordId);
 
-                string[] selectedKeys = { "RecordId", "FirstName", "LastName", "Email", "MobileNumber", "LicenseCode", "LicenseRegisterDate", "LicenseExpiryDate", "UserActive" };
+                string[] selectedKeys = { "RecordId", "FirstName", "LastName", "Email", "MobileNumber", "LicenseCode", "QrSecrateKey", "LicenseRegisterDate", "LicenseExpiryDate", "UserActive" };
 
                 var updatedList = StringUtilityService.FilterJsonFields(result, selectedKeys);
 
@@ -187,7 +189,7 @@ namespace LiveGenFormEngineServer.Controllers
 
         }
 
-        [Authorize]
+        //[Authorize]
         [Route("GetListOfAllMobileJobsAssignedByUser/{User}")]
         [HttpGet]
         public async Task<ActionResult<List<Dictionary<string, object>>>> GetListOfAllMobileJobsAssignedByUser(string User)
@@ -196,7 +198,7 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 var result = await _mobileUsersOperationService.GetListOfAllMobileJobsAssignedByUserService(User);
 
-                string[] selectedKeys = { "RecordId", "FormName", "RecordIdForTableJoin", "JobAssignedUser", "JobInformation", "JobSubmitionStartDate", "JobSubmitionEndDate", "JobStatus", "JobSubmittedDate", "JobNote", "JobLink" };
+                string[] selectedKeys = { "RecordId", "FormName", "FormCode", "RecordIdForTableJoin", "JobAssignedUser", "JobInformation", "JobSubmissionStartDate", "JobSubmissionEndDate", "JobStatus", "JobSubmittedDate", "JobNote", "JobLink" };
 
                 var updatedList = StringUtilityService.FilterJsonFields(result, selectedKeys);
 
@@ -357,6 +359,149 @@ namespace LiveGenFormEngineServer.Controllers
                 return StatusCode(500, $"Internal server error: {ex.Message}");
             }
 
+        }
+
+        /// <summary>
+        /// Public endpoint to retrieve user information by license code
+        /// Used by mobile forms to populate user email from QR code
+        /// No authentication required
+        /// </summary>
+        [AllowAnonymous]
+        [Route("ValidateLicenseCode/{licenseCode}")]
+        [HttpGet]
+        public async Task<ActionResult<Dictionary<string, object>>> ValidateLicenseCode(string licenseCode)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(licenseCode))
+                {
+                    return BadRequest(new { IsValid = false, Message = "License code is required" });
+                }
+
+                var result = await _mobileUsersOperationService.GetUserByLicenseCodeService(licenseCode);
+
+                if (result == null || result.Count == 0)
+                {
+                    return Ok(new { IsValid = false, Message = "License code not found or inactive" });
+                }
+
+                // Return only essential information for the form
+                var response = new Dictionary<string, object>
+                {
+                    { "IsValid", result.ContainsKey("IsValid") && (bool)result["IsValid"] },
+                    { "Email", result.ContainsKey("Email") ? result["Email"] : "" },
+                    { "FirstName", result.ContainsKey("FirstName") ? result["FirstName"] : "" },
+                    { "LastName", result.ContainsKey("LastName") ? result["LastName"] : "" },
+                    { "MobileNumber", result.ContainsKey("MobileNumber") ? result["MobileNumber"] : "" }
+                };
+
+                if (result.ContainsKey("Message"))
+                {
+                    response["Message"] = result["Message"];
+                }
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { IsValid = false, Message = $"Error: {ex.Message}" });
+            }
+        }
+
+        [AllowAnonymous]
+        [Route("ValidateQrSecrateKey/{qrSecrateKey}")]
+        [HttpGet]
+        public async Task<ActionResult<Dictionary<string, object>>> ValidateQrSecrateKey(string qrSecrateKey)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(qrSecrateKey))
+                {
+                    return BadRequest(new { IsValid = false, Message = "QR secrate key is required" });
+                }
+
+                var result = await _mobileUsersOperationService.GetUserByQrSecrateKeyService(qrSecrateKey);
+
+                if (result == null || result.Count == 0)
+                {
+                    return Ok(new { IsValid = false, Message = "QR secrate key not found or inactive" });
+                }
+
+                var response = new Dictionary<string, object>
+                {
+                    { "IsValid", result.ContainsKey("IsValid") && (bool)result["IsValid"] },
+                    { "Email", result.ContainsKey("Email") ? result["Email"] : "" },
+                    { "FirstName", result.ContainsKey("FirstName") ? result["FirstName"] : "" },
+                    { "LastName", result.ContainsKey("LastName") ? result["LastName"] : "" },
+                    { "QrSecrateKey", result.ContainsKey("QrSecrateKey") ? result["QrSecrateKey"] : "" }
+                };
+
+                if (result.ContainsKey("Message"))
+                {
+                    response["Message"] = result["Message"];
+                }
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { IsValid = false, Message = $"Error: {ex.Message}" });
+            }
+        }
+
+        [AllowAnonymous]
+        [Route("GenerateSecrateKeyToken/{qrSecrateKey}")]
+        [HttpGet]
+        public async Task<ActionResult<Dictionary<string, object>>> GenerateSecrateKeyToken(string qrSecrateKey)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(qrSecrateKey))
+                {
+                    return BadRequest(new Dictionary<string, object>
+                    {
+                        { "IsValid", false },
+                        { "Message", "QR secrate key is required" }
+                    });
+                }
+
+                var result = await _mobileUsersOperationService.GetUserByQrSecrateKeyService(qrSecrateKey);
+
+                if (result == null || result.Count == 0 || !(result.ContainsKey("IsValid") && (bool)result["IsValid"]))
+                {
+                    return Ok(new Dictionary<string, object>
+                    {
+                        { "IsValid", false },
+                        { "Message", "QR secrate key not found or inactive" }
+                    });
+                }
+
+                string userEmail = result.ContainsKey("Email")
+                    ? result["Email"]?.ToString() ?? string.Empty
+                    : result.ContainsKey("email") ? result["email"]?.ToString() ?? string.Empty : string.Empty;
+
+                string createdBy = result.ContainsKey("CreatedBy")
+                    ? result["CreatedBy"]?.ToString() ?? string.Empty
+                    : result.ContainsKey("created_by") ? result["created_by"]?.ToString() ?? string.Empty : string.Empty;
+
+                string token = _jwtTokenGenerationService.GenerateTokenForMobileQrSecrateKey(qrSecrateKey, userEmail, createdBy);
+
+                return Ok(new Dictionary<string, object>
+                {
+                    { "IsValid", true },
+                    { "Email", userEmail },
+                    { "QrSecrateKey", qrSecrateKey },
+                    { "SecretToken", token }
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new Dictionary<string, object>
+                {
+                    { "IsValid", false },
+                    { "Message", $"Error: {ex.Message}" }
+                });
+            }
         }
 
 

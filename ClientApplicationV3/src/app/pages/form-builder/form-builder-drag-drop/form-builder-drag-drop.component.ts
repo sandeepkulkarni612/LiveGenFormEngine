@@ -3,6 +3,7 @@ import { DOCUMENT } from '@angular/common';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators, FormsModule } from '@angular/forms';
 import { DragDropModule, CdkDragDrop } from '@angular/cdk/drag-drop';
+import { ToastrNotificationService } from '../../../services/ToastrNotification.service';
 
 interface FormField {
   id: string;
@@ -33,37 +34,32 @@ interface FormSection {
   imports: [CommonModule, ReactiveFormsModule, FormsModule, DragDropModule],
   encapsulation: ViewEncapsulation.None,
   template: `
-    <div class="h-screen flex gap-4 bg-gray-100 p-4">
+    <div class="h-screen flex gap-4 bg-gray-100 p-4" cdkDropListGroup>
       <!-- Left Side: Form Design Area -->
       <div class="flex-1 flex flex-col">
         <div class="bg-white rounded-lg shadow-md p-6 flex-1 overflow-auto">
           <h2 class="text-2xl font-bold text-gray-800 mb-4">Form Design Area</h2>
           
           <!-- Form Configuration -->
-          <div class="bg-gray-50 p-4 rounded-lg mb-4 space-y-3">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Form Title</label>
-              <input 
-                type="text"
-                [(ngModel)]="formConfig.title"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Form Code</label>
-              <input 
-                type="text"
-                [(ngModel)]="formConfig.formCode"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Layout</label>
-              <select 
-                [(ngModel)]="formConfig.layout"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                <option value="vertical">Vertical</option>
-                <option value="horizontal">Horizontal</option>
-                <option value="grid">Grid</option>
-              </select>
+          <div class="bg-gray-50 p-4 rounded-lg mb-4">
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Form Title</label>
+                <input 
+                  type="text"
+                  [(ngModel)]="formConfig.title"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Form Layout</label>
+                <select 
+                  [(ngModel)]="formConfig.layout"
+                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                  <option value="vertical">Vertical</option>
+                  <option value="horizontal">Horizontal</option>
+                  <option value="grid">Grid</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -72,11 +68,8 @@ interface FormSection {
             cdkDropList 
             id="formDropZone"
             [cdkDropListData]="designedFields"
-            [cdkDropListConnectedTo]="['controlsList']"
             cdkDropListSortingDisabled
             (cdkDropListDropped)="drop($event)"
-            (cdkDragMoved)="dragMoved($event)"
-            [cdkDropListDisabled]="false"
             class="bg-blue-50 border-2 border-dashed border-blue-300 rounded-lg p-6 min-h-96 relative transition-all duration-200">
             
             <div *ngIf="designedFields.length === 0" class="text-center text-gray-500 py-12 pointer-events-none">
@@ -139,11 +132,8 @@ interface FormSection {
                     cdkDropList
                     [id]="'section_' + field.id"
                     [cdkDropListData]="field.children"
-                    [cdkDropListConnectedTo]="['controlsList']"
-                    [cdkDropListDisabled]="false"
                     cdkDropListSortingDisabled
                     (cdkDropListDropped)="drop($event)"
-                    (cdkDragMoved)="dragMoved($event)"
                     class="border-2 border-dashed border-purple-300 rounded-lg p-4 min-h-32 bg-white transition-all">
                     
                     <div *ngIf="!field.children || field.children.length === 0" class="text-center text-gray-400 py-6">
@@ -200,9 +190,7 @@ interface FormSection {
           <div 
             cdkDropList
             id="controlsList"
-            [cdkDropListConnectedTo]="['formDropZone']"
-            [cdkDropListSortingDisabled]="true"
-            (cdkDragMoved)="dragMoved($event)"
+            cdkDropListSortingDisabled
             class="space-y-4">
             <div>
               <h3 class="text-sm font-semibold text-gray-700 mb-2">Input Fields</h3>
@@ -211,6 +199,8 @@ interface FormSection {
                   *ngFor="let control of availableControls.textFields"
                   cdkDrag
                   [cdkDragData]="control"
+                  (cdkDragStarted)="onDragStarted(control)"
+                  (cdkDragMoved)="dragMoved($event)"
                   class="p-3 bg-blue-100 border border-blue-300 rounded-lg cursor-move hover:bg-blue-200 transition"
                   [cdkDragPreviewClass]="'cdk-drag-preview-custom'">
    
@@ -228,6 +218,8 @@ interface FormSection {
                   *ngFor="let control of availableControls.selectionFields"
                   cdkDrag
                   [cdkDragData]="control"
+                  (cdkDragStarted)="onDragStarted(control)"
+                  (cdkDragMoved)="dragMoved($event)"
                   class="p-3 bg-green-100 border border-green-300 rounded-lg cursor-move hover:bg-green-200 transition"
                   [cdkDragPreviewClass]="'cdk-drag-preview-custom'">
                  
@@ -245,6 +237,8 @@ interface FormSection {
                   *ngFor="let control of availableControls.otherFields"
                   cdkDrag
                   [cdkDragData]="control"
+                  (cdkDragStarted)="onDragStarted(control)"
+                  (cdkDragMoved)="dragMoved($event)"
                   class="p-3 bg-purple-100 border border-purple-300 rounded-lg cursor-move hover:bg-purple-200 transition"
                   [cdkDragPreviewClass]="'cdk-drag-preview-custom'">
                   
@@ -469,7 +463,13 @@ export class FormBuilderDragDropComponent implements OnInit {
     ]
   };
 
-  constructor(private fb: FormBuilder, private cdr: ChangeDetectorRef, @Inject(DOCUMENT) private document: Document) {
+  currentDragControl: any = null;
+
+  onDragStarted(control: any) {
+    this.currentDragControl = control;
+  }
+
+  constructor(private fb: FormBuilder, private cdr: ChangeDetectorRef, @Inject(DOCUMENT) private document: Document, private toastr: ToastrNotificationService) {
   }
 
   ngOnInit() {
@@ -520,28 +520,25 @@ export class FormBuilderDragDropComponent implements OnInit {
   }
 
   drop(event: CdkDragDrop<any>) {
-    if (!this.dropActionTodo) return;
-
-    const draggedControl = event.item?.data;
-    const draggedItemId = `field_${Date.now()}`; // New field ID
-    const parentContainerId = event.previousContainer.id;
-
-    console.log(
-      '\nDropping\n[' + draggedControl?.label + '] from [' + parentContainerId + ']',
-      '\nAction: [' + this.dropActionTodo.action + ']',
-      '\nTarget: [' + (this.dropActionTodo.targetId || 'end-of-list') + ']');
-
-    if (!draggedControl || !draggedControl.type) {
-      console.error('Invalid control data:', draggedControl);
+    // Use cdkDragData first, fall back to the tracked drag control
+    const draggedControl = (event.item?.data && event.item.data.type) ? event.item.data : this.currentDragControl;
+    this.currentDragControl = null;
+    if (!draggedControl?.type) {
+      this.clearDragInfo(true);
+      return;
+    }
+    // Ignore drops coming from the form zone back to itself or to controlsList
+    if (event.container.id === 'controlsList') {
       this.clearDragInfo(true);
       return;
     }
 
-    // Create new field
+    const containerId: string = event.container.id;
+    const ts = Date.now();
     const newField: FormField = {
-      id: draggedItemId,
+      id: `field_${ts}`,
       type: draggedControl.type,
-      name: `field_${Date.now()}`,
+      name: `field_${ts}`,
       label: draggedControl.label || draggedControl.type,
       required: false
     };
@@ -550,80 +547,60 @@ export class FormBuilderDragDropComponent implements OnInit {
       newField.children = [];
       this.expandedSections.add(newField.id);
     }
+    if (draggedControl.options?.length) newField.options = [...draggedControl.options];
+    if (draggedControl.min !== undefined) newField.min = draggedControl.min;
+    if (draggedControl.max !== undefined) newField.max = draggedControl.max;
+    if (draggedControl.multiple) newField.multiple = draggedControl.multiple;
 
-    if (draggedControl.options && draggedControl.options.length > 0) {
-      newField.options = [...draggedControl.options];
-    }
-    if (draggedControl.min !== undefined) {
-      newField.min = draggedControl.min;
-    }
-    if (draggedControl.max !== undefined) {
-      newField.max = draggedControl.max;
-    }
-    if (draggedControl.multiple) {
-      newField.multiple = draggedControl.multiple;
-    }
-
-    // Determine target container
-    let targetContainer: FormField[] | undefined = this.designedFields;
-    
-    if (this.dropActionTodo.targetId) {
-      // Find the parent container for nested placement
-      const targetListId = this.getParentContainerId(this.dropActionTodo.targetId, this.designedFields, 'main');
-      targetContainer = targetListId !== 'main' && targetListId ? this.fieldLookup[targetListId]?.children : this.designedFields;
-    }
-    
-    if (!targetContainer) {
-      console.error('Target container not found');
-      this.clearDragInfo(true);
-      return;
-    }
-
-    // Handle the drop action
-    if (this.dropActionTodo.action === 'append' || !this.dropActionTodo.targetId) {
-      // Append to end of container
-      targetContainer.push(newField);
-      console.log('✓ Appended to end of list');
+    if (containerId.startsWith('section_')) {
+      // Dropped directly into a section drop zone — always add to that section
+      const sectionFieldId = containerId.replace('section_', '');
+      const section = this.findFieldById(sectionFieldId, this.designedFields);
+      if (section?.type === 'section') {
+        if (!section.children) section.children = [];
+        section.children.push(newField);
+        console.log(`✓ Dropped inside section: ${section.label}`);
+      }
     } else {
-      const targetField = this.fieldLookup[this.dropActionTodo.targetId];
-      const targetIndex = targetContainer.findIndex(c => c.id === this.dropActionTodo.targetId);
-
-      switch (this.dropActionTodo.action) {
-        case 'before':
-          if (targetIndex >= 0) {
-            targetContainer.splice(targetIndex, 0, newField);
-            console.log('✓ Inserted before target');
-          }
-          break;
-        case 'after':
-          if (targetIndex >= 0) {
-            targetContainer.splice(targetIndex + 1, 0, newField);
-            console.log('✓ Inserted after target');
-          }
-          break;
-        case 'inside':
-          if (targetField) {
-            if (!targetField.children) {
-              targetField.children = [];
-            }
-            targetField.children.push(newField);
-            this.expandedSections.add(targetField.id);
-            console.log('✓ Inserted inside target section');
-          }
-          break;
+      // Dropped on main form zone — use pointer-based positioning
+      if (this.dropActionTodo?.action === 'inside' && this.dropActionTodo?.targetId) {
+        const targetField = this.findFieldById(this.dropActionTodo.targetId, this.designedFields);
+        if (targetField?.type === 'section') {
+          // Hovering over middle of a section — drop inside it
+          if (!targetField.children) targetField.children = [];
+          targetField.children.push(newField);
+          this.expandedSections.add(targetField.id);
+          console.log(`✓ Dropped inside section via hover: ${targetField.label}`);
+        } else {
+          this.designedFields.push(newField);
+        }
+      } else if (this.dropActionTodo?.action === 'before' && this.dropActionTodo?.targetId) {
+        const idx = this.designedFields.findIndex(f => f.id === this.dropActionTodo.targetId);
+        if (idx >= 0) this.designedFields.splice(idx, 0, newField);
+        else this.designedFields.push(newField);
+      } else if (this.dropActionTodo?.action === 'after' && this.dropActionTodo?.targetId) {
+        const idx = this.designedFields.findIndex(f => f.id === this.dropActionTodo.targetId);
+        if (idx >= 0) this.designedFields.splice(idx + 1, 0, newField);
+        else this.designedFields.push(newField);
+      } else {
+        this.designedFields.push(newField);
       }
     }
 
-    // Update lookup
     this.fieldLookup[newField.id] = newField;
-    if (newField.children) {
-      newField.children.forEach(child => {
-        this.fieldLookup[child.id] = child;
-      });
-    }
-
-    this.cdr.markForCheck();
+    this.cdr.detectChanges();
     this.clearDragInfo(true);
+  }
+
+  findFieldById(id: string, fields: FormField[]): FormField | null {
+    for (const field of fields) {
+      if (field.id === id) return field;
+      if (field.children) {
+        const found = this.findFieldById(id, field.children);
+        if (found) return found;
+      }
+    }
+    return null;
   }
 
   getParentContainerId(id: string, fieldsToSearch: FormField[], parentId: string): string | null {
@@ -761,9 +738,9 @@ export class FormBuilderDragDropComponent implements OnInit {
   copyToClipboard() {
     const jsonString = JSON.stringify(this.generatedJSON, null, 2);
     navigator.clipboard.writeText(jsonString).then(() => {
-      alert('JSON copied to clipboard!');
+      this.toastr.showSuccess('JSON copied to clipboard!');
     }).catch(() => {
-      alert('Failed to copy to clipboard');
+      this.toastr.showError('Failed to copy to clipboard');
     });
   }
 

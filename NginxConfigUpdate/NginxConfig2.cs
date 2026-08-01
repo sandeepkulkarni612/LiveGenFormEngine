@@ -10,9 +10,12 @@
     # HTTP SERVER (port 80) — Redirect to HTTPS:443
     # ------------------------------------
     server {
-        listen       80;
-        server_name  livegenformengine.com www.livegenformengine.com;
-
+    
+        listen 80;
+        listen [::]:80;
+    
+        server_name livegenformengine.com www.livegenformengine.com;
+    
         return 301 https://$host$request_uri;
     }
 	# ------------------------------------
@@ -23,8 +26,11 @@
         http2 on;
         server_name livegenformengine.com www.livegenformengine.com;
 
-        ssl_certificate     ""F:/LiveGenFormEngineServer/nginx-1.29.1/certs/livegenformengine.com-chain.pem"";
-        ssl_certificate_key ""F:/LiveGenFormEngineServer/nginx-1.29.1/certs/livegenformengine.com-key.pem"";
+        client_max_body_size 1000M;
+        client_body_buffer_size 100M;
+
+        ssl_certificate     ""/etc/nginx/ssl/cloudflare.crt"";
+        ssl_certificate_key ""/etc/nginx/ssl/cloudflare.key"";
 
         ssl_session_cache    shared:SSL:10m;
         ssl_session_timeout  10m;
@@ -32,7 +38,7 @@
         ssl_ciphers          HIGH:!aNULL:!MD5;
         ssl_prefer_server_ciphers on;
 
-        root   F:/LiveGenFormEngineServer/nginx-1.29.1/html/ClientApplicationV3/browser/;
+        root   /var/www/html;
         index  index.html index.htm;
 
         location /api/ {
@@ -40,8 +46,7 @@
             if ($http_origin ~* ""^https://(www\\.)?livegenformengine\\.com$"") {
                 set $cors_origin $http_origin;
             }
-            proxy_pass         https://dotnet_api;
-            proxy_ssl_verify   off;
+            proxy_pass         http://dotnet_api;
             proxy_http_version 1.1;
             client_max_body_size 1000M;
             client_body_buffer_size 100M;
@@ -69,12 +74,6 @@
                 return 204;
             }
 
-            error_page 502 503 504 /api-fallback.html;
-        }
-
-        location = /api-fallback.html {
-            root F:/LiveGenFormEngineServer/nginx-1.29.1/html/ClientApplicationV3/browser/;
-            internal;
         }
 
         location / {
@@ -83,7 +82,7 @@
 
         error_page 500 502 503 504 /50x.html;
         location = /50x.html {
-            root ""F:/LiveGenFormEngineServer/nginx-1.29.1/html/ClientApplicationV3/browser/"";
+            root ""/var/www/html"";
         }
     }
 	
@@ -95,8 +94,11 @@
         http2 on;
         server_name  livegenformengine.com www.livegenformengine.com;
 
-        ssl_certificate     ""F:/LiveGenFormEngineServer/nginx-1.29.1/certs/livegenformengine.com-chain.pem"";
-        ssl_certificate_key ""F:/LiveGenFormEngineServer/nginx-1.29.1/certs/livegenformengine.com-key.pem"";
+        client_max_body_size 1000M;
+        client_body_buffer_size 100M;
+
+        ssl_certificate     ""/etc/nginx/ssl/cloudflare.crt"";
+        ssl_certificate_key ""/etc/nginx/ssl/cloudflare.key"";
 
         ssl_session_cache    shared:SSL:10m;
         ssl_session_timeout  10m;
@@ -107,7 +109,7 @@
         # -------------------------
         # Angular Frontend
         # -------------------------
-        root   F:/LiveGenFormEngineServer/nginx-1.29.1/html/ClientApplicationV3/browser/;  # Angular build output (dist/browser)
+        root   /var/www/html;  # Angular build output on Ubuntu
         index  index.html;                                                                # Default index file
 
         # -------------------------
@@ -118,12 +120,11 @@
             if ($http_origin ~* ""^https://(www\\.)?livegenformengine\\.com$"") {
                 set $cors_origin $http_origin;
             }
-            proxy_pass         https://dotnet_api;   # Forward all /api requests to the backend API (upstream dotnet_api)
-            proxy_ssl_verify   off;                  # Disable SSL certificate verification (useful for self-signed certs)
+            proxy_pass         http://dotnet_api;    # Forward all /api requests to the backend API (upstream dotnet_api)
             proxy_http_version 1.1;                  # Use HTTP/1.1 for upstream (supports keep-alive & WebSockets)
 
             # Upload handling
-            client_max_body_size 100M;               # Allow uploads up to 100 MB
+            client_max_body_size 1000M;              # Allow uploads up to 1000 MB
             client_body_buffer_size 10M;             # Allocate 10 MB buffer for request body
             proxy_request_buffering off;             # Disable request buffering (send request body immediately)
             proxy_buffering off;                     # Disable response buffering (stream API responses directly)
@@ -158,14 +159,6 @@
                 return 204;                                           # Respond with 204 No Content
             }
 
-            # API error fallback page if backend is down
-            error_page 502 503 504 /api-fallback.html;  # Serve fallback page for API errors
-        }
-
-        # Serve API fallback page if backend is unavailable
-        location = /api-fallback.html {
-            root F:/LiveGenFormEngineServer/nginx-1.29.1/html/ClientApplicationV3/browser/;  # Path to fallback HTML file
-            internal;  # Prevent direct access; only served via error_page directive
         }
 
         # -------------------------

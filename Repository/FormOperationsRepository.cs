@@ -1,14 +1,17 @@
-﻿using LiveGenFormEngineServer.Connections;
+﻿using LiveGenFormEngineServer.Background_Workers;
+using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
 using LiveGenFormEngineServer.UtilityHelper;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Npgsql;
 using NpgsqlTypes;
 using System.Data;
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace LiveGenFormEngineServer.Repository
 {
@@ -21,12 +24,20 @@ namespace LiveGenFormEngineServer.Repository
         PdfGenerationService pdfGenerationService;
         private IHeaderTokenValidationService _headerTokenValidationService;
         private readonly PostgreSqlDataTypeHelper _pgTypeHelper;
+        private readonly FormFieldOptionResolverService _optionResolver;
+        private readonly INotificationRepository _notificationRepository;
+        private readonly WebSocketService _webSocketService;
+        private readonly JwtTokenGenerationService _jwtTokenGenerationService;
         string errorMessage = "";
         bool prod = false;
 
         public FormOperationsRepository(SqlConnectionService sqlConnectionService, PdfGenerationService pdfGenerationService,
                             IHeaderTokenValidationService headerTokenValidationService, DataConversionHelper dataConversionHelper,
-                            PgSqlQueryExecutor pgSqlQueryExecutor, PostgreSqlDataTypeHelper pgTypeHelper)
+                            PgSqlQueryExecutor pgSqlQueryExecutor, PostgreSqlDataTypeHelper pgTypeHelper,
+                            FormFieldOptionResolverService optionResolver,
+                            INotificationRepository notificationRepository,
+                            WebSocketService webSocketService,
+                            JwtTokenGenerationService jwtTokenGenerationService)
         {
             _connectionString = sqlConnectionService.GetConnectionString();
             this.pdfGenerationService = pdfGenerationService;
@@ -34,6 +45,10 @@ namespace LiveGenFormEngineServer.Repository
             _dataConversionHelper = dataConversionHelper;
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
             _pgTypeHelper = pgTypeHelper;
+            _optionResolver = optionResolver;
+            _notificationRepository = notificationRepository;
+            _webSocketService = webSocketService;
+            _jwtTokenGenerationService = jwtTokenGenerationService;
         }
 
         public async Task<List<Dictionary<string, object>>> ExecuteOperation(FormOperation formOperation)
@@ -41,18 +56,94 @@ namespace LiveGenFormEngineServer.Repository
             if (formOperation == null)
                 throw new ArgumentNullException(nameof(formOperation));
 
-            formOperation.UserEmail = _headerTokenValidationService.GetUserEmail();
-
             try
             {
+                string userSchema = "";
 
-                // ---------- GET USER ALL Details ----------
-                var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", formOperation.UserEmail);
+                if (!string.IsNullOrWhiteSpace(formOperation.SecretToken))
+                {
+                    var tokenData = _jwtTokenGenerationService.ValidateMobileQrSecrateToken(formOperation.SecretToken);
 
-                if (userDetails == null || userDetails.Count == 0)
-                    return new List<Dictionary<string, object>>();
+                    if (tokenData.ContainsKey("Error") && !string.IsNullOrWhiteSpace(tokenData["Error"]))
+                    {
+                        throw new ArgumentException(tokenData["Error"]);
+                    }
 
-                string userSchema = userDetails[0]["UserSchemaName"]?.ToString();
+                    string tokenQrSecrateKey = tokenData.ContainsKey("QrSecrateKey") ? tokenData["QrSecrateKey"] : string.Empty;
+                    string tokenUserEmail = tokenData.ContainsKey("UserEmail") ? tokenData["UserEmail"] : string.Empty;
+
+                    if (string.IsNullOrWhiteSpace(tokenQrSecrateKey) || string.IsNullOrWhiteSpace(tokenUserEmail))
+                    {
+                        throw new ArgumentException("Invalid secret token payload.");
+                    }
+
+                    string getMobileUserDetails = await _pgSqlQueryExecutor.GetTableColumnSingleValue("MobileUsers", "CreatedBy", "QrSecrateKey", tokenQrSecrateKey);
+
+                    var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", getMobileUserDetails);
+
+                    if (userDetails == null || userDetails.Count == 0)
+                        return new List<Dictionary<string, object>>();
+
+                    userSchema = userDetails[0]["UserSchemaName"]?.ToString();
+                    formOperation.UserEmail = tokenUserEmail;
+                    formOperation.QrSecrateKey = tokenQrSecrateKey;
+                }
+                else if (!string.IsNullOrWhiteSpace(formOperation.QrSecrateKey))
+                {
+                    string getMobileUserDetails = await _pgSqlQueryExecutor.GetTableColumnSingleValue("MobileUsers", "CreatedBy", "QrSecrateKey", formOperation.QrSecrateKey);
+
+                    var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", getMobileUserDetails);
+
+                    if (userDetails == null || userDetails.Count == 0)
+                        return new List<Dictionary<string, object>>();
+
+                    userSchema = userDetails[0]["UserSchemaName"]?.ToString();
+                }
+                else if (formOperation.LicenseCode != null)
+                {
+                    string getMobileUserDetails = await _pgSqlQueryExecutor.GetTableColumnSingleValue("MobileUsers", "CreatedBy", "LicenseCode", formOperation.LicenseCode);
+
+                    var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", getMobileUserDetails);
+
+                    userSchema = userDetails[0]["UserSchemaName"]?.ToString();
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(formOperation.UserEmail))
+                    {
+                        formOperation.UserEmail = _headerTokenValidationService.GetUserEmail();
+                    }
+
+                    if (string.IsNullOrWhiteSpace(formOperation.UserEmail))
+                    {
+                        throw new ArgumentException("UserEmail is required for this operation.");
+                    }
+
+                    // ---------- GET USER ALL Details ----------
+                    var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", formOperation.UserEmail);
+
+                    if (userDetails == null || userDetails.Count == 0)
+                        return new List<Dictionary<string, object>>();
+
+                    userSchema = userDetails[0]["UserSchemaName"]?.ToString();
+
+                   // var excludedActions = new[] { "INSERT", "UPDATE", "DELETE" };
+
+                    var excludedActions = new[] { "SELECT"};
+
+                    //if (formOperation.UserEmail.Contains("livegenformengine") && excludedActions.Contains(formOperation.Action, StringComparer.OrdinalIgnoreCase))
+                    //{
+                    //    formOperation.UserEmail = userDetails[0]["CreatedBy"]?.ToString();
+                    //}
+                   
+
+                   
+                        
+                    
+                        //formOperation.UserEmail = await _pgSqlQueryExecutor.GetTableColumnSingleValue("UserRegistration", "CreatedBy", "Email", formOperation.UserEmail);
+                    
+                }
+
 
                 // ---------- GET Original Table Name ----------
                 if (string.IsNullOrWhiteSpace(userSchema))
@@ -80,7 +171,7 @@ namespace LiveGenFormEngineServer.Repository
                     var list = JsonSerializer.Deserialize<List<JsonElement>>(formOperation.JsonData);
 
                     // Find the columns and parameters check lock exits or not
-                    var checkLock = await _pgSqlQueryExecutor.GetSingleRowValueAsync("FormFieldsInformation", "FormCode", formOperation.FormCode);
+                    var checkLock = await _pgSqlQueryExecutor.GetSingleRowValueAsync("FormGridTableInfo", "FormCode", formOperation.FormCode);
 
                     // Filter locked fields and get unique names
                     var lockedFieldNames = checkLock
@@ -109,29 +200,59 @@ namespace LiveGenFormEngineServer.Repository
 
                         whereConditions.Add($"\"{lockedColumn}\" = @{lockedColumn}");
 
-                        object value = jsonItem.GetProperty("value").ValueKind == JsonValueKind.Null
-                            ? DBNull.Value
-                            : jsonItem.GetProperty("value").ToString();
+                        var valueElement = jsonItem.GetProperty("value");
 
-                        parameters2.Add(new NpgsqlParameter("@" + lockedColumn, value));
+                        if (valueElement.ValueKind == JsonValueKind.Null)
+                        {
+                            parameters2.Add(new NpgsqlParameter("@" + lockedColumn, DBNull.Value));
+                        }
+                        else
+                        {
+                            string fieldDataType = await _pgSqlQueryExecutor.GetSingleColumnValueAsync(
+                                "FormGridTableInfo",
+                                "DataType",
+                                "FormFieldUniqueName",
+                                lockedColumn
+                            );
+
+                            if (fieldDataType != null)
+                            {
+                                var pgResult = _pgTypeHelper.GetPgValueDataType(valueElement.ToString(), fieldDataType);
+                                parameters2.Add(new NpgsqlParameter
+                                {
+                                    ParameterName = "@" + lockedColumn,
+                                    Value = pgResult.Value,
+                                    NpgsqlDbType = pgResult.DbType
+                                });
+                            }
+                            else
+                            {
+                                parameters2.Add(new NpgsqlParameter("@" + lockedColumn, valueElement.ToString()));
+                            }
+                        }
                     }
 
-                    string existsSql = "";
-
-                    if (string.Equals(formOperation.Action, "INSERT", StringComparison.OrdinalIgnoreCase))
+                    // Only perform the duplicate check when all locked fields are present
+                    // in the incoming payload. If none matched (e.g. a partial update that
+                    // only touches a single column), skip the check to avoid an invalid
+                    // WHERE clause and let the operation proceed.
+                    if (whereConditions.Count > 0)
                     {
+                        string existsSql;
 
-                        existsSql = $@"
+                        if (string.Equals(formOperation.Action, "INSERT", StringComparison.OrdinalIgnoreCase))
+                        {
+                            existsSql = $@"
                                             SELECT record_id
                                             FROM {userSchema}.{originalTableName}
                                             WHERE {string.Join(" AND ", whereConditions)}
-                                              AND is_active = TRUE
+                                              AND is_active = TRUE  
                                             LIMIT 1;
                                         ";
-                    }
-                    else if (string.Equals(formOperation.Action, "UPDATE", StringComparison.OrdinalIgnoreCase))
-                    {
-                        existsSql = $@"
+                        }
+                        else
+                        {
+                            existsSql = $@"
                                             SELECT record_id
                                             FROM {userSchema}.{originalTableName}
                                             WHERE {string.Join(" AND ", whereConditions)}
@@ -139,34 +260,32 @@ namespace LiveGenFormEngineServer.Repository
                                               AND record_id <> '{new Guid(formOperation.RecordId)}'
                                             LIMIT 1;
                                         ";
-                    }
+                        }
 
-                    await using var cmdExits = new NpgsqlCommand(existsSql, connection);
+                        await using var cmdExits = new NpgsqlCommand(existsSql, connection);
+                        cmdExits.Parameters.AddRange(parameters2.ToArray());
 
-                    cmdExits.Parameters.AddRange(parameters2.ToArray());
+                        var exitsResult = await cmdExits.ExecuteScalarAsync();
 
-                    var exitsResult = await cmdExits.ExecuteScalarAsync();
-
-                    if (exitsResult != null)
-                    {
-                        var response2 = new List<Dictionary<string, object>>
+                        if (exitsResult != null)
                         {
-                            new Dictionary<string, object>
+                            return new List<Dictionary<string, object>>
                             {
-                                { "totalRowCount", 1 },
+                                new Dictionary<string, object>
                                 {
-                                    "apiData",
-                                    new Dictionary<string, object>
+                                    { "totalRowCount", 1 },
                                     {
-                                        { "Result", "Error" },
-                                        { "ResultMessage", "Record already exists" },
-                                        { "ResultGuid", exitsResult.ToString() }
+                                        "apiData",
+                                        new Dictionary<string, object>
+                                        {
+                                            { "Result", "Error" },
+                                            { "ResultMessage", "Record already exists" },
+                                            { "ResultGuid", exitsResult.ToString() }
+                                        }
                                     }
                                 }
-                            }
-                        };
-
-                        return response2;
+                            };
+                        }
                     }
                 }
 
@@ -176,31 +295,30 @@ namespace LiveGenFormEngineServer.Repository
                     // ---------- GET ALL VISIBLE COLUMN ----------
                     var gridVisibleColumns = await _pgSqlQueryExecutor.GetGridVisibleColumnList(formOperation.UserEmail, formOperation.FormCode);
 
-                    var getJoinedTables = await _pgSqlQueryExecutor.GetJoinedTableList(formOperation.UserEmail, formOperation.FormCode, userSchema);
+                    //var getJoinedTables = await _pgSqlQueryExecutor.GetJoinedTableList(formOperation.UserEmail, formOperation.FormCode, userSchema);
 
                     // IMPORTANT: gridVisibleColumns must be pre-sanitized
                     // Example: "first_name,last_name,email"
                     // NEVER accept raw user input here
                     string safeColumns = gridVisibleColumns;
 
-                    // ---------- COUNT SQL ----------
+                    // ---------- COUNT SQL ---------- created_by = @userEmail       AND
                     string countSql = $@"
                                             SELECT COUNT(id)
                                             FROM {userSchema}.{originalTableName}
-                                            WHERE created_by = @userEmail
-                                              AND CAST(created_at As date) BETWEEN @fromDate AND @toDate
+                                            WHERE  CAST(created_date As date) BETWEEN @fromDate AND @toDate
                                               AND form_code = @formCode AND is_active = true;
                                         ";
 
-                    // ---------- DATA SQL ---------- AND created_at < @toDate + INTERVAL '1 day' , created_at As ""CreatedDate""
+                    // ---------- DATA SQL ---------- {originalTableName}.created_by = @userEmail    AND {safeColumns} , {originalTableName}.created_by AS ""Created By"",                    { safeColumns} , { originalTableName}.created_date AS ""Created Date""
                     string dataSql = $@"
                                            SELECT
-                                               {originalTableName}.record_id AS ""RecordId"", 
-                                               {safeColumns} 
-                                           FROM {userSchema}.{originalTableName} 
-                                           {getJoinedTables}
-                                           WHERE {originalTableName}.created_by = @userEmail
-                                             AND {originalTableName}.created_at >= @fromDate                                             
+                                                {originalTableName}.record_id AS ""RecordId"", 
+                                                {safeColumns},
+                                                {originalTableName}.created_by AS ""Created By"",    
+                                                {originalTableName}.created_date AS ""Created Date""
+                                           FROM {userSchema}.{originalTableName}                                     
+                                           WHERE CAST({originalTableName}.created_date AS date) BETWEEN @fromDate AND @toDate
                                              AND {originalTableName}.form_code = @formCode
                                              AND {originalTableName}.is_active = TRUE
                                            ORDER BY {originalTableName}.id DESC
@@ -288,135 +406,143 @@ namespace LiveGenFormEngineServer.Repository
                                 object fieldValue = reader.GetValue(i).ToString();
                                 string controlType = "";
 
-                                // ---------- Get ControlType with cache ----------
-                                if (fieldName != "RecordId")
-                                {
-                                    controlType = await _pgSqlQueryExecutor.GetSingleColumnValueAsync("FormFieldsInformation", "ControlType", "FormFieldUniqueName", fieldName);
+                                //// ---------- Get ControlType with cache ----------
+                                //if (fieldName != "RecordId")
+                                //{
+                                //    controlType = await _pgSqlQueryExecutor.GetSingleColumnValueAsync("FormFieldsInformation", "ControlType", "FormFieldUniqueName", fieldName);
 
-                                    string checkFieldIsJoinedOrNot = await _pgSqlQueryExecutor.IdentifyJoinColumnNames("FormFieldsInformation", "FormCode", "FormFieldUniqueName", fieldName, formOperation.FormCode);
+                                //    string checkFieldIsJoinedOrNot = await _pgSqlQueryExecutor.IdentifyJoinColumnNames("FormFieldsInformation", "FormCode", "FormFieldUniqueName", fieldName, formOperation.FormCode);
 
-                                    if (checkFieldIsJoinedOrNot == null)
-                                    {
+                                //    if (checkFieldIsJoinedOrNot == null)
+                                //    {
 
-                                        string getJointTableName = await _pgSqlQueryExecutor.GetSingleColumnValueAsync("FormGridableInfo", "JointTableName", "FormFieldUniqueName", fieldName);
+                                //        string getJointTableName = await _pgSqlQueryExecutor.GetSingleColumnValueAsync("FormGridableInfo", "JointTableName", "FormFieldUniqueName", fieldName);
 
-                                        // ---------- Fetch display text ----------
-                                        string sql2 = $@"
-                                            SELECT {fieldName} AS ""DataText""
-                                            FROM {userSchema}.{getJointTableName}
-                                            WHERE id = @id
-                                              AND is_deleted = false;
-                                        ";
+                                //        // ---------- Fetch display text ----------
+                                //        string sql2 = $@"
+                                //            SELECT {fieldName} AS ""DataText""
+                                //            FROM {userSchema}.{getJointTableName}
+                                //            WHERE id = @id
+                                //              AND is_deleted = false;
+                                //        ";
 
-                                        var dropdownOptions = await _pgSqlQueryExecutor.QueryListAsync(sql2,
-                                                                                                        new NpgsqlParameter("@id", fieldValue));
-
-
+                                //        var dropdownOptions = await _pgSqlQueryExecutor.QueryListAsync(sql2,
+                                //                                                                        new NpgsqlParameter("@id", fieldValue));
 
 
 
 
-                                        List<Dictionary<string, string>> textValue = await pdfGenerationService.GetJoinedColumnNameDataTextValue(formOperation.FormCode, fieldName, fieldValue.ToString(), userSchema);
 
-                                        if (textValue != null && textValue.Count > 0)
-                                        {
-                                            rowDict[fieldName] = fieldValue;
 
-                                            string jointColumnName = textValue[0]["JointColumnName"];
+                                //        List<Dictionary<string, string>> textValue = await pdfGenerationService.GetJoinedColumnNameDataTextValue(formOperation.FormCode, fieldName, fieldValue.ToString(), userSchema);
 
-                                            rowDict[jointColumnName] = textValue[0]["DataText"];
+                                //        if (textValue != null && textValue.Count > 0)
+                                //        {
+                                //            rowDict[fieldName] = fieldValue;
 
-                                        }
+                                //            string jointColumnName = textValue[0]["JointColumnName"];
 
-                                        continue;
-                                    }
+                                //            rowDict[jointColumnName] = textValue[0]["DataText"];
 
-                                }
+                                //        }
 
-                                // ---------- DATE ----------
-                                if (controlType == "date-picker" && DateTime.TryParse(fieldValue.ToString(), out DateTime dateOnly))
-                                {
-                                    rowDict[fieldName] = dateOnly.ToString("dd-MM-yyyy");
-                                }
+                                //        continue;
+                                //    }
 
-                                // ---------- DATETIME ----------
-                                else if (controlType == "mat-date-picker" || fieldName == "CreatedAt")
-                                {
-                                    if (DateTime.TryParse(fieldValue.ToString(), out DateTime dateTime))
-                                    {
-                                        rowDict[fieldName] = dateTime.ToString("dd-MM-yyyy hh:mm:ss tt");
-                                    }
-                                }
+                                //}
 
-                                // ---------- TIME ----------
-                                else if (controlType == "time-picker" && DateTime.TryParse(fieldValue.ToString(), out DateTime time))
-                                {
-                                    rowDict[fieldName] = time.ToString("hh:mm:ss tt");
-                                }
+                                //// ---------- DATE ----------
+                                //if (controlType == "date-picker" && DateTime.TryParse(fieldValue.ToString(), out DateTime dateOnly))
+                                //{
+                                //    rowDict[fieldName] = dateOnly.ToString("dd-MM-yyyy");
+                                //}
 
-                                // ---------- CHECKBOX ----------
-                                else if (controlType == "mat-checkbox")
-                                {
-                                    rowDict[fieldName] = bool.TryParse(fieldValue.ToString(), out bool isChecked) ? (isChecked ? "Yes" : "No") : "No";
-                                }
+                                //// ---------- DATETIME ----------
+                                //else if (controlType == "mat-date-picker" || fieldName == "CreatedAt")
+                                //{
+                                //    if (DateTime.TryParse(fieldValue.ToString(), out DateTime dateTime))
+                                //    {
+                                //        rowDict[fieldName] = dateTime.ToString("dd-MM-yyyy hh:mm:ss tt");
+                                //    }
+                                //}
 
-                                // ---------- Mat Radio Button ----------
-                                else if (controlType == "mat-radio-button" && long.TryParse(fieldValue.ToString(), out _))
-                                {
+                                //// ---------- TIME ----------
+                                //else if (controlType == "time-picker" && DateTime.TryParse(fieldValue.ToString(), out DateTime time))
+                                //{
+                                //    rowDict[fieldName] = time.ToString("hh:mm:ss tt");
+                                //}
 
-                                    //List<Dictionary<string, string>> textValue = await pdfGenerationService.GetJoinedColumnNameDataTextValue(formOperation.FormCode, fieldName, fieldValue.ToString(), userSchema);
+                                //// ---------- CHECKBOX ----------
+                                //else if (controlType == "mat-checkbox")
+                                //{
+                                //    rowDict[fieldName] = bool.TryParse(fieldValue.ToString(), out bool isChecked) ? (isChecked ? "Yes" : "No") : "No";
+                                //}
 
-                                    //if (textValue != null && textValue.Count > 0)
-                                    //{
-                                        rowDict[fieldName] = fieldValue;
+                                //// ---------- Mat Radio Button ----------
+                                //else if (controlType == "mat-radio-button" && long.TryParse(fieldValue.ToString(), out _))
+                                //{
 
-                                    //    string jointColumnName = textValue[0]["JointColumnName"];
+                                //    //List<Dictionary<string, string>> textValue = await pdfGenerationService.GetJoinedColumnNameDataTextValue(formOperation.FormCode, fieldName, fieldValue.ToString(), userSchema);
 
-                                      //  rowDict[jointColumnName] = textValue[0]["DataText"];
+                                //    //if (textValue != null && textValue.Count > 0)
+                                //    //{
+                                //        rowDict[fieldName] = fieldValue;
 
-                                   // }
-                                }
+                                //    //    string jointColumnName = textValue[0]["JointColumnName"];
 
-                                // ---------- Mat Select ----------
-                                else if (controlType == "mat-select" && long.TryParse(fieldValue.ToString(), out _))
-                                {
-                                    //List<Dictionary<string, string>> textValue = await pdfGenerationService.GetJoinedColumnNameDataTextValue(formOperation.FormCode, fieldName, fieldValue.ToString(), userSchema);
+                                //      //  rowDict[jointColumnName] = textValue[0]["DataText"];
 
-                                    //if (textValue != null && textValue.Count > 0)
-                                    //{
-                                        rowDict[fieldName] = fieldValue;
+                                //   // }
+                                //}
 
-                                    //    string jointColumnName = textValue[0]["JointColumnName"];
+                                //// ---------- Mat Select ----------
+                                //else if (controlType == "mat-select" && long.TryParse(fieldValue.ToString(), out _))
+                                //{
+                                //    //List<Dictionary<string, string>> textValue = await pdfGenerationService.GetJoinedColumnNameDataTextValue(formOperation.FormCode, fieldName, fieldValue.ToString(), userSchema);
 
-                                      //  rowDict[jointColumnName] = textValue[0]["DataText"];
+                                //    //if (textValue != null && textValue.Count > 0)
+                                //    //{
+                                //        rowDict[fieldName] = fieldValue;
 
-                                    //}
-                                }
-                                // ---------- Multiple CHECKBOX List ----------
-                                else if (controlType == "mat-checkbox-list" && Guid.TryParse(fieldValue.ToString(), out _))
-                                {
-                                    //List<Dictionary<string, string>> textValue = await pdfGenerationService.GetMulitpleCheckBoxDataTextByRecordId(formOperation.FormCode, fieldName, fieldValue.ToString(), userSchema);
+                                //    //    string jointColumnName = textValue[0]["JointColumnName"];
 
-                                    //if (textValue != null && textValue.Count > 0)
-                                    //{
-                                        rowDict[fieldName] = fieldValue;
+                                //      //  rowDict[jointColumnName] = textValue[0]["DataText"];
 
-                                    //    string jointColumnName = textValue[0]["JointColumnName"];
+                                //    //}
+                                //}
+                                //// ---------- Multiple CHECKBOX List ----------
+                                //else if (controlType == "mat-checkbox-list" && Guid.TryParse(fieldValue.ToString(), out _))
+                                //{
+                                //    //List<Dictionary<string, string>> textValue = await pdfGenerationService.GetMulitpleCheckBoxDataTextByRecordId(formOperation.FormCode, fieldName, fieldValue.ToString(), userSchema);
 
-                                     //   rowDict[jointColumnName] = textValue[0]["DataText"];
+                                //    //if (textValue != null && textValue.Count > 0)
+                                //    //{
+                                //        rowDict[fieldName] = fieldValue;
 
-                                   // }
-                                }
-                                // ---------- DEFAULT ----------
-                                else
-                                {
-                                    rowDict[fieldName] = string.IsNullOrEmpty(fieldValue.ToString()) ? null : fieldValue;
-                                }
+                                //    //    string jointColumnName = textValue[0]["JointColumnName"];
+
+                                //     //   rowDict[jointColumnName] = textValue[0]["DataText"];
+
+                                //   // }
+                                //}
+                                //// ---------- DEFAULT ----------
+                                //else
+                                //{
+                                rowDict[fieldName] = string.IsNullOrEmpty(fieldValue.ToString()) ? null : fieldValue;
+                                //}
                             }
 
                             result.Add(rowDict);
                         }
                     }
+                    // For Multi select
+                    await ApplyMultiSelectDisplayValuesAsync(result, formOperation.FormCode, userSchema);
+
+                    // For Dropdown / Radio
+                    await ApplySelectDisplayValuesAsync(result, formOperation.FormCode);
+
+                    // For Checkbox / Toggle
+                    await ApplyBooleanDisplayValuesAsync(result, formOperation.FormCode);
 
                     // ---------- RESPONSE ----------
                     return new List<Dictionary<string, object>>
@@ -435,9 +561,8 @@ namespace LiveGenFormEngineServer.Repository
                     string sql = $@"
                                        SELECT record_id, *
                                        FROM {userSchema}.{originalTableName}
-                                       WHERE created_by = @userEmail
-                                         
-                                         AND form_code = @formCode
+                                       WHERE                                          
+                                          form_code = @formCode
                                          AND record_id = @recordId;
                                    ";
 
@@ -447,17 +572,17 @@ namespace LiveGenFormEngineServer.Repository
                     await connection.OpenAsync();
                     await using var cmd = new NpgsqlCommand(sql, connection);
 
-                    // ---------- PARAMETERS ---------- AND CAST(created_at AS DATE) BETWEEN @fromDate AND @toDate
+                    // ---------- PARAMETERS ---------- AND CAST(created_at AS DATE) BETWEEN @fromDate AND @toDate created_by = @userEmail AND
                     cmd.Parameters.AddRange(new[]
                                     {
                                         new NpgsqlParameter("@formCode", NpgsqlDbType.Text)
                                         {
                                             Value = formOperation.FormCode
                                         },
-                                        new NpgsqlParameter("@userEmail", NpgsqlDbType.Text)
-                                        {
-                                            Value = formOperation.UserEmail
-                                        },
+                                        //new NpgsqlParameter("@userEmail", NpgsqlDbType.Text)
+                                        //{
+                                        //    Value = formOperation.UserEmail
+                                        //},
                                         //new NpgsqlParameter("@fromDate", NpgsqlDbType.Date)
                                         //{
                                         //    Value = DateTime.Parse(formOperation.FromDate).Date
@@ -515,36 +640,54 @@ namespace LiveGenFormEngineServer.Repository
 
                     var list = JsonSerializer.Deserialize<List<JsonElement>>(formOperation.JsonData);
 
+                    // ---------- BULK-LOAD field metadata in ONE query (avoids N×2 per-field round-trips) ----------
+                    var fieldMetaRows = await _pgSqlQueryExecutor.QueryListAsync(
+                        @"SELECT form_field_unique_name, data_type, control_type
+                          FROM livegen.form_grid_table_info
+                          WHERE form_code = @formCode AND is_delete = false",
+                        new NpgsqlParameter("@formCode", formOperation.FormCode));
+
+                    var fieldMeta = fieldMetaRows.ToDictionary(
+                        r => r["FormFieldUniqueName"]?.ToString() ?? "",
+                        r => (DataType: r["DataType"]?.ToString(), ControlType: r["ControlType"]?.ToString()),
+                        StringComparer.OrdinalIgnoreCase);
+
                     foreach (var item in list)
                     {
                         string column = item.GetProperty("key").GetString();
 
-                        // Get DB field data type (cached version is recommended)
-                        string fieldDataType = await _pgSqlQueryExecutor.GetSingleColumnValueAsync(
-                            "FormFieldsInformation",
-                            "FieldDataType",
-                            "FormFieldUniqueName",
-                            column
-                        );
+                        // Resolve from pre-loaded dictionary — no extra DB round-trip
+                        var fieldDataType = fieldMeta.TryGetValue(column ?? "", out var m1) ? m1.DataType : null;
+                        var fieldControlType = fieldMeta.TryGetValue(column ?? "", out var m2) ? m2.ControlType : null;
 
-                        object value = DBNull.Value;
-                        var pgResult = _pgTypeHelper.GetPgValueDataType(item.GetProperty("value").ToString(), fieldDataType);
-
-                        cmd.Parameters.Add(new NpgsqlParameter
+                        if (fieldDataType != null)
                         {
-                            ParameterName = $"@{column}",
-                            Value = pgResult.Value,
-                            NpgsqlDbType = pgResult.DbType
-                        });
 
+                            var pgResult = _pgTypeHelper.GetPgValueDataType(item.GetProperty("value").ToString(), fieldDataType);
+                            if (fieldControlType == "time")
+                            {
+                                TimeSpan birthTime = DateTime.Parse(pgResult.Value.ToString()).TimeOfDay;
 
-                        columns.Add(column);
-                        parameters.Add("@" + column);
+                                cmd.Parameters.Add(new NpgsqlParameter
+                                {
+                                    ParameterName = $"@{column}",
+                                    Value = birthTime,
+                                    NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Time
+                                });
+                            }
+                            else
+                            {
+                                cmd.Parameters.Add(new NpgsqlParameter
+                                {
+                                    ParameterName = $"@{column}",
+                                    Value = pgResult.Value,
+                                    NpgsqlDbType = pgResult.DbType
+                                });
+                            }
 
-                        cmd.Parameters.Add(new NpgsqlParameter("@" + column, pgResult)
-                        {
-                            Value = value
-                        });
+                            columns.Add(column.ToLower());
+                            parameters.Add("@" + column);
+                        }
                     }
 
 
@@ -553,7 +696,7 @@ namespace LiveGenFormEngineServer.Repository
                     columns.Add("created_by");
                     parameters.Add("@createdBy");
 
-                    columns.Add("created_at");
+                    columns.Add("created_date");
                     parameters.Add("NOW()");
 
                     columns.Add("form_code");
@@ -579,6 +722,28 @@ namespace LiveGenFormEngineServer.Repository
                     });
                     cmd.Parameters.AddWithValue("@isActive", true);
 
+                    bool hasJsonDataColumn = false;
+                    await using (var hasJsonColCmd = new NpgsqlCommand(@"
+                            SELECT EXISTS (
+                                SELECT 1
+                                FROM information_schema.columns
+                                WHERE table_schema = @schema
+                                  AND table_name = @table
+                                  AND column_name = 'json_data'
+                            );", connection))
+                    {
+                        hasJsonColCmd.Parameters.AddWithValue("@schema", userSchema);
+                        hasJsonColCmd.Parameters.AddWithValue("@table", originalTableName.ToLower());
+                        hasJsonDataColumn = Convert.ToBoolean(await hasJsonColCmd.ExecuteScalarAsync());
+                    }
+
+                    if (hasJsonDataColumn && !string.IsNullOrWhiteSpace(formOperation.FullJsonData))
+                    {
+                        columns.Add("json_data");
+                        parameters.Add("@fullJsonData");
+                        cmd.Parameters.Add("@fullJsonData", NpgsqlDbType.Jsonb).Value = formOperation.FullJsonData;
+                    }
+
                     // ---------- INSERT SQL ----------
                     cmd.CommandText = $@"
                                             INSERT INTO {userSchema}.{originalTableName}
@@ -595,15 +760,17 @@ namespace LiveGenFormEngineServer.Repository
 
                     try
                     {
-                        string sql = @" SELECT form_field_unique_name FROM livegen.form_fields_information                 
+                        string sql = @" SELECT form_field_unique_name FROM livegen.form_grid_table_info                 
                                         WHERE form_code = @formCode
                                         AND is_delete = false
                                         AND control_type IN (
                                             'file',
-                                            'photoWithComment',
-                                            'documentWithExpiration',
-                                            'documentWithExpirationAndRemarkNote',
-                                            'mat-checkbox-list'
+                                            'photowithcomment',
+                                            'documentwithexpiration',
+                                            'documentwithexpirationandremarknote',
+                                            'multiselect',
+                                            'webcamphoto',
+                                            'imageannotation'
                                         );
                         ";
 
@@ -617,22 +784,64 @@ namespace LiveGenFormEngineServer.Repository
                             try
                             {
 
-                                string column = getFileControlList[0]["FormFieldUniqueName"]?.ToString();
+                                foreach (var item in getFileControlList)
+                                {
+                                    string column = item["FormFieldUniqueName"]?.ToString();
 
-                                string getTempRecordIdOfDocuments = @" SELECT {originalTableName}.{column} AS data_text FROM {userSchema}.{originalTableName}
+                                    // Reuse pre-loaded metadata — no extra DB round-trip
+                                    string? getControType = fieldMeta.TryGetValue(column ?? "", out var fmInsert) ? fmInsert.ControlType : null;
+
+                                    if (getControType == "multiselect")
+                                    {
+
+                                        string updateTempRecordIdOfDocuments = $@"
+                                                            UPDATE {userSchema}.{originalTableName}
+                                                            SET {column} = @new_value
+                                                            WHERE record_id = @record_id
+                                                              AND is_active = true;";
+
+                                        var rowsAffected = await _pgSqlQueryExecutor.ExecuteAsync(
+                                            updateTempRecordIdOfDocuments,
+                                            new NpgsqlParameter("@new_value", insertedRecordId), // put your new value here
+                                            new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString()))
+                                        );
+
+                                    }
+                                    else
+                                    {
+                                        string getTempRecordIdOfDocuments = $@" SELECT {originalTableName}.{column} AS data_text FROM {userSchema}.{originalTableName}
                                                                      where record_id = @record_id and is_active = true";
 
-                                var getUploadTimeRecordId = await _pgSqlQueryExecutor.QueryListAsync(getTempRecordIdOfDocuments, new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString())));
+                                        var getUploadTimeRecordId = await _pgSqlQueryExecutor.QueryListAsync(getTempRecordIdOfDocuments, new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString())));
 
-                                string updateInsertedRecordIdInDocumentsTable = @" UPDATE livegen.form_document_details SET record_id_for_table_join = @record_id 
-                                                                                  where record_id_for_table_join = @record_id_for_table_join and is_active = true";
 
-                                string joinRecordId = getUploadTimeRecordId[0]["DataText"].ToString();
+                                        string updateInsertedRecordIdInDocumentsTable = @" UPDATE livegen.form_document_details SET record_id_for_table_join = @record_id 
+                                                                                  where form_code = @form_code and file_upload_column_name = @file_upload_column_name and user_email = @user_email and record_id_for_table_join = @record_id_for_table_join and is_active = true";
 
-                                var updatedRecordIdInFormDocumentTable = await _pgSqlQueryExecutor.QueryListAsync(updateInsertedRecordIdInDocumentsTable,
-                                                                                                           new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString())),
-                                                                                                           new NpgsqlParameter("@record_id_for_table_join", new Guid(joinRecordId.ToString())));
+                                        string joinRecordId = getUploadTimeRecordId[0]["DataText"].ToString();
 
+                                        var updatedRecordIdInFormDocumentTable = await _pgSqlQueryExecutor.ExecuteAsync(updateInsertedRecordIdInDocumentsTable,
+                                                                                                                   new NpgsqlParameter("@form_code", formOperation.FormCode),
+                                                                                                                   new NpgsqlParameter("@user_email", formOperation.UserEmail),
+                                                                                                                   new NpgsqlParameter("@file_upload_column_name", column),
+                                                                                                                   new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString())),
+                                                                                                                   new NpgsqlParameter("@record_id_for_table_join", new Guid(joinRecordId.ToString())));
+
+                                        // If a notification was created with the old temp UUID before the form was saved,
+                                        // update it now so the notification correctly points to the permanent record.
+                                        string updateNotificationsWithPermanentRecordId = @"UPDATE livegen.notifications
+                                                                                              SET reference_table_record_id = @new_record_id
+                                                                                              WHERE reference_table_record_id = @old_record_id
+                                                                                                AND form_code = @form_code
+                                                                                                AND is_active = true";
+
+                                        await _pgSqlQueryExecutor.ExecuteAsync(updateNotificationsWithPermanentRecordId,
+                                                                                new NpgsqlParameter("@new_record_id", insertedRecordId.ToString()),
+                                                                                new NpgsqlParameter("@old_record_id", joinRecordId.ToString()),
+                                                                                new NpgsqlParameter("@form_code", formOperation.FormCode));
+                                    }
+
+                                }
                             }
                             catch (Exception ex)
                             {
@@ -652,7 +861,7 @@ namespace LiveGenFormEngineServer.Repository
                                 string paramName = $"@p{i++}";
 
                                 // QUOTE column name
-                                setClauses.Add($"\"{column}\" = {paramName}");
+                                setClauses.Add($"\"{column.ToLower()}\" = {paramName}");
 
                                 cmd.Parameters.AddWithValue(paramName, insertedRecordId);
                             }
@@ -681,6 +890,28 @@ namespace LiveGenFormEngineServer.Repository
                         throw;
                     }
 
+
+                    // ---------- NOTIFICATION ----------
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await _notificationRepository.InsertNewRecordNotificationAsync(
+                                formOperation.FormCode,
+                                null, // form_name not available here; repo uses formCode as fallback
+                                insertedRecordId.ToString(),
+                                formOperation.UserEmail,
+                                "INSERT"
+                            );
+                            // Push real-time update to the user
+                            var payload = new { type = "notification_update", timestamp = DateTime.UtcNow };
+                            await _webSocketService.SendToUserAsync(formOperation.UserEmail, payload);
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"Notification insert failed: {ex.Message}");
+                        }
+                    });
 
                     // ---------- RESPONSE ----------
                     var response = new List<Dictionary<string, object>>
@@ -719,44 +950,85 @@ namespace LiveGenFormEngineServer.Repository
 
                     var list = JsonSerializer.Deserialize<List<JsonElement>>(formOperation.JsonData);
 
+                    // ---------- BULK-LOAD field metadata in ONE query ----------
+                    var fieldMetaRowsUpd = await _pgSqlQueryExecutor.QueryListAsync(
+                        @"SELECT form_field_unique_name, data_type, control_type
+                          FROM livegen.form_grid_table_info
+                          WHERE form_code = @formCode AND is_delete = false",
+                        new NpgsqlParameter("@formCode", formOperation.FormCode));
+
+                    var fieldMetaUpd = fieldMetaRowsUpd.ToDictionary(
+                        r => r["FormFieldUniqueName"]?.ToString() ?? "",
+                        r => (DataType: r["DataType"]?.ToString(), ControlType: r["ControlType"]?.ToString()),
+                        StringComparer.OrdinalIgnoreCase);
+
                     foreach (var item in list)
                     {
                         string column = item.GetProperty("key").GetString();
                         //string valueElement = item.GetProperty("value");
 
-                        // Get DB field data type (cached version is recommended)
-                        string fieldDataType = await _pgSqlQueryExecutor.GetSingleColumnValueAsync(
-                            "FormFieldsInformation",
-                            "FieldDataType",
-                            "FormFieldUniqueName",
-                            column
-                        );
+                        // Resolve from pre-loaded dictionary — no extra DB round-trip
+                        var fieldDataType = fieldMetaUpd.TryGetValue(column ?? "", out var mu1) ? mu1.DataType : null;
+                        var fieldControlType = fieldMetaUpd.TryGetValue(column ?? "", out var mu2) ? mu2.ControlType : null;
 
-                        object value = DBNull.Value;
-                        var pgResult = _pgTypeHelper.GetPgValueDataType(item.GetProperty("value").ToString(), fieldDataType);
-
-                        cmd.Parameters.Add(new NpgsqlParameter
+                        if (fieldDataType != null)
                         {
-                            ParameterName = $"@{column}",
-                            Value = pgResult.Value,
-                            NpgsqlDbType = pgResult.DbType
-                        });
 
-                        columns.Add(column);
-                        parameters.Add("@" + column);
+                            var pgResult = _pgTypeHelper.GetPgValueDataType(item.GetProperty("value").ToString(), fieldDataType);
 
-                        setClauses.Add($"{column} = {"@" + column}");
+                            if (fieldControlType == "time")
+                            {
+                                TimeSpan birthTime = DateTime.Parse(pgResult.Value.ToString()).TimeOfDay;
 
-                        cmd.Parameters.Add(new NpgsqlParameter("@" + column, pgResult)
-                        {
-                            Value = value
-                        });
+                                cmd.Parameters.Add(new NpgsqlParameter
+                                {
+                                    ParameterName = $"@{column}",
+                                    Value = birthTime,
+                                    NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Time
+                                });
+                            }
+                            else
+                            {
+                                cmd.Parameters.Add(new NpgsqlParameter
+                                {
+                                    ParameterName = $"@{column}",
+                                    Value = pgResult.Value ?? DBNull.Value,
+                                    NpgsqlDbType = pgResult.DbType
+                                });
+                            }
 
+
+                            columns.Add(column);
+                            parameters.Add("@" + column);
+
+                            setClauses.Add($"{column} = {"@" + column}");
+                        }
                     }
 
                     // ---------- SYSTEM COLUMNS ----------
                     setClauses.Add("updated_by = @updatedBy");
-                    setClauses.Add("updated_at = NOW()");
+                    setClauses.Add("updated_date = NOW()");
+
+                    bool hasJsonDataColumn = false;
+                    await using (var hasJsonColCmd = new NpgsqlCommand(@"
+                            SELECT EXISTS (
+                                SELECT 1
+                                FROM information_schema.columns
+                                WHERE table_schema = @schema
+                                  AND table_name = @table
+                                  AND column_name = 'json_data'
+                            );", connection))
+                    {
+                        hasJsonColCmd.Parameters.AddWithValue("@schema", userSchema);
+                        hasJsonColCmd.Parameters.AddWithValue("@table", originalTableName.ToLower());
+                        hasJsonDataColumn = Convert.ToBoolean(await hasJsonColCmd.ExecuteScalarAsync());
+                    }
+
+                    if (hasJsonDataColumn && !string.IsNullOrWhiteSpace(formOperation.FullJsonData))
+                    {
+                        setClauses.Add("json_data = @fullJsonData");
+                        cmd.Parameters.Add("@fullJsonData", NpgsqlDbType.Jsonb).Value = formOperation.FullJsonData;
+                    }
 
                     cmd.Parameters.AddWithValue("@updatedBy", formOperation.UserEmail);
 
@@ -775,7 +1047,159 @@ namespace LiveGenFormEngineServer.Repository
                                         ";
 
                     // ---------- EXECUTE ----------
-                    var updatedRecordId = (Guid)await cmd.ExecuteScalarAsync();
+                    Guid updatedRecordId = (Guid)await cmd.ExecuteScalarAsync();
+
+                    //---- Update File column Guid ----
+                    Guid insertedRecordId = updatedRecordId;
+                    try
+                    {
+                        string sql = @" SELECT form_field_unique_name FROM livegen.form_grid_table_info                 
+                                        WHERE form_code = @formCode
+                                        AND is_delete = false
+                                        AND control_type IN (
+                                            'file',
+                                            'photoWithComment',
+                                            'documentWithExpiration',
+                                            'documentWithExpirationAndRemarkNote',
+                                            'multiselect'
+                                        );
+                        ";
+
+                        var getFileControlList = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@formCode", formOperation.FormCode));
+
+                        if (getFileControlList.Count > 0)
+                        {
+                            var setClauses6 = new List<string>();
+                            var getFileControlRecordId = new List<string>();
+                            int i = 0;
+                            try
+                            {
+
+                                foreach (var item in getFileControlList)
+                                {
+                                    string column = item["FormFieldUniqueName"]?.ToString();
+
+                                    // Reuse pre-loaded metadata — no extra DB round-trip
+                                    string? getControType = fieldMetaUpd.TryGetValue(column ?? "", out var fmUpd) ? fmUpd.ControlType : null;
+
+                                    if (getControType == "multiselect")
+                                    {
+
+                                        string updateTempRecordIdOfDocuments = $@"
+                                                            UPDATE {userSchema}.{originalTableName}
+                                                            SET {column} = @new_value
+                                                            WHERE record_id = @record_id
+                                                              AND is_active = true;";
+
+                                        var rowsAffected = await _pgSqlQueryExecutor.ExecuteAsync(
+                                            updateTempRecordIdOfDocuments,
+                                            new NpgsqlParameter("@new_value", insertedRecordId), // put your new value here
+                                            new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString()))
+                                        );
+
+                                    }
+                                    else
+                                    {
+                                        string getTempRecordIdOfDocuments = $@" SELECT {originalTableName}.{column} AS data_text FROM {userSchema}.{originalTableName}
+                                                                     where record_id = @record_id and is_active = true";
+
+                                        var getUploadTimeRecordId = await _pgSqlQueryExecutor.QueryListAsync(getTempRecordIdOfDocuments, new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString())));
+
+
+                                        string updateInsertedRecordIdInDocumentsTable = @" UPDATE livegen.form_document_details SET record_id_for_table_join = @record_id 
+                                                                                  where form_code = @form_code and file_upload_column_name = @file_upload_column_name and user_email = @user_email and record_id_for_table_join = @record_id_for_table_join and is_active = true";
+
+                                        string joinRecordId = getUploadTimeRecordId[0]["DataText"].ToString();
+
+                                        var updatedRecordIdInFormDocumentTable = await _pgSqlQueryExecutor.ExecuteAsync(updateInsertedRecordIdInDocumentsTable,
+                                                                                                                   new NpgsqlParameter("@form_code", formOperation.FormCode),
+                                                                                                                   new NpgsqlParameter("@user_email", formOperation.UserEmail),
+                                                                                                                   new NpgsqlParameter("@file_upload_column_name", column),
+                                                                                                                   new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString())),
+                                                                                                                   new NpgsqlParameter("@record_id_for_table_join", new Guid(joinRecordId.ToString())));
+
+                                        // If a notification was created with the old temp UUID before the form was saved,
+                                        // update it now so the notification correctly points to the permanent record.
+                                        string updateNotificationsWithPermanentRecordId = @"UPDATE livegen.notifications
+                                                                                              SET reference_table_record_id = @new_record_id
+                                                                                              WHERE reference_table_record_id = @old_record_id
+                                                                                                AND form_code = @form_code
+                                                                                                AND is_active = true";
+
+                                        await _pgSqlQueryExecutor.ExecuteAsync(updateNotificationsWithPermanentRecordId,
+                                                                                new NpgsqlParameter("@new_record_id", insertedRecordId.ToString()),
+                                                                                new NpgsqlParameter("@old_record_id", joinRecordId.ToString()),
+                                                                                new NpgsqlParameter("@form_code", formOperation.FormCode));
+
+                                    }
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                Debug.WriteLine($"Error in GetUsersAsync: {ex.Message}");
+                                throw;
+                            }
+
+
+                            foreach (var item in getFileControlList)
+                            {
+                                string column = item["FormFieldUniqueName"]?.ToString();
+
+                                if (string.IsNullOrWhiteSpace(column))
+                                    continue;
+
+                                // SAFE parameter name
+                                string paramName = $"@p{i++}";
+
+                                // QUOTE column name
+                                setClauses6.Add($"\"{column.ToLower()}\" = {paramName}");
+
+                                cmd.Parameters.AddWithValue(paramName, insertedRecordId);
+                            }
+
+                            // WHERE
+                            cmd.Parameters.AddWithValue("@recordId", new Guid(insertedRecordId.ToString()));
+                            cmd.Parameters.AddWithValue("@formCode", formOperation.FormCode);
+
+                            cmd.CommandText = $@" UPDATE {userSchema}.{originalTableName}
+                                                SET {string.Join(", ", setClauses6)}
+                                                WHERE record_id = @recordId
+                                                  AND form_code = @formCode
+                                                  AND is_active = TRUE
+                                                RETURNING record_id;
+                                            ";
+
+                            var updatedRecordId3 = await cmd.ExecuteScalarAsync();
+                            updatedRecordId = new Guid(updatedRecordId3.ToString());
+                            if (updatedRecordId3 == null)
+                                Debug.WriteLine("No rows updated (WHERE clause mismatch).");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"Error updating file fields: {ex}");
+                        throw;
+                    }
+
+                    // ---------- DOC-EXPIRY NOTIFICATION (only if form has expirable file controls) ----------
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await _notificationRepository.SyncDocumentExpirationNotificationsAsync();
+                            await _notificationRepository.CleanupStaleDocExpiryNotificationsAsync();
+                            var users = await _notificationRepository.GetUsersWithNewNotificationsAsync();
+                            foreach (var u in users)
+                            {
+                                var payload = new { type = "notification_update", timestamp = DateTime.UtcNow };
+                                await _webSocketService.SendToUserAsync(u, payload);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"Post-update doc expiry sync failed: {ex.Message}");
+                        }
+                    });
 
                     // ---------- RESPONSE ----------
                     var response = new List<Dictionary<string, object>>
@@ -803,15 +1227,13 @@ namespace LiveGenFormEngineServer.Repository
                     string sql = $@"
                                       UPDATE {userSchema}.{originalTableName}
                                       SET is_active = FALSE,
-                                          is_deleted = TRUE
+                                          is_delete = TRUE,
+                                            updated_date = NOW()
                                       WHERE created_by = @userEmail
-                                        AND created_at::date BETWEEN @fromDate AND @toDate
+                                        AND created_date::date BETWEEN @fromDate AND @toDate
                                         AND form_code = @formCode
                                         AND record_id = @recordId;
                                   ";
-
-
-                    var result = new List<Dictionary<string, object>>();
 
                     await using var connection = new NpgsqlConnection(_connectionString);
                     await connection.OpenAsync();
@@ -842,27 +1264,15 @@ namespace LiveGenFormEngineServer.Repository
                         }
                     });
 
-                    // ---------- DATA QUERY ----------
-                    await using var reader = await cmd.ExecuteReaderAsync();
-
-                    while (await reader.ReadAsync())
-                    {
-                        var row = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
-
-                        for (int i = 0; i < reader.FieldCount; i++)
-                        {
-                            row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
-                        }
-
-                        result.Add(row);
-                    }
+                    // ---------- EXECUTE ----------
+                    int rowsAffected = await cmd.ExecuteNonQueryAsync();
 
                     try
                     {
                         string deleteMobileJobsQuery = @" UPDATE livegen.mobile_jobs Set is_active = false, is_delete = true, updated_date = NOW() ,updated_by  = @userEmail
                                                             where record_id_for_table_join = @record_id and job_status = 'New' and is_active = true";
 
-                        var deleteMobileJobs = await _pgSqlQueryExecutor.QueryListAsync(deleteMobileJobsQuery, new NpgsqlParameter("@record_id", formOperation.RecordId.ToString()),
+                        var deleteMobileJobs = await _pgSqlQueryExecutor.QueryListAsync(deleteMobileJobsQuery, new NpgsqlParameter("@record_id", NpgsqlDbType.Uuid) { Value = Guid.Parse(formOperation.RecordId!) },
                                                                                                                new NpgsqlParameter("@userEmail", formOperation.UserEmail.ToString()));
 
                         string deleteDocumentsQuery = @" UPDATE livegen.form_document_details Set is_active = false, is_delete = true,  updated_date = NOW() ,updated_by  = @userEmail
@@ -889,7 +1299,7 @@ namespace LiveGenFormEngineServer.Repository
                     {
                         new Dictionary<string, object>
                         {
-                            { "totalRowCount", result.Count },
+                            { "totalRowCount", rowsAffected },
                             {
                                 "apiData",
                                 new Dictionary<string, object>
@@ -1185,6 +1595,178 @@ namespace LiveGenFormEngineServer.Repository
 
         }
 
+        private async Task ApplyMultiSelectDisplayValuesAsync(
+            List<Dictionary<string, object>> rows, string formCode, string userSchema)
+        {
+            if (rows == null || rows.Count == 0 || string.IsNullOrWhiteSpace(formCode))
+                return;
+
+            var recordIds = rows
+                .Select(r => r.TryGetValue("RecordId", out var val) ? val?.ToString() : null)
+                .Where(v => Guid.TryParse(v, out _))
+                .Select(v => Guid.Parse(v!))
+                .Distinct()
+                .ToArray();
+
+            if (recordIds.Length == 0)
+                return;
+
+            // Find all multiselect columns for this form
+            const string multiSelectColumnSql = @"
+                SELECT form_field_unique_name AS ""FormFieldUniqueName""
+                FROM livegen.form_grid_table_info
+                WHERE form_code = @formCode
+                  AND lower(control_type) IN ('multiselect', 'mat-checkbox-list')
+                  AND is_delete = false;";
+
+            var multiSelectColumns = await _pgSqlQueryExecutor.QueryListAsync(
+                multiSelectColumnSql,
+                new NpgsqlParameter("@formCode", formCode));
+
+            if (multiSelectColumns == null || multiSelectColumns.Count == 0)
+                return;
+
+            foreach (var col in multiSelectColumns)
+            {
+                var fieldName = col.TryGetValue("FormFieldUniqueName", out var nameObj)
+                    ? nameObj?.ToString()
+                    : null;
+
+                if (string.IsNullOrWhiteSpace(fieldName))
+                    continue;
+
+                // Use reusable resolver — batch fetch for all recordIds at once
+                var valueMap = await _optionResolver.ResolveMultiSelectBatchAsync(
+                    formCode, fieldName, recordIds);
+
+                if (valueMap == null || valueMap.Count == 0)
+                    continue;
+
+                foreach (var row in rows)
+                {
+                    if (!row.TryGetValue("RecordId", out var recordIdObj))
+                        continue;
+
+                    var key = recordIdObj?.ToString();
+                    if (string.IsNullOrWhiteSpace(key))
+                        continue;
+
+                    if (valueMap.TryGetValue(key, out var displayValue) &&
+                        !string.IsNullOrEmpty(displayValue))
+                    {
+                        row[fieldName] = displayValue;
+                    }
+                }
+            }
+        }
+
+        private async Task ApplySelectDisplayValuesAsync(
+            List<Dictionary<string, object>> rows, string formCode)
+        {
+            if (rows == null || rows.Count == 0 || string.IsNullOrWhiteSpace(formCode))
+                return;
+
+            // Find all select columns for this form
+            const string selectColumnSql = @"
+                SELECT form_field_unique_name AS ""FormFieldUniqueName""
+                FROM livegen.form_grid_table_info
+                WHERE form_code = @formCode
+                  AND lower(control_type) IN ('select', 'mat-select', 'radio', 'mat-radio-button')
+                  AND is_delete = false;";
+
+            var selectColumns = await _pgSqlQueryExecutor.QueryListAsync(
+                selectColumnSql,
+                new NpgsqlParameter("@formCode", formCode));
+
+            if (selectColumns == null || selectColumns.Count == 0)
+                return;
+
+            foreach (var col in selectColumns)
+            {
+                var fieldName = col.TryGetValue("FormFieldUniqueName", out var nameObj)
+                    ? nameObj?.ToString()
+                    : null;
+
+                if (string.IsNullOrWhiteSpace(fieldName))
+                    continue;
+
+                foreach (var row in rows)
+                {
+                    if (!row.TryGetValue(fieldName, out var rawObj))
+                        continue;
+
+                    var rawValue = rawObj?.ToString();
+                    if (string.IsNullOrWhiteSpace(rawValue))
+                        continue;
+
+                    var displayText = await _optionResolver.ResolveSelectDisplayTextAsync(
+                        formCode, fieldName, rawValue);
+
+                    if (!string.IsNullOrEmpty(displayText) &&
+                        !string.Equals(displayText, rawValue, StringComparison.Ordinal))
+                    {
+                        row[fieldName] = displayText;
+                    }
+                }
+            }
+        }
+
+        private async Task ApplyBooleanDisplayValuesAsync(
+            List<Dictionary<string, object>> rows, string formCode)
+        {
+            if (rows == null || rows.Count == 0 || string.IsNullOrWhiteSpace(formCode))
+                return;
+
+            const string boolColumnSql = @"
+                SELECT form_field_unique_name AS ""FormFieldUniqueName""
+                FROM livegen.form_grid_table_info
+                WHERE form_code = @formCode
+                  AND lower(control_type) IN ('checkbox', 'mat-checkbox', 'toggle')
+                  AND is_delete = false;";
+
+            var boolColumns = await _pgSqlQueryExecutor.QueryListAsync(
+                boolColumnSql,
+                new NpgsqlParameter("@formCode", formCode));
+
+            if (boolColumns == null || boolColumns.Count == 0)
+                return;
+
+            foreach (var col in boolColumns)
+            {
+                var fieldName = col.TryGetValue("FormFieldUniqueName", out var nameObj)
+                    ? nameObj?.ToString()
+                    : null;
+
+                if (string.IsNullOrWhiteSpace(fieldName))
+                    continue;
+
+                foreach (var row in rows)
+                {
+                    if (!row.TryGetValue(fieldName, out var rawObj))
+                        continue;
+
+                    var rawValue = rawObj?.ToString();
+                    row[fieldName] = bool.TryParse(rawValue, out bool isChecked)
+                        ? (isChecked ? "Yes" : "No")
+                        : "No";
+                }
+            }
+        }
+
+        private static bool IsSafeSqlIdentifier(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return false;
+
+            foreach (var ch in value)
+            {
+                if (!(char.IsLetterOrDigit(ch) || ch == '_'))
+                    return false;
+            }
+
+            return true;
+        }
+
         public async Task<object> UpdateFieldData(FormOperation formOperation)
         {
             try
@@ -1478,271 +2060,124 @@ namespace LiveGenFormEngineServer.Repository
             return keyValueMapWithGridLabelAndControlType;
         }
 
-        //try
-        //{
-        //    using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-        //    {
-        //        await connection.OpenAsync();
-
-        //        using (NpgsqlCommand command = new NpgsqlCommand("SP_GetDataForReport", connection))
-        //        {
-        //            command.CommandType = CommandType.StoredProcedure;
-        //            command.Parameters.Add(new NpgsqlParameter("@Action", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "GETTABLEDATAFORREPORT" });
-        //            command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formOperation.FormCode });
-        //            command.Parameters.Add(new NpgsqlParameter("@TableName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formOperation.TableName });
-        //            command.Parameters.Add(new NpgsqlParameter("@RecordId", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formOperation.RecordId.ToUpper() });
-        //            //command.Parameters.Add(new NpgsqlParameter("@JsonData", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formOperation.JsonData });
-
-        //            // Add output parameter for JSON data
-        //            //command.Parameters.Add(new NpgsqlParameter("@JsonOutput", NpgsqlTypes.NpgsqlDbType.Varchar) { Direction = ParameterDirection.Output });
-
-        //            using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-        //            {
-        //                DataSet ds = new DataSet();
-        //                da.Fill(ds);
-
-        //                if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
-        //                {
-        //                    foreach (DataRow row in ds.Tables[0].Rows)
-        //                    {
-        //                        Dictionary<string, object> rowDict = new Dictionary<string, object>();
-
-        //                        foreach (DataColumn column in ds.Tables[0].Columns)
-        //                        {
-        //                            if (column.ToString() != "RecordId")
-        //                            {
-
-        //                                object orignalFieldName = "";
-        //                                //object fieldValue = "";
-        //                                if (StringUtilityService.ShouldProcessFieldName(column.ToString()))
-        //                                {
-        //                                    // object value = column.ToString();
-        //                                    object value = row[column];
-        //                                    //fieldValue = 
-        //                                    rowDict[column.ColumnName] = value == DBNull.Value ? null : value;
-        //                                    //orignalFieldName = value;
-        //                                }
-        //                                else
-        //                                {
-
-        //                                    //    object value = row[column];
-        //                                    //    rowDict[fieldName] = value == DBNull.Value ? null : value;
-        //                                    string fieldName = StringUtilityService.ExtractFieldName(column.ToString(), "FieldName");
-        //                                    string fieldValue = row[column].ToString();
-        //                                    //object value = row[column];
-        //                                    // fieldValue = fieldName;
-        //                                    //rowDict[fieldName] = value == DBNull.Value ? null : value;
-        //                                    //orignalFieldName = fieldName;
-
-
-        //                                    string identifyThefileControl = this.pdfGenerationService.GetControlType(formCode, column?.ToString()).GetAwaiter().GetResult();
-
-        //                                    //if (identifyThefileControl != "mat-input")
-        //                                    //{
-
-
-        //                                    if ((identifyThefileControl == "file" || identifyThefileControl == "photoWithComment" || identifyThefileControl == "documentWithExpiration" || identifyThefileControl == "documentWithExpirationAndRemarkNote") && row[column] != null && Guid.TryParse(fieldValue.ToString(), out Guid guidValue2))
-        //                                    {
-        //                                        var imageData = this.pdfGenerationService.GetPhotoImages(formCode, fieldValue, column?.ToString()).Result;
-        //                                        string fileList = "";
-        //                                        for (int i = 0; i < imageData.Count; i++)
-        //                                        {
-        //                                            if (prod)
-        //                                            {
-        //                                                //fileList += "https://localhost:7069/api/FileUpload/DownloadFile/"
-        //                                                fileList += "https://livegenformengine.com/api/FileUpload/DownloadFile/"
-        //                                                             + formCode + "/"
-        //                                                             + imageData[i]["RecordGuid"].ToString()
-        //                                                             + imageData[i]["FileExtenssion"].ToString()
-        //                                                             // + imageData[i]["OrignalFileName"].ToString()
-        //                                                             + " , \n\n ";
-        //                                            }
-        //                                            else
-        //                                            {
-        //                                                fileList += "https://localhost:7257/api/FileUpload/DownloadFile/"
-        //                                                             //fileList += Environment.UserDomainName + "/api/FileUpload/DownloadFile/"
-        //                                                             + formCode + "/"
-        //                                                             + imageData[i]["RecordGuid"].ToString()
-        //                                                             + imageData[i]["FileExtenssion"].ToString()
-        //                                                             // + imageData[i]["OrignalFileName"].ToString()
-        //                                                             + " , \n\n ";
-        //                                            }
-
-        //                                        }
-        //                                        // Add some text
-        //                                        rowDict[fieldName] = "List of Documents <br> " + "" + fileList + "";
-        //                                    }
-        //                                    else
-        //                                    if (identifyThefileControl == "mat-checkbox-list" && fieldValue != null && Guid.TryParse(fieldValue.ToString(), out Guid guidValue3))
-        //                                    {
-        //                                        string getDataColumnName = this.pdfGenerationService.GetJoinedColumnName(formCode, column.ToString()).GetAwaiter().GetResult();
-
-        //                                        string getDropdownDataValues = this.pdfGenerationService.GetSelectedCheckBoxListData(formCode, fieldValue, column.ToString()).GetAwaiter().GetResult();
-
-        //                                        rowDict[fieldName] = getDropdownDataValues;
-        //                                    }
-        //                                    else
-        //                                    if (identifyThefileControl == "date-picker")
-        //                                    {
-        //                                        if (DateTime.TryParse(row[column]?.ToString(), out DateTime parsedDate))
-        //                                        {
-        //                                            string formattedDate = parsedDate.ToString("dd-MM-yyyy");
-        //                                            rowDict[fieldName] = formattedDate;
-        //                                        }
-        //                                    }
-        //                                    else
-        //                                    if (identifyThefileControl == "mat-date-picker" || column.ToString() == "CreatedAt")
-        //                                    {
-        //                                        if (DateTime.TryParse(row[column]?.ToString(), out DateTime parsedDate))
-        //                                        {
-        //                                            string formattedDate = parsedDate.ToString("dd-MM-yyyy hh:mm:ss tt");
-        //                                            rowDict[fieldName] = formattedDate;
-        //                                        }
-        //                                    }
-        //                                    else
-        //                                    if (identifyThefileControl == "time-picker")
-        //                                    {
-        //                                        if (DateTime.TryParse(row[column]?.ToString(), out DateTime parsedDate))
-        //                                        {
-        //                                            string formattedTime = parsedDate.ToString("hh:mm:ss tt"); // 12-hour format with AM/PM
-        //                                            rowDict[fieldName] = formattedTime;
-        //                                        }
-        //                                    }
-        //                                    else
-        //                                    if (identifyThefileControl == "mat-checkbox")
-        //                                    {
-        //                                        if (bool.TryParse(row[column]?.ToString(), out bool isChecked))
-        //                                        {
-        //                                            rowDict[fieldName] = isChecked ? "Yes" : "No";
-        //                                        }
-        //                                        else
-        //                                        {
-        //                                            rowDict[fieldName] = "No"; // Default to "No" if parsing fails
-        //                                        }
-
-        //                                    }
-        //                                    else
-        //                                    if (identifyThefileControl == "mat-input")
-        //                                    {
-        //                                        object value = row[column];
-        //                                        rowDict[fieldName] = value == DBNull.Value ? null : value;
-        //                                    }
-        //                                    else
-        //                                    if (identifyThefileControl == "mat-select")
-        //                                    {
-        //                                        object value = row[column];
-
-        //                                        string getDropdownDataValues = await this.pdfGenerationService.GetJoinedColumnNameDataTextValue(formCode, column.ToString(), fieldValue);
-
-        //                                        rowDict[fieldName] = getDropdownDataValues;
-        //                                    }
-        //                                    else
-        //                                    {
-        //                                        object value = row[column];
-        //                                        rowDict[fieldName] = value == DBNull.Value ? null : value;
-        //                                    }
-        //                                }
-        //                                //if (column.ToString() != "RecordId" && Guid.TryParse(row[column]?.ToString(), out Guid guidValue))
-        //                                //{
-        //                                //    // Synchronously get control type (should be refactored to async if possible)
-        //                                //    string getControlTypeText = this.pdfGenerationService.GetControlType(formCode, column.ToString()).GetAwaiter().GetResult();
-
-        //                                //    if (!string.IsNullOrEmpty(getControlTypeText) && getControlTypeText == "mat-checkbox-list")
-        //                                //    {
-        //                                //        string getDataColumnName = this.pdfGenerationService.GetJoinedColumnName(formCode, column.ToString()).GetAwaiter().GetResult();
-
-        //                                //        string getDropdownDataValues = this.pdfGenerationService.GetSelectedCheckBoxListData(formCode, row[column].ToString(), column.ToString()).GetAwaiter().GetResult();
-
-        //                                //        var dict = (IDictionary<string, object>)tbldata[i];
-        //                                //        if (dict.ContainsKey(getDataColumnName))
-        //                                //        {
-        //                                //            dict[getDataColumnName] = getDropdownDataValues; // update value
-        //                                //        }
-        //                                //    }
-        //                                //    else if (!string.IsNullOrEmpty(getControlTypeText) && getControlTypeText == "file")
-        //                                //    {
-        //                                //        this._reportRecordId = guidValue.ToString();
-        //                                //        this._imageColumnName = column.Key.ToString();
-
-        //                                //        var rowDetails = new Dictionary<string, object>
-        //                                //        {
-        //                                //            { "RecordId", this._reportRecordId },
-        //                                //            { "ImageColumnName", this._imageColumnName }
-        //                                //        };
-
-        //                                //        this.DocumentData.Add(rowDetails);
-        //                                //    }
-        //                                //}
-        //                            }
-
-        //                            //if (StringUtilityService.ShouldProcessFieldName(column.ColumnName))
-        //                            //{
-        //                            //    object value = row[column];
-        //                            //    rowDict[column.ColumnName] = value == DBNull.Value ? null : value;
-        //                            //}
-        //                            //else
-        //                            //{
-        //                            //    string fieldName = StringUtilityService.ExtractFieldName(column.ColumnName, "FieldName");
-        //                            //    object value = row[column];
-        //                            //    rowDict[fieldName] = value == DBNull.Value ? null : value;
-        //                            //}
-        //                        }
-        //                        dataList.Add(rowDict);
-        //                    }
-        //                }
-        //            }
-        //        }
-
-        //        await connection.CloseAsync();
-
-        //        // var apiResult = new { apidata = dataList };
-
-        //        return dataList;
-        //    }
-        //}
-        //catch (ArgumentException ex)
-        //{
-        //    errorMessage = $"Bad Request: {ex.Message}";
-        //}
-        //catch (Exception ex)
-        //{
-        //    errorMessage = $"Internal Server Error: {ex.Message}";
-        //}
-        //return dataList;
-        //}
-
-
 
         public async Task<object> ExecuteOperationByLink(FormOperation formOperation)
         {
-            //// 1️⃣ Call your existing ExecuteOperation
-            //var result = 
-
-            //// 2️⃣ Convert to JObject for easier key/value access
-            //JObject keyValuePairs = JObject.FromObject(result);
-
-            //// 3️⃣ Extract 'apidata' array
-            //var formControls = keyValuePairs["apidata"] as JArray;
-            //if (formControls == null)
-            //{
-            //    return new
-            //    {
-            //        OriginalData = new List<Dictionary<string, object>>(),
-            //        Controls = new List<Dictionary<string, object>>()
-            //    };
-            //}
-
             // 4️⃣ Prepare lists for output
             var originalData = new List<Dictionary<string, object>>();
-            var controlDetails = new List<Dictionary<string, object>>();
+            string formJson = null;
 
-            controlDetails = await GetFormControlDetailsForMobile(formOperation.FormCode);
+            // Fetch form control details from form_css.form_json
+            const string getFormJsonSql = @"
+                SELECT form_json
+                FROM livegen.form_css
+                WHERE LOWER(form_code) = LOWER(@formCode)
+                  AND COALESCE(is_delete, false) = false
+                LIMIT 1;";
+
+            await using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync();
+
+            await using var cmd = new NpgsqlCommand(getFormJsonSql, connection);
+            cmd.Parameters.Add(new NpgsqlParameter("@formCode", NpgsqlDbType.Text) { Value = formOperation.FormCode });
+
+            var formJsonResult = await cmd.ExecuteScalarAsync();
+            formJson = formJsonResult?.ToString();
+
             originalData = await ExecuteOperation(formOperation);
 
             return new
             {
                 OriginalData = originalData,
-                Controls = controlDetails
+                Controls = formJson
+            };
+        }
+
+        public async Task<List<Dictionary<string, object>>> GetByRecordForQr(FormOperation formOperation)
+        {
+            if (formOperation == null)
+                throw new ArgumentNullException(nameof(formOperation));
+
+            if (string.IsNullOrWhiteSpace(formOperation.FormCode))
+                throw new ArgumentException("FormCode is required.");
+
+            if (string.IsNullOrWhiteSpace(formOperation.RecordId))
+                throw new ArgumentException("RecordId is required.");
+
+            if (!Guid.TryParse(formOperation.RecordId, out var recordGuid))
+                throw new ArgumentException("RecordId must be a valid GUID.");
+
+            await using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync();
+
+            const string resolveSql = @"
+                SELECT fc.form_name, ur.user_schema_name
+                FROM livegen.form_css fc
+                LEFT JOIN livegen.user_registration ur
+                       ON LOWER(ur.email) = LOWER(fc.created_by)
+                WHERE LOWER(fc.form_code) = LOWER(@formCode)
+                  AND COALESCE(fc.is_delete, false) = false
+                LIMIT 1;";
+
+            string? tableName = null;
+            string? userSchema = null;
+
+            await using (var resolveCmd = new NpgsqlCommand(resolveSql, connection))
+            {
+                resolveCmd.Parameters.Add(new NpgsqlParameter("@formCode", NpgsqlDbType.Text) { Value = formOperation.FormCode });
+                await using var resolveReader = await resolveCmd.ExecuteReaderAsync();
+                if (await resolveReader.ReadAsync())
+                {
+                    tableName = resolveReader["form_name"]?.ToString();
+                    userSchema = resolveReader["user_schema_name"]?.ToString();
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(tableName))
+                return new List<Dictionary<string, object>>();
+
+            if (string.IsNullOrWhiteSpace(userSchema))
+                userSchema = "livegen";
+
+            if (!Regex.IsMatch(userSchema, @"^[A-Za-z_][A-Za-z0-9_]*$") ||
+                !Regex.IsMatch(tableName, @"^[A-Za-z_][A-Za-z0-9_]*$"))
+            {
+                throw new ArgumentException("Invalid schema or table name resolved for form.");
+            }
+
+            var sql = $@"
+                SELECT record_id, *
+                FROM {userSchema}.{tableName}
+                WHERE form_code = @formCode
+                  AND record_id = @recordId
+                LIMIT 1;";
+
+            var result = new List<Dictionary<string, object>>();
+
+            await using (var cmd = new NpgsqlCommand(sql, connection))
+            {
+                cmd.Parameters.Add(new NpgsqlParameter("@formCode", NpgsqlDbType.Text) { Value = formOperation.FormCode });
+                cmd.Parameters.Add(new NpgsqlParameter("@recordId", NpgsqlDbType.Uuid) { Value = recordGuid });
+
+                await using var reader = await cmd.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                {
+                    var row = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                    for (int i = 0; i < reader.FieldCount; i++)
+                    {
+                        row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                    }
+                    result.Add(row);
+                }
+            }
+
+            return new List<Dictionary<string, object>>
+            {
+                new Dictionary<string, object>
+                {
+                    { "totalRowCount", result.Count },
+                    { "apiData", result }
+                }
             };
         }
 
@@ -1792,32 +2227,111 @@ namespace LiveGenFormEngineServer.Repository
 
         public async Task<List<Dictionary<string, object>>> DeleteMultipleRecords(FormOperation formOperation)
         {
+            if (formOperation == null) throw new ArgumentNullException(nameof(formOperation));
 
-            List<Dictionary<string, object>> dataList = new List<Dictionary<string, object>>();
+            formOperation.UserEmail = _headerTokenValidationService.GetUserEmail();
 
-            string[] recordIdList = formOperation.RecordId.Split(',');
+            // Resolve user schema
+            var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", formOperation.UserEmail);
+            if (userDetails == null || userDetails.Count == 0)
+                return new List<Dictionary<string, object>>();
 
-            foreach (var record in recordIdList)
+            string userSchema = userDetails[0]["UserSchemaName"]?.ToString();
+            if (string.IsNullOrWhiteSpace(userSchema))
+                return new List<Dictionary<string, object>>();
+
+            var originalTableName = await _pgSqlQueryExecutor.GetSingleColumnValueAsync("FormCss", "FormName", "FormCode", formOperation.FormCode);
+            if (string.IsNullOrWhiteSpace(originalTableName))
+                return new List<Dictionary<string, object>>();
+
+            // Parse the comma-separated record IDs into a UUID array
+            var recordIds = (formOperation.RecordId ?? "")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(id => Guid.Parse(id.Trim()))
+                .ToArray();
+
+            if (recordIds.Length == 0)
+                return new List<Dictionary<string, object>>();
+
+            await using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync();
+            await using var transaction = await connection.BeginTransactionAsync();
+
+            try
             {
-                formOperation.RecordId = record;
-                List<Dictionary<string, object>> result = await ExecuteOperation(formOperation);
-                dataList.AddRange(result);
-            }
+                // 1. Bulk soft-delete main form table records in one statement
+                var mainSql = $@"
+                    UPDATE {userSchema}.{originalTableName}
+                    SET is_active = FALSE,
+                        is_delete = TRUE,
+                        updated_date = NOW()
+                    WHERE form_code = @formCode
+                      AND created_by = @userEmail
+                      AND record_id = ANY(@recordIds)";
 
-            var response = new List<Dictionary<string, object>>
-            {
-                new Dictionary<string, object>
+                await using var mainCmd = new NpgsqlCommand(mainSql, connection, transaction);
+                mainCmd.Parameters.Add(new NpgsqlParameter("@formCode", NpgsqlDbType.Text) { Value = formOperation.FormCode });
+                mainCmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text) { Value = formOperation.UserEmail });
+                mainCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = recordIds });
+                int rowsAffected = await mainCmd.ExecuteNonQueryAsync();
+
+                // 2. Bulk soft-delete related mobile jobs
+                var mobileJobsSql = @"
+                    UPDATE livegen.mobile_jobs
+                    SET is_active = false, is_delete = true, updated_date = NOW(), updated_by = @userEmail
+                    WHERE record_id_for_table_join = ANY(@recordIds)
+                      AND job_status = 'New' AND is_active = true";
+
+                await using var mobileCmd = new NpgsqlCommand(mobileJobsSql, connection, transaction);
+                mobileCmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text) { Value = formOperation.UserEmail });
+                mobileCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = recordIds });
+                await mobileCmd.ExecuteNonQueryAsync();
+
+                // 3. Bulk soft-delete related uploaded documents
+                var docsSql = @"
+                    UPDATE livegen.form_document_details
+                    SET is_active = false, is_delete = true, updated_date = NOW(), updated_by = @userEmail
+                    WHERE record_id_for_table_join = ANY(@recordIds)";
+
+                await using var docsCmd = new NpgsqlCommand(docsSql, connection, transaction);
+                docsCmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text) { Value = formOperation.UserEmail });
+                docsCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = recordIds });
+                await docsCmd.ExecuteNonQueryAsync();
+
+                // 4. Bulk soft-delete related checkbox-list data
+                var checkboxSql = @"
+                    UPDATE livegen.check_box_list_data
+                    SET is_active = false, is_delete = true, updated_date = NOW(), updated_by = @userEmail
+                    WHERE record_id_for_table_join = ANY(@recordIds)";
+
+                await using var checkboxCmd = new NpgsqlCommand(checkboxSql, connection, transaction);
+                checkboxCmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text) { Value = formOperation.UserEmail });
+                checkboxCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = recordIds });
+                await checkboxCmd.ExecuteNonQueryAsync();
+
+                await transaction.CommitAsync();
+
+                return new List<Dictionary<string, object>>
                 {
-                    { "Result", "Success" },
-                    { "ResultMessage", "Record deleted successfully" },
-                    { "ResultGuid", formOperation.RecordId }
-                }
-            };
-
-            return response;
-
-
-
+                    new Dictionary<string, object>
+                    {
+                        { "totalRowCount", rowsAffected },
+                        {
+                            "apiData", new Dictionary<string, object>
+                            {
+                                { "Result", "Success" },
+                                { "ResultMessage", $"{rowsAffected} record(s) deleted successfully" },
+                                { "ResultGuid", "" }
+                            }
+                        }
+                    }
+                };
+            }
+            catch (Exception)
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
         }
 
     }

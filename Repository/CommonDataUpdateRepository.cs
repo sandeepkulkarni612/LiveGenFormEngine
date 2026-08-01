@@ -1,5 +1,6 @@
 ﻿using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
+using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.UtilityHelper;
 using Npgsql;
 using System.Data;
@@ -15,14 +16,17 @@ namespace LiveGenFormEngineServer.Repository
         private readonly PgSqlQueryExecutor _pgSqlQueryExecutor;
         private readonly KeyCaseConverter _keyCaseConverter;
         private readonly PostgreSqlDataTypeHelper _postgreSqlDataTypeHelper;
+        private readonly IHeaderTokenValidationService _headerTokenValidationService;
 
         public CommonDataUpdateRepository(SqlConnectionService sqlConnectionService, PgSqlQueryExecutor pgSqlQueryExecutor,
-                        KeyCaseConverter keyCaseConverter, PostgreSqlDataTypeHelper postgreSqlDataTypeHelper)
+                        KeyCaseConverter keyCaseConverter, PostgreSqlDataTypeHelper postgreSqlDataTypeHelper,
+                        IHeaderTokenValidationService headerTokenValidationService)
         {
             _connectionString = sqlConnectionService.GetConnectionString();
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
             _keyCaseConverter = keyCaseConverter;
             _postgreSqlDataTypeHelper = postgreSqlDataTypeHelper;
+            _headerTokenValidationService = headerTokenValidationService;
         }
 
         public async Task<string> UpdateApplicatinFormFieldDataRepository(FormOperation formOperation)

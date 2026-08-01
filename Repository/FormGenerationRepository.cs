@@ -1,7 +1,7 @@
 
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
-
+using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
 using Npgsql;
 using System.Data;
@@ -20,12 +20,29 @@ namespace LiveGenFormEngineServer.Repositories
     public class FormGenerationRepository : IFormGenerationRepository
     {
         private readonly string _connectionString;
+        private readonly IHeaderTokenValidationService _headerTokenValidationService;
         string errorMessage = "";
 
-        public FormGenerationRepository(SqlConnectionService sqlConnectionService)
+        private static bool IsSafeSqlIdentifier(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return false;
+
+            foreach (var ch in value)
+            {
+                if (!(char.IsLetterOrDigit(ch) || ch == '_'))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static string QuoteIdentifier(string value) => $"\"{value.Replace("\"", "\"\"")}\"";
+
+        public FormGenerationRepository(SqlConnectionService sqlConnectionService, IHeaderTokenValidationService headerTokenValidationService)
         {
             _connectionString = sqlConnectionService.GetConnectionString();
-
+            _headerTokenValidationService = headerTokenValidationService;
         }
 
         //public async Task<List<Dictionary<string, object>>> GetFormDesignCSSAndControlLabels(string formCode)
@@ -222,7 +239,6 @@ namespace LiveGenFormEngineServer.Repositories
 
         public async Task<List<LoadDropdown>> LoadDropDownValues(LoadDropdown loadDropdown)
         {
-           
             List<LoadDropdown> dataList = new List<LoadDropdown>();
 
             try
@@ -231,21 +247,99 @@ namespace LiveGenFormEngineServer.Repositories
                 {
                     await connection.OpenAsync();
 
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_FormGenerationDetails", connection))
+                    var requestedOptionFieldName = (loadDropdown.OptionFieldName ?? loadDropdown.FieldName ?? string.Empty).Trim();
+                    if (string.IsNullOrWhiteSpace(requestedOptionFieldName))
                     {
-                        command.CommandType = CommandType.StoredProcedure;
-                        command.Parameters.Add(new NpgsqlParameter("@ExecuteSection", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "LoadDropdownValues" });
-                        command.Parameters.Add(new NpgsqlParameter("@TableName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = loadDropdown.TableName });
-                        command.Parameters.Add(new NpgsqlParameter("@FieldName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = loadDropdown.FieldName });
+                        throw new ArgumentException("OptionFieldName is required.");
+                    }
 
+                    var userSchema = _headerTokenValidationService.GetUserSchemaName();
+                    if (string.IsNullOrWhiteSpace(userSchema) || !IsSafeSqlIdentifier(userSchema))
+                    {
+                        throw new ArgumentException("Invalid user schema.");
+                    }
+
+                    string resolvedTableName = string.Empty;
+                    string resolvedColumnName = string.Empty;
+                    var formCode = (loadDropdown.FormCode ?? string.Empty).Trim();
+
+                    if (!string.IsNullOrWhiteSpace(formCode))
+                    {
+                        const string resolveTableSql = @"
+                            SELECT form_name
+                            FROM livegen.form_css
+                            WHERE LOWER(form_code) = LOWER(@formCode)
+                              AND COALESCE(is_delete, false) = false
+                            ORDER BY id DESC
+                            LIMIT 1;";
+
+                        using var resolveTableCmd = new NpgsqlCommand(resolveTableSql, connection);
+                        resolveTableCmd.Parameters.Add(new NpgsqlParameter("@formCode", formCode));
+                        var tableObj = await resolveTableCmd.ExecuteScalarAsync();
+                        resolvedTableName = Convert.ToString(tableObj)?.Trim() ?? string.Empty;
+
+                        const string resolveColumnSql = @"
+                            SELECT COALESCE(NULLIF(TRIM(form_field_unique_name), ''), NULLIF(TRIM(field_name), ''))
+                            FROM livegen.form_grid_table_info
+                            WHERE LOWER(form_code) = LOWER(@formCode)
+                              AND COALESCE(is_delete, false) = false
+                              AND (
+                                    LOWER(TRIM(COALESCE(field_name, ''))) = LOWER(@optionFieldName)
+                                 OR LOWER(TRIM(COALESCE(form_field_unique_name, ''))) = LOWER(@optionFieldName)
+                              )
+                            ORDER BY id DESC
+                            LIMIT 1;";
+
+                        using var resolveColumnCmd = new NpgsqlCommand(resolveColumnSql, connection);
+                        resolveColumnCmd.Parameters.Add(new NpgsqlParameter("@formCode", formCode));
+                        resolveColumnCmd.Parameters.Add(new NpgsqlParameter("@optionFieldName", requestedOptionFieldName));
+                        var columnObj = await resolveColumnCmd.ExecuteScalarAsync();
+                        resolvedColumnName = Convert.ToString(columnObj)?.Trim() ?? string.Empty;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(resolvedColumnName))
+                    {
+                        resolvedColumnName = requestedOptionFieldName;
+                    }
+
+                    if (!IsSafeSqlIdentifier(resolvedColumnName))
+                    {
+                        throw new ArgumentException("Invalid column name.");
+                    }
+
+                    if (string.IsNullOrWhiteSpace(resolvedTableName))
+                    {
+                        resolvedTableName = (loadDropdown.TableName ?? string.Empty).Trim();
+                    }
+
+                    if (!IsSafeSqlIdentifier(resolvedTableName))
+                    {
+                        throw new ArgumentException("Invalid table name.");
+                    }
+
+                    var quotedSchema = userSchema;
+                    var quotedTable = resolvedTableName;
+                    var quotedField = resolvedColumnName;
+
+                    var query = $@"
+                        SELECT id AS data_value,
+                               COALESCE({quotedField}::text, '') AS data_text
+                        FROM {quotedSchema}.{quotedTable}
+                        WHERE COALESCE(is_delete, false) = false;";
+
+                    using (NpgsqlCommand command = new NpgsqlCommand(query, connection))
+                    {
                         using (NpgsqlDataReader reader = await command.ExecuteReaderAsync())
                         {
                             while (await reader.ReadAsync())
                             {
+                                var rawDataValue = reader.IsDBNull(0) ? null : reader.GetValue(0)?.ToString();
+                                int parsedDataValue;
+
                                 LoadDropdown dataType = new LoadDropdown
                                 {
-                                    DataValue = reader.GetInt32(0),
-                                    DataText = reader.GetString(1),
+                                    DataValue = int.TryParse(rawDataValue, out parsedDataValue) ? parsedDataValue : null,
+                                    DataText = reader.IsDBNull(1) ? string.Empty : reader.GetString(1),
                                     Checked = false
 
                                 };

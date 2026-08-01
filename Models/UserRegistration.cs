@@ -25,7 +25,9 @@
 
         // Optional: Salt for password hashing
         public string? PasswordSalt { get; set; }
+        public string? QrSecrateKey { get; set; }
         public string? RecordId { get; set; }
+        public string? Mode { get; set; }
 
     }
 }

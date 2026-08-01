@@ -3,6 +3,7 @@ using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
 using LiveGenFormEngineServer.UtilityHelper;
+using Microsoft.AspNetCore.Http;
 using Npgsql;
 using System.Data;
 using System.Security.Cryptography;
@@ -18,17 +19,20 @@ namespace LiveGenFormEngineServer.Repositories
         private readonly PasswordHashService _passwordHashService;
         private readonly IHeaderTokenValidationService _headerTokenValidationService;
         private readonly PgSqlQueryExecutor _pgSqlQueryExecutor;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
 
         public LoginRepository(SqlConnectionService sqlConnectionService, JwtTokenGenerationService tokenGenerationService, PasswordHashService passwordHashService,
-            IHeaderTokenValidationService headerTokenValidationService, DataConversionHelper dataConversionHelper, PgSqlQueryExecutor pgSqlQueryExecutor)
+            IHeaderTokenValidationService headerTokenValidationService, DataConversionHelper dataConversionHelper, PgSqlQueryExecutor pgSqlQueryExecutor,
+            IHttpContextAccessor httpContextAccessor)
         {
             _connectionString = sqlConnectionService.GetConnectionString();
             _tokenGenerationService = tokenGenerationService;
             _passwordHashService = passwordHashService;
             _headerTokenValidationService = headerTokenValidationService;
             _dataConversionHelper = dataConversionHelper;
-            _pgSqlQueryExecutor = pgSqlQueryExecutor;   
+            _pgSqlQueryExecutor = pgSqlQueryExecutor;
+            _httpContextAccessor = httpContextAccessor;
         }
 
         public async Task<object> LoginAsyncRepository(Login login)
@@ -43,26 +47,33 @@ namespace LiveGenFormEngineServer.Repositories
                 using var connection = new NpgsqlConnection(_connectionString);
                 await connection.OpenAsync();
 
+                string loginType = (login.LoginType ?? "Password").Trim();
+                bool isOtpLogin = string.Equals(loginType, "OTP", StringComparison.OrdinalIgnoreCase);
+
                 // -----------------------------
                 // 1️⃣ Fetch login details
                 // -----------------------------
                 string loginSql;
 
-                if (login.LoginType == "OTP")
+                if (isOtpLogin)
                 {
                     loginSql = @"
-                                SELECT client_id, client_code, email, login_with_otp, user_schema_name
-                                FROM livegen.user_registration
-                                WHERE (email = @user OR mobile_number = @user)
-                                  AND login_with_otp = @password;
+                                SELECT ur.client_id, ur.client_code, ur.email, ur.login_with_otp, ur.user_schema_name, ur.role_id, ur.web_login, r.name AS role_name
+                                FROM livegen.user_registration ur
+                                LEFT JOIN livegen.roles r ON r.record_id = ur.role_id AND r.is_delete = false
+                                WHERE (ur.email = @user OR ur.mobile_number = @user)
+                                                                    AND ur.is_delete = false;
                             ";
                 }
                 else // Password
                 {
                     loginSql = @"
-                                SELECT client_id, client_code, email, login_with_otp, password_hash, salt, user_schema_name
-                                FROM livegen.user_registration
-                                WHERE (email = @user OR mobile_number = @user);
+                                SELECT ur.client_id, ur.client_code, ur.email, ur.login_with_otp,
+                                       ur.password_hash, ur.salt, ur.user_schema_name,
+                                    ur.role_id, ur.web_login, r.name AS role_name
+                                FROM livegen.user_registration ur
+                                LEFT JOIN livegen.roles r ON r.record_id = ur.role_id AND r.is_delete = false
+                                WHERE (ur.email = @user OR ur.mobile_number = @user);
                             ";
                 }
 
@@ -73,6 +84,7 @@ namespace LiveGenFormEngineServer.Repositories
                 string? email = null;
                 string? passwordHash = null;
                 string? salt = null;
+                string? loginWithOtp = null;
 
                 using var reader = await loginCmd.ExecuteReaderAsync();
 
@@ -90,27 +102,63 @@ namespace LiveGenFormEngineServer.Repositories
                     r.TryGetValue(key, out var v) ? v?.ToString() ?? string.Empty : string.Empty;
 
                 email = GetString(row, "Email"); // use PascalCase if you converted column names
+                string clientCode = GetString(row, "ClientCode");
+                string userSchemaName = GetString(row, "UserSchemaName");
+                string roleId = GetString(row, "RoleId");
+                string roleName = GetString(row, "RoleName");
+                bool webLoginEnabled = ParseBool(GetString(row, "WebLogin"));
 
-                if (string.Equals(login.LoginType, "Password", StringComparison.OrdinalIgnoreCase))
+                if (!webLoginEnabled)
+                {
+                    return new { Message = "Web login is disabled for your account. Please contact administrator." };
+                }
+
+                string requestHost = _httpContextAccessor.HttpContext?.Request?.Host.Host ?? string.Empty;
+                var domainTenantResolution = await ResolveTenantCodeByDomainAsync(connection, requestHost, clientCode);
+                string tenantCode = domainTenantResolution.TenantCode;
+
+                if (domainTenantResolution.HasDomainMapping &&
+                    !string.Equals(clientCode, tenantCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new { Message = "Unauthorized tenant domain" };
+                }
+
+                if (!isOtpLogin)
                 {
                     passwordHash = GetString(row, "PasswordHash");
                     salt = GetString(row, "Salt");
+                }
+                else
+                {
+                    loginWithOtp = GetString(row, "LoginWithOtp");
                 }
 
 
                 // -----------------------------
                 // 2️⃣ Verify credentials
                 // -----------------------------
-                bool isMatch = login.LoginType == "OTP" || _passwordHashService.VerifyPassword(login.Password, passwordHash!, salt!);
+                bool isMatch = isOtpLogin
+                    ? string.Equals(login.Password, loginWithOtp, StringComparison.Ordinal)
+                    : _passwordHashService.VerifyPassword(login.Password, passwordHash!, salt!);
 
                 if (!isMatch)
-                    return new { Message = "Unauthorized user" };
+                {
+                    if(login.LoginType == "OTP")
+                    {
+                        return new { Message = "Invalid OTP" };
+                    }
+                    else
+                    {
+                        return new { Message = "Unauthorized user" };
+                    }
+                    
+                }
 
                 // -----------------------------
                 // 3️⃣ Generate tokens
                 // -----------------------------
-                string accessToken = _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString());
-                string refreshToken = _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString());
+                string accessToken = _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString(), userSchemaName, tenantCode, roleName);
+                string refreshToken = _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString(), userSchemaName, tenantCode, roleName);
 
                 // -----------------------------
                 // 4️⃣ Store tokens (transaction)
@@ -121,6 +169,7 @@ namespace LiveGenFormEngineServer.Repositories
                                         UPDATE livegen.user_registration
                                         SET login_token = @accessToken,
                                             refresh_token = @refreshToken,
+                                            login_with_otp = CASE WHEN @isOtpLogin THEN NULL ELSE login_with_otp END,
                                             updated_date = NOW()
                                         WHERE email = @email;
                                     ";
@@ -129,6 +178,7 @@ namespace LiveGenFormEngineServer.Repositories
                 tokenCmd.Parameters.AddWithValue("@accessToken", accessToken);
                 tokenCmd.Parameters.AddWithValue("@refreshToken", refreshToken);
                 tokenCmd.Parameters.AddWithValue("@email", email!);
+                tokenCmd.Parameters.AddWithValue("@isOtpLogin", isOtpLogin);
 
                 await tokenCmd.ExecuteNonQueryAsync();
 
@@ -136,7 +186,7 @@ namespace LiveGenFormEngineServer.Repositories
                 //if (login.RememberMe)
                 {
                     string rememberToken =
-                        _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString());
+                        _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString(), userSchemaName, tenantCode, roleName);
 
                     string rememberSql = @"
                                           UPDATE livegen.user_registration
@@ -160,12 +210,60 @@ namespace LiveGenFormEngineServer.Repositories
                 {
                     AccessToken = accessToken,
                     RefreshToken = refreshToken,
-                    UserEmail = email
+                    UserEmail = email,
+                    RoleId = roleId,
+                    RoleName = roleName,
+                    UserSchemaName = userSchemaName,
+                    TenantCode = tenantCode
                 };
             }catch(Exception ex)
             {
                 Console.WriteLine("Error -:${ex.Message}");
                 return ex.Message;
+            }
+        }
+
+        private static bool ParseBool(string? value)
+        {
+            string normalized = value?.Trim().ToLowerInvariant() ?? string.Empty;
+            return normalized == "true" || normalized == "1";
+        }
+
+        private async Task<(bool HasDomainMapping, string TenantCode)> ResolveTenantCodeByDomainAsync(
+            NpgsqlConnection connection,
+            string domainName,
+            string fallbackTenantCode)
+        {
+            if (string.IsNullOrWhiteSpace(domainName))
+            {
+                return (false, fallbackTenantCode);
+            }
+
+            try
+            {
+                const string sql = @"
+                    SELECT tenant_code
+                    FROM livegen.tenant_domain_mapping
+                    WHERE lower(domain_name) = lower(@domainName)
+                      AND is_active = true
+                      AND is_delete = false
+                    ORDER BY id DESC
+                    LIMIT 1;";
+
+                object tenantCodeObj = await _pgSqlQueryExecutor.ScalarAsync(sql, new NpgsqlParameter("@domainName", domainName));
+                string mappedTenantCode = tenantCodeObj?.ToString() ?? string.Empty;
+
+                if (string.IsNullOrWhiteSpace(mappedTenantCode))
+                {
+                    return (false, fallbackTenantCode);
+                }
+
+                return (true, mappedTenantCode);
+            }
+            catch
+            {
+                // Keep login functional even when tenant-domain mapping table is not yet provisioned.
+                return (false, fallbackTenantCode);
             }
         }
 
@@ -291,7 +389,9 @@ namespace LiveGenFormEngineServer.Repositories
                                         { "EmailBody", sendEmail.Body },
                                         { "EmailType", sendEmail.EmailType },
                                         { "Otp", generatedOtp },
-                                        { "FromEmail", "livegenformengine@gmail.com" }
+                                        //{ "FromEmail", "livegenformengine@gmail.com" },
+                                        { "FromEmail", "support@livegenformengine.com" },
+                                        { "CreatedAt", DateTime.UtcNow }
                                     };
 
 
@@ -303,11 +403,26 @@ namespace LiveGenFormEngineServer.Repositories
 
                     if (insertResult != null)
                     {
+                        string updateOtpSql = @"
+                            UPDATE livegen.user_registration
+                            SET login_with_otp = @otp,
+                                updated_date = CURRENT_TIMESTAMP,
+                                updated_by = @updatedBy
+                            WHERE email = @email
+                              AND is_delete = false;";
+
+                        await _pgSqlQueryExecutor.ExecuteAsync(
+                            updateOtpSql,
+                            new NpgsqlParameter("@otp", generatedOtp),
+                            new NpgsqlParameter("@updatedBy", sendEmail.ToEmail),
+                            new NpgsqlParameter("@email", sendEmail.ToEmail)
+                        );
+
 
                         return new Dictionary<string, object>
                              {
                                  { ApiResultKeys.ResultStatus, ResultStatus.Success.ToString() },
-                                 { ApiResultKeys.ResultMessage, "Email job created successfully" },
+                                 { ApiResultKeys.ResultMessage, "OTP email has been sent successfully" },
                                  { ApiResultKeys.ResultGuid, insertResult }
                              };
                     }
