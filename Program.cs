@@ -14,6 +14,7 @@ using LiveGenFormEngineServer.Utilities;
 using LiveGenFormEngineServer.UtilityHelper;
 
 var builder = WebApplication.CreateBuilder(args);
+var allowWebSocketQueryToken = builder.Configuration.GetValue("Security:AllowWebSocketQueryStringToken", builder.Environment.IsDevelopment());
 
 QuestPDF.Settings.EnableCaching = false;
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
@@ -127,7 +128,7 @@ builder.Services.AddAuthentication(options =>
 .AddJwtBearer(options =>
 {
     options.SaveToken = true;
-    options.RequireHttpsMetadata = false; // Set to true in production
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
@@ -189,6 +190,38 @@ if (builder.Environment.IsDevelopment())
 // 9. Build the App
 // -------------------------
 var app = builder.Build();
+
+string? ResolveWebSocketJwtToken(HttpContext context)
+{
+    var authHeader = context.Request.Headers.Authorization.ToString();
+    if (!string.IsNullOrWhiteSpace(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    {
+        return authHeader.Substring("Bearer ".Length).Trim();
+    }
+
+    var wsProtocolHeader = context.Request.Headers["Sec-WebSocket-Protocol"].ToString();
+    if (!string.IsNullOrWhiteSpace(wsProtocolHeader))
+    {
+        var protocols = wsProtocolHeader.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var bearerProtocol = protocols.FirstOrDefault(p => p.StartsWith("bearer.", StringComparison.OrdinalIgnoreCase));
+
+        if (!string.IsNullOrWhiteSpace(bearerProtocol))
+        {
+            return bearerProtocol.Substring("bearer.".Length).Trim();
+        }
+    }
+
+    if (allowWebSocketQueryToken)
+    {
+        var queryToken = context.Request.Query["token"].ToString();
+        if (!string.IsNullOrWhiteSpace(queryToken))
+        {
+            return queryToken;
+        }
+    }
+
+    return null;
+}
 
 
 //// Dictionary to track hits per port
@@ -267,7 +300,7 @@ app.Map("/ws/notifications", async (HttpContext context, WebSocketService wsServ
 
     // ── Resolve user email from the query-string JWT token ────────────────
     string? userEmail = null;
-    var rawToken = context.Request.Query["token"].ToString();
+    var rawToken = ResolveWebSocketJwtToken(context);
 
     if (!string.IsNullOrWhiteSpace(rawToken))
     {
@@ -342,7 +375,7 @@ app.Map("/ws/whiteboard", async (HttpContext context, WebSocketService wsService
     }
 
     string? userEmail = null;
-    var rawToken = context.Request.Query["token"].ToString();
+    var rawToken = ResolveWebSocketJwtToken(context);
 
     if (!string.IsNullOrWhiteSpace(rawToken))
     {
@@ -403,7 +436,7 @@ app.Map("/ws/brainstorm", async (HttpContext context, WebSocketService wsService
     }
 
     string? userEmail = null;
-    var rawToken = context.Request.Query["token"].ToString();
+    var rawToken = ResolveWebSocketJwtToken(context);
 
     if (!string.IsNullOrWhiteSpace(rawToken))
     {

@@ -1,9 +1,11 @@
 
 set ASPNETCORE_ENVIRONMENT=Production
 
-dotnet publish -c Release -o .\nginx-1.29.1\publish
+dotnet publish -c Release -o .\nginx-1.29.1\publish for old project
 
 ng build --configuration production --output-path="../bin/Release/net10.0/publish"
+
+dotnet publish -c Release -o .\bin\Release\net10.0\publish
 
 sudo systemctl restart livegenformengine
 

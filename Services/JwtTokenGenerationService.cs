@@ -165,12 +165,13 @@ namespace LiveGenFormEngineServer.Services
                 var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
                 var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-                // ✅ Create the token with dynamic expiration
+                var remainingTime = expiryDate.ToUniversalTime() - DateTime.UtcNow;
+
                 var token = new JwtSecurityToken(
                     issuer: issuer,
                     audience: audience,
                     claims: claims,
-                    expires: DateTime.UtcNow.AddMinutes(sessionTime),
+                    expires: DateTime.UtcNow.Add(remainingTime),
                     signingCredentials: creds
                 );
 

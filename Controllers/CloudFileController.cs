@@ -16,7 +16,7 @@ namespace LiveGenFormEngineServer.Controllers
             _service = service;
         }
 
-        // â”€â”€ helper: map CloudDriveResult â†’ IActionResult â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        // helper: map CloudDriveResult IActionResult 
         private IActionResult Map(CloudDriveResult r)
         {
             if (r.IsFileResult)
@@ -77,7 +77,7 @@ namespace LiveGenFormEngineServer.Controllers
         public async Task<IActionResult> RestoreFromTrash([FromQuery] string name)
             => Map(await _service.RestoreFromTrashAsync(name));
 
-        // â”€â”€ EMPTY TRASH 
+        // EMPTY TRASH 
         [HttpDelete("empty-trash"), Authorize]
         public async Task<IActionResult> EmptyTrash()
             => Map(await _service.EmptyTrashAsync());

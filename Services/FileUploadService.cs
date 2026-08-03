@@ -270,6 +270,7 @@ namespace LiveGenFormEngineServer.Services
 
 
             imageRecordId = Guid.NewGuid().ToString();
+            joinRecordId = imageRecordId;
             // New Record Insert
             if (RecordGuid == "00000000-0000-0000-0000-000000000001" && recordId == "00000000-0000-0000-0000-000000000001")
             {
@@ -278,6 +279,15 @@ namespace LiveGenFormEngineServer.Services
             else if (recordId != null && recordId != "" && recordId != "undefined")
             {
                 joinRecordId = recordId;
+            }
+            else
+            {
+                joinRecordId = imageRecordId;
+            }
+
+            if (!Guid.TryParse(joinRecordId, out Guid joinRecordGuid))
+            {
+                throw new ArgumentException("Invalid RecordId supplied for file upload.");
             }
             //else
             //{
@@ -381,7 +391,7 @@ namespace LiveGenFormEngineServer.Services
                 cmd.Parameters.Add("@formCode", NpgsqlTypes.NpgsqlDbType.Text).Value = formCode ?? "";
                 cmd.Parameters.Add("@userEmail", NpgsqlTypes.NpgsqlDbType.Text).Value = userEmail ?? "";
 
-                cmd.Parameters.Add("@recordIdForTableJoin", NpgsqlTypes.NpgsqlDbType.Uuid).Value = new Guid(joinRecordId);
+                cmd.Parameters.Add("@recordIdForTableJoin", NpgsqlTypes.NpgsqlDbType.Uuid).Value = joinRecordGuid;
                 cmd.Parameters.Add("@fileUploadColumnName", NpgsqlTypes.NpgsqlDbType.Text).Value = fileUploadColumnName ?? "";
                 cmd.Parameters.Add("@uploadPath", NpgsqlTypes.NpgsqlDbType.Text).Value = uploadFolder ?? "";
 
@@ -416,6 +426,12 @@ namespace LiveGenFormEngineServer.Services
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
+                throw;
+            }
+
+            if (resultList.Count == 0)
+            {
+                throw new InvalidOperationException("File upload metadata could not be saved.");
             }
 
             try
@@ -803,7 +819,10 @@ namespace LiveGenFormEngineServer.Services
                         resultList.Add(dict);
                     }
 
-                    string DeletedFileName = resultList[0]["DeletedFileName"]?.ToString();
+                    if (resultList.Count == 0)
+                    {
+                        return resultList;
+                    }
 
                     string deleteEncryptedFileName = Path.GetFileNameWithoutExtension(resultList[0]["DeletedFileName"]?.ToString());
 

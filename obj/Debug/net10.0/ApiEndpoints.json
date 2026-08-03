@@ -1,7 +1,7 @@
 [
   {
     "ContainingType": "Program\u002B\u003C\u003Ec",
-    "Method": "\u003C\u003CMain\u003E$\u003Eb__0_9",
+    "Method": "\u003C\u003CMain\u003E$\u003Eb__0_16",
     "RelativePath": "",
     "HttpMethod": "GET",
     "IsController": false,
@@ -16,6 +16,440 @@
         "StatusCode": 200
       }
     ]
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "Chat",
+    "RelativePath": "api/AI/chat",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.ChatRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "EditDocument",
+    "RelativePath": "api/AI/edit-document",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.EditDocumentRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "GenerateDocument",
+    "RelativePath": "api/AI/generate-document",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.GenerateDocumentRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "GenerateForm",
+    "RelativePath": "api/AI/generate-form",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.GenerateFormRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "GridCommand",
+    "RelativePath": "api/AI/grid-command",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.GridCommandRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "GetMyCredentials",
+    "RelativePath": "api/AI/my-credentials",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "UpdateMyCredentials",
+    "RelativePath": "api/AI/my-credentials",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.UpdateAiCredentialsRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "Ping",
+    "RelativePath": "api/AI/ping",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "SuggestValues",
+    "RelativePath": "api/AI/suggest-values",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.SuggestValuesRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.AIController",
+    "Method": "ValidateForm",
+    "RelativePath": "api/AI/validate-form",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.ValidateFormRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "AddComment",
+    "RelativePath": "api/Brainstorm/AddComment/{ideaRecordId}",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "ideaRecordId",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "comment",
+        "Type": "LiveGenFormEngineServer.Models.BrainstormIdeaCommentCreateModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "ConvertToTask",
+    "RelativePath": "api/Brainstorm/ConvertToTask/{ideaRecordId}",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "ideaRecordId",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "model",
+        "Type": "LiveGenFormEngineServer.Models.BrainstormTaskConversionModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "DeleteIdea",
+    "RelativePath": "api/Brainstorm/DeleteIdea/{ideaRecordId}",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "ideaRecordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "ExportBoard",
+    "RelativePath": "api/Brainstorm/ExportBoard",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "boardCode",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "IdeaHistory",
+    "RelativePath": "api/Brainstorm/IdeaHistory/{ideaRecordId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "ideaRecordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "ListComments",
+    "RelativePath": "api/Brainstorm/ListComments/{ideaRecordId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "ideaRecordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "ListIdeas",
+    "RelativePath": "api/Brainstorm/ListIdeas",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "search",
+        "Type": "LiveGenFormEngineServer.Models.BrainstormSearchModel",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "ListNotifications",
+    "RelativePath": "api/Brainstorm/ListNotifications",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "MarkNotificationAsRead",
+    "RelativePath": "api/Brainstorm/MarkNotificationAsRead/{notificationRecordId}",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "notificationRecordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "SaveIdea",
+    "RelativePath": "api/Brainstorm/SaveIdea",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "idea",
+        "Type": "LiveGenFormEngineServer.Models.BrainstormIdeaUpsertModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.BrainstormController",
+    "Method": "Vote",
+    "RelativePath": "api/Brainstorm/Vote/{ideaRecordId}",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "ideaRecordId",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "vote",
+        "Type": "LiveGenFormEngineServer.Models.BrainstormVoteModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CalendarEventsController",
+    "Method": "AddEvent",
+    "RelativePath": "api/CalendarEvents/AddEvent",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "model",
+        "Type": "LiveGenFormEngineServer.Models.CalendarEventUpsertModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CalendarEventsController",
+    "Method": "DeleteEvent",
+    "RelativePath": "api/CalendarEvents/DeleteEvent/{recordId}",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CalendarEventsController",
+    "Method": "ListEvents",
+    "RelativePath": "api/CalendarEvents/ListEvents",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "userEmail",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CalendarEventsController",
+    "Method": "ListUpcomingEvents",
+    "RelativePath": "api/CalendarEvents/ListUpcomingEvents",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "daysAhead",
+        "Type": "System.Int32",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CalendarEventsController",
+    "Method": "SubmitBooking",
+    "RelativePath": "api/CalendarEvents/SubmitBooking",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Models.PublicBookingRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CalendarEventsController",
+    "Method": "UpdateEvent",
+    "RelativePath": "api/CalendarEvents/UpdateEvent/{recordId}",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "model",
+        "Type": "LiveGenFormEngineServer.Models.CalendarEventUpsertModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
   },
   {
     "ContainingType": "LiveGenFormEngineServer.Controllers.CheckBoxListController",
@@ -188,7 +622,7 @@
   },
   {
     "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
-    "Method": "Delete",
+    "Method": "DeleteFile",
     "RelativePath": "api/CloudDrive/delete",
     "HttpMethod": "DELETE",
     "IsController": true,
@@ -204,7 +638,7 @@
   },
   {
     "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
-    "Method": "Download",
+    "Method": "DownloadFile",
     "RelativePath": "api/CloudDrive/download",
     "HttpMethod": "GET",
     "IsController": true,
@@ -220,7 +654,17 @@
   },
   {
     "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
-    "Method": "List",
+    "Method": "EmptyTrash",
+    "RelativePath": "api/CloudDrive/empty-trash",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
+    "Method": "ListFiles",
     "RelativePath": "api/CloudDrive/list",
     "HttpMethod": "GET",
     "IsController": true,
@@ -232,6 +676,16 @@
         "IsRequired": false
       }
     ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
+    "Method": "ListTrash",
+    "RelativePath": "api/CloudDrive/list-trash",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
     "ReturnTypes": []
   },
   {
@@ -249,6 +703,22 @@
       },
       {
         "Name": "destination",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
+    "Method": "PreviewFile",
+    "RelativePath": "api/CloudDrive/preview",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "path",
         "Type": "System.String",
         "IsRequired": false
       }
@@ -278,8 +748,24 @@
   },
   {
     "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
-    "Method": "Upload",
-    "RelativePath": "api/CloudDrive/upload",
+    "Method": "RestoreFromTrash",
+    "RelativePath": "api/CloudDrive/restore",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "name",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
+    "Method": "GenerateShareLink",
+    "RelativePath": "api/CloudDrive/share",
     "HttpMethod": "POST",
     "IsController": true,
     "Order": 0,
@@ -290,17 +776,48 @@
         "IsRequired": false
       },
       {
-        "Name": "file",
-        "Type": "Microsoft.AspNetCore.Http.IFormFile",
+        "Name": "expiryHours",
+        "Type": "System.Int32",
         "IsRequired": false
       }
     ],
     "ReturnTypes": []
   },
   {
-    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudFileController",
-    "Method": "CreateFolder",
-    "RelativePath": "api/CloudFile/create-folder",
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
+    "Method": "GetSharedFile",
+    "RelativePath": "api/CloudDrive/shared/{token}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "token",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "inline",
+        "Type": "System.Boolean",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
+    "Method": "GetStorageInfo",
+    "RelativePath": "api/CloudDrive/storage-info",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
+    "Method": "MoveToTrash",
+    "RelativePath": "api/CloudDrive/trash",
     "HttpMethod": "POST",
     "IsController": true,
     "Order": 0,
@@ -314,41 +831,9 @@
     "ReturnTypes": []
   },
   {
-    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudFileController",
-    "Method": "DeleteFile",
-    "RelativePath": "api/CloudFile/delete",
-    "HttpMethod": "DELETE",
-    "IsController": true,
-    "Order": 0,
-    "Parameters": [
-      {
-        "Name": "path",
-        "Type": "System.String",
-        "IsRequired": false
-      }
-    ],
-    "ReturnTypes": []
-  },
-  {
-    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudFileController",
-    "Method": "ListFiles",
-    "RelativePath": "api/CloudFile/files",
-    "HttpMethod": "GET",
-    "IsController": true,
-    "Order": 0,
-    "Parameters": [
-      {
-        "Name": "path",
-        "Type": "System.String",
-        "IsRequired": false
-      }
-    ],
-    "ReturnTypes": []
-  },
-  {
-    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudFileController",
+    "ContainingType": "LiveGenFormEngineServer.Controllers.CloudDriveController",
     "Method": "UploadFile",
-    "RelativePath": "api/CloudFile/upload",
+    "RelativePath": "api/CloudDrive/upload",
     "HttpMethod": "POST",
     "IsController": true,
     "Order": 0,
@@ -425,6 +910,22 @@
   },
   {
     "ContainingType": "LiveGenFormEngineServer.Controllers.DatabaseController",
+    "Method": "DeleteForm",
+    "RelativePath": "api/Database/DeleteForm",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "form",
+        "Type": "LiveGenFormEngineServer.Models.CreateForm",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.DatabaseController",
     "Method": "GetAllDataTypes",
     "RelativePath": "api/Database/GetAllDataTypes",
     "HttpMethod": "GET",
@@ -480,6 +981,22 @@
       {
         "Name": "formCode",
         "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.DatabaseController",
+    "Method": "UpdateForm",
+    "RelativePath": "api/Database/UpdateForm",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "form",
+        "Type": "LiveGenFormEngineServer.Models.UpdateForm",
         "IsRequired": true
       }
     ],
@@ -555,6 +1072,68 @@
         "Name": "data",
         "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
         "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.FileConvertToBase64Controller",
+    "Method": "ConvertAllFileToBase64",
+    "RelativePath": "api/FileConvertToBase64/AllFilesConvertToBase64",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.FileConvertToBase64Controller",
+    "Method": "BackupAllFiles",
+    "RelativePath": "api/FileConvertToBase64/BackupAllFiles",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.FileConvertToBase64Controller",
+    "Method": "RestoreAllFiles",
+    "RelativePath": "api/FileConvertToBase64/RestoreAllFiles",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.FileConvertToBase64Controller",
+    "Method": "RestoreFileFromBase64",
+    "RelativePath": "api/FileConvertToBase64/RestoreFileUsingBase64",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Services.FileConvertToBase64Service\u002BBase64FileRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.FileConvertToBase64Controller",
+    "Method": "UploadFileForBase64Conversion",
+    "RelativePath": "api/FileConvertToBase64/UploadFileForBase64Conversion",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "file",
+        "Type": "Microsoft.AspNetCore.Http.IFormFile",
+        "IsRequired": false
       }
     ],
     "ReturnTypes": []
@@ -784,6 +1363,27 @@
         "Name": "RecordGuid",
         "Type": "System.String",
         "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.FileUploadController",
+    "Method": "ViewFile",
+    "RelativePath": "api/FileUpload/ViewFile/{formCode}/{recordId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "formCode",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
       }
     ],
     "ReturnTypes": []
@@ -1094,7 +1694,7 @@
     "ContainingType": "LiveGenFormEngineServer.Controllers.FormOperationsController",
     "Method": "ExecuteOperationByLink",
     "RelativePath": "api/FormOperations/ExecuteOperationByLink",
-    "HttpMethod": "GET",
+    "HttpMethod": "POST",
     "IsController": true,
     "Order": 0,
     "Parameters": [
@@ -1202,6 +1802,22 @@
   },
   {
     "ContainingType": "LiveGenFormEngineServer.Controllers.FormOperationsController",
+    "Method": "MobileExecuteOperation",
+    "RelativePath": "api/FormOperations/MobileExecuteOperation",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "formOperation",
+        "Type": "LiveGenFormEngineServer.Models.FormOperation",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.FormOperationsController",
     "Method": "UpdateFieldData",
     "RelativePath": "api/FormOperations/UpdateFieldData",
     "HttpMethod": "POST",
@@ -1218,7 +1834,7 @@
   },
   {
     "ContainingType": "Program\u002B\u003C\u003Ec__DisplayClass0_0",
-    "Method": "\u003C\u003CMain\u003E$\u003Eb__5",
+    "Method": "\u003C\u003CMain\u003E$\u003Eb__9",
     "RelativePath": "api/instance-info",
     "HttpMethod": "GET",
     "IsController": false,
@@ -1235,6 +1851,111 @@
       "Diagnostics"
     ],
     "EndpointName": "InstanceInfo"
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.KnowledgeHubController",
+    "Method": "AddArticle",
+    "RelativePath": "api/KnowledgeHub/AddArticle",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "article",
+        "Type": "LiveGenFormEngineServer.Models.KnowledgeHubArticleUpsertModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.KnowledgeHubController",
+    "Method": "DeleteArticle",
+    "RelativePath": "api/KnowledgeHub/DeleteArticle/{recordId}",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.KnowledgeHubController",
+    "Method": "ListArticles",
+    "RelativePath": "api/KnowledgeHub/ListArticles",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.KnowledgeHubController",
+    "Method": "PublicArticle",
+    "RelativePath": "api/KnowledgeHub/PublicArticle/{recordId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.KnowledgeHubController",
+    "Method": "UpdateArticle",
+    "RelativePath": "api/KnowledgeHub/UpdateArticle/{recordId}",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "article",
+        "Type": "LiveGenFormEngineServer.Models.KnowledgeHubArticleUpsertModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.LiveMeetingController",
+    "Method": "GetSettings",
+    "RelativePath": "api/LiveMeeting/GetSettings",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.LiveMeetingController",
+    "Method": "SaveSettings",
+    "RelativePath": "api/LiveMeeting/SaveSettings",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "model",
+        "Type": "LiveGenFormEngineServer.Models.LiveMeetingSettingsUpsertModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
   },
   {
     "ContainingType": "LiveGenFormEngineServer.Controllers.LoginController",
@@ -1279,6 +2000,80 @@
       {
         "Name": "login",
         "Type": "LiveGenFormEngineServer.Models.Login",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.MobileDataOperationController",
+    "Method": "GetByRecord",
+    "RelativePath": "api/MobileDataOperation/GetByRecord",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Models.MobileGetByRecordRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.MobileDataOperationController",
+    "Method": "GetByRecordForQr",
+    "RelativePath": "api/MobileDataOperation/GetByRecordForQr",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Models.MobileGetByRecordRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.MobileDataOperationController",
+    "Method": "GetByRecordForQrGet",
+    "RelativePath": "api/MobileDataOperation/GetByRecordForQr",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "formCode",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "tableName",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.MobileDataOperationController",
+    "Method": "Update",
+    "RelativePath": "api/MobileDataOperation/Update",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Models.MobileUpdateRequest",
         "IsRequired": true
       }
     ],
@@ -1332,6 +2127,32 @@
     "ReturnTypes": [
       {
         "Type": "System.Collections.Generic.List\u00601[[System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]], System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "MediaTypes": [
+          "text/plain",
+          "application/json",
+          "text/json"
+        ],
+        "StatusCode": 200
+      }
+    ]
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.MobileUsersController",
+    "Method": "GenerateSecrateKeyToken",
+    "RelativePath": "api/MobileUsers/GenerateSecrateKeyToken/{qrSecrateKey}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "qrSecrateKey",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": [
+      {
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
         "MediaTypes": [
           "text/plain",
           "application/json",
@@ -1616,6 +2437,162 @@
     ]
   },
   {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.MobileUsersController",
+    "Method": "ValidateLicenseCode",
+    "RelativePath": "api/MobileUsers/ValidateLicenseCode/{licenseCode}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "licenseCode",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": [
+      {
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "MediaTypes": [
+          "text/plain",
+          "application/json",
+          "text/json"
+        ],
+        "StatusCode": 200
+      }
+    ]
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.MobileUsersController",
+    "Method": "ValidateQrSecrateKey",
+    "RelativePath": "api/MobileUsers/ValidateQrSecrateKey/{qrSecrateKey}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "qrSecrateKey",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": [
+      {
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "MediaTypes": [
+          "text/plain",
+          "application/json",
+          "text/json"
+        ],
+        "StatusCode": 200
+      }
+    ]
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.NotificationsController",
+    "Method": "GetEmailJobDetails",
+    "RelativePath": "api/Notifications/EmailJobDetails/{emailJobRecordId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "emailJobRecordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.NotificationsController",
+    "Method": "GetAll",
+    "RelativePath": "api/Notifications/GetAll",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.NotificationsController",
+    "Method": "MarkAllAsRead",
+    "RelativePath": "api/Notifications/MarkAllAsRead",
+    "HttpMethod": "PATCH",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.NotificationsController",
+    "Method": "MarkAsRead",
+    "RelativePath": "api/Notifications/MarkAsRead/{notificationId}",
+    "HttpMethod": "PATCH",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "notificationId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.NotificationsController",
+    "Method": "PermanentDelete",
+    "RelativePath": "api/Notifications/PermanentDelete/{notificationId}",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "notificationId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.NotificationsController",
+    "Method": "UnreadCount",
+    "RelativePath": "api/Notifications/UnreadCount",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.PublicStatsController",
+    "Method": "GetStats",
+    "RelativePath": "api/PublicStats/GetStats",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.ReportController",
+    "Method": "ExportToImage",
+    "RelativePath": "api/Report/ExportToImage",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "report",
+        "Type": "LiveGenFormEngineServer.Models.Report",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
     "ContainingType": "LiveGenFormEngineServer.Controllers.ReportController",
     "Method": "ExportToPDF",
     "RelativePath": "api/Report/ExportToPDF",
@@ -1639,6 +2616,212 @@
     "IsController": true,
     "Order": 0,
     "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "AssignRoleToUser",
+    "RelativePath": "api/Role/AssignRoleToUser",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.AssignRoleRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "CreateRole",
+    "RelativePath": "api/Role/CreateRole",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "data",
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "DeleteRole",
+    "RelativePath": "api/Role/DeleteRole/{recordId}",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "GetAllowedFormCodes",
+    "RelativePath": "api/Role/GetAllowedFormCodes/{roleId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "roleId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "GetAllRoles",
+    "RelativePath": "api/Role/GetAllRoles",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "GetAllUsersWithRoles",
+    "RelativePath": "api/Role/GetAllUsersWithRoles",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "GetFormAccess",
+    "RelativePath": "api/Role/GetFormAccess/{roleId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "roleId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "GetMyFormPermissions",
+    "RelativePath": "api/Role/GetMyFormPermissions/{formCode}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "formCode",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "GetMyStaticFormCodes",
+    "RelativePath": "api/Role/GetMyStaticFormCodes",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "GetRoleById",
+    "RelativePath": "api/Role/GetRoleById/{recordId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "SaveFormAccess",
+    "RelativePath": "api/Role/SaveFormAccess",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Controllers.RoleFormAccessRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.RoleController",
+    "Method": "UpdateRole",
+    "RelativePath": "api/Role/UpdateRole",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "data",
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.SecurityController",
+    "Method": "Decrypt",
+    "RelativePath": "api/Security/decrypt",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "text",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.SecurityController",
+    "Method": "Encrypt",
+    "RelativePath": "api/Security/encrypt",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "text",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
     "ReturnTypes": []
   },
   {
@@ -1673,6 +2856,168 @@
     "ReturnTypes": []
   },
   {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.StickyNotesController",
+    "Method": "AddNote",
+    "RelativePath": "api/StickyNotes/AddNote",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "note",
+        "Type": "LiveGenFormEngineServer.Models.StickyNoteUpsertModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.StickyNotesController",
+    "Method": "DeleteNote",
+    "RelativePath": "api/StickyNotes/DeleteNote/{recordId}",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.StickyNotesController",
+    "Method": "ExportBackup",
+    "RelativePath": "api/StickyNotes/ExportBackup",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.StickyNotesController",
+    "Method": "ImportBackup",
+    "RelativePath": "api/StickyNotes/ImportBackup",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "ContentType",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "ContentDisposition",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "Headers",
+        "Type": "Microsoft.AspNetCore.Http.IHeaderDictionary",
+        "IsRequired": false
+      },
+      {
+        "Name": "Length",
+        "Type": "System.Int64",
+        "IsRequired": false
+      },
+      {
+        "Name": "Name",
+        "Type": "System.String",
+        "IsRequired": false
+      },
+      {
+        "Name": "FileName",
+        "Type": "System.String",
+        "IsRequired": false
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.StickyNotesController",
+    "Method": "ListNotes",
+    "RelativePath": "api/StickyNotes/ListNotes",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.StickyNotesController",
+    "Method": "SendBackupToMyEmail",
+    "RelativePath": "api/StickyNotes/SendBackupToMyEmail",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "request",
+        "Type": "LiveGenFormEngineServer.Models.StickyNotesBackupEmailRequest",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.StickyNotesController",
+    "Method": "UpdateNote",
+    "RelativePath": "api/StickyNotes/UpdateNote/{recordId}",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "note",
+        "Type": "LiveGenFormEngineServer.Models.StickyNoteUpsertModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
+    "Method": "ChangePassword",
+    "RelativePath": "api/UserRegistration/ChangePassword",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "data",
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
+    "Method": "CreatePortalUser",
+    "RelativePath": "api/UserRegistration/CreatePortalUser",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "data",
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
     "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
     "Method": "CreateUser",
     "RelativePath": "api/UserRegistration/CreateUser",
@@ -1683,6 +3028,22 @@
       {
         "Name": "data",
         "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
+    "Method": "DeletePortalUser",
+    "RelativePath": "api/UserRegistration/DeletePortalUser/{recordId}",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
         "IsRequired": true
       }
     ],
@@ -1716,6 +3077,32 @@
   },
   {
     "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
+    "Method": "GetPortalUsers",
+    "RelativePath": "api/UserRegistration/GetPortalUsers",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
+    "Method": "GetUserByEmail",
+    "RelativePath": "api/UserRegistration/GetUserByEmail/{email}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "email",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
     "Method": "GetUserById",
     "RelativePath": "api/UserRegistration/GetUserById/{recordId}",
     "HttpMethod": "GET",
@@ -1725,6 +3112,54 @@
       {
         "Name": "recordId",
         "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
+    "Method": "ProfileUpdate",
+    "RelativePath": "api/UserRegistration/ProfileUpdate",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "data",
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
+    "Method": "RegisterWithOTP",
+    "RelativePath": "api/UserRegistration/RegisterWithOTP",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "data",
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.UserRegistrationController",
+    "Method": "UpdatePortalUser",
+    "RelativePath": "api/UserRegistration/UpdatePortalUser",
+    "HttpMethod": "PUT",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "data",
+        "Type": "System.Collections.Generic.Dictionary\u00602[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e],[System.Object, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]",
         "IsRequired": true
       }
     ],
@@ -1747,8 +3182,103 @@
     "ReturnTypes": []
   },
   {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.WhiteboardController",
+    "Method": "AddComment",
+    "RelativePath": "api/Whiteboard/AddComment/{recordId}",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      },
+      {
+        "Name": "comment",
+        "Type": "LiveGenFormEngineServer.Models.WhiteboardCommentCreateModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.WhiteboardController",
+    "Method": "DeleteBoard",
+    "RelativePath": "api/Whiteboard/DeleteBoard/{recordId}",
+    "HttpMethod": "DELETE",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.WhiteboardController",
+    "Method": "GetBoard",
+    "RelativePath": "api/Whiteboard/GetBoard/{recordId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.WhiteboardController",
+    "Method": "ListBoards",
+    "RelativePath": "api/Whiteboard/ListBoards",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.WhiteboardController",
+    "Method": "ListComments",
+    "RelativePath": "api/Whiteboard/ListComments/{recordId}",
+    "HttpMethod": "GET",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "recordId",
+        "Type": "System.String",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
+    "ContainingType": "LiveGenFormEngineServer.Controllers.WhiteboardController",
+    "Method": "SaveBoard",
+    "RelativePath": "api/Whiteboard/SaveBoard",
+    "HttpMethod": "POST",
+    "IsController": true,
+    "Order": 0,
+    "Parameters": [
+      {
+        "Name": "board",
+        "Type": "LiveGenFormEngineServer.Models.WhiteboardUpsertModel",
+        "IsRequired": true
+      }
+    ],
+    "ReturnTypes": []
+  },
+  {
     "ContainingType": "Program\u002B\u003C\u003Ec",
-    "Method": "\u003C\u003CMain\u003E$\u003Eb__0_8",
+    "Method": "\u003C\u003CMain\u003E$\u003Eb__0_15",
     "RelativePath": "health",
     "HttpMethod": "GET",
     "IsController": false,

@@ -2179,6 +2179,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
   get submitLabel(): string {
     if (this.modalMode === 'edit') return this.formDesignCSS?.updateButtonCaption || 'Update';
+    if (this.modalMode === 'copy') return this.formDesignCSS?.copyButtonCaption || 'Copy';
     return this.formDesignCSS?.saveButtonCaption || 'Save';
   }
 
