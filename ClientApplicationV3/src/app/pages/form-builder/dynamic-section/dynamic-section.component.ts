@@ -3,12 +3,13 @@ import { Component, Input, forwardRef } from '@angular/core';
 import { FormGroup, ReactiveFormsModule, AbstractControl, FormArray, FormControl } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { DynamicFieldComponent } from '../dynamic-field/dynamic-field.component';
+import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-dynamic-section',
   standalone: true,
   imports: [
-    CommonModule,
+    CommonModule,MatIconModule,
     ReactiveFormsModule,
     DynamicFieldComponent,
     forwardRef(() => DynamicSectionComponent)

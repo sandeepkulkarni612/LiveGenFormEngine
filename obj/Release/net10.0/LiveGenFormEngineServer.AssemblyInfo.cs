@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LiveGenFormEngineServer")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b6acca69faa7609d1a79d1932ff63ebafbd65d61")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+48d76f8b2bc801da91dee512911f1c46648c4782")]
 [assembly: System.Reflection.AssemblyProductAttribute("LiveGenFormEngineServer")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LiveGenFormEngineServer")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

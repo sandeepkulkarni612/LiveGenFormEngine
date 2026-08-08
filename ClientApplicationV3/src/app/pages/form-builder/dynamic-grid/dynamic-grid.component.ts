@@ -2198,9 +2198,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.currentPage = 1;
   }
 
-  refreshGrid() {
+  async refreshGrid() {
     this.searchQuery = '';
-    this.loadGridData();
+    await this.loadGridData();
   }
 
   // ──────────────────────────────────────────────────────────────

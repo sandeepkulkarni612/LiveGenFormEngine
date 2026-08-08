@@ -12,6 +12,9 @@ using System.Text;
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Utilities;
 using LiveGenFormEngineServer.UtilityHelper;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Net.Http.Headers;
+using System.IO.Compression;
 
 var builder = WebApplication.CreateBuilder(args);
 var allowWebSocketQueryToken = builder.Configuration.GetValue("Security:AllowWebSocketQueryStringToken", builder.Environment.IsDevelopment());
@@ -160,6 +163,20 @@ builder.Services.AddAuthorization();
 // 6. Add HTTP Client
 // -------------------------
 builder.Services.AddHttpClient();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Optimal;
+});
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
 
 // Register the Database Backup service
 //builder.Services.AddHostedService<PowerShellBackupService>();
@@ -179,7 +196,8 @@ RegisterServices.Register(builder.Services);
 // -------------------------
 // 8. Add Angular Hosted Service (Development only)
 // -------------------------
-if (builder.Environment.IsDevelopment())
+var enableAngularDevServer = builder.Configuration.GetValue("AngularDevServer:Enabled", true);
+if (builder.Environment.IsDevelopment() && enableAngularDevServer)
 {
     builder.Services.AddHostedService<AngularHostedService>();
 }
@@ -641,9 +659,36 @@ else
     // MVC & Angular Setup
     app.UseExceptionHandler("/Error");
     app.UseHsts();
+    app.UseResponseCompression();
 
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = context =>
+        {
+            var headers = context.Context.Response.GetTypedHeaders();
+            var extension = Path.GetExtension(context.File.Name);
+
+            if (string.Equals(extension, ".html", StringComparison.OrdinalIgnoreCase))
+            {
+                headers.CacheControl = new CacheControlHeaderValue
+                {
+                    NoCache = true,
+                    NoStore = true,
+                    MustRevalidate = true
+                };
+                headers.Expires = DateTimeOffset.UtcNow;
+                return;
+            }
+
+            headers.CacheControl = new CacheControlHeaderValue
+            {
+                Public = true,
+                MaxAge = TimeSpan.FromDays(30)
+            };
+            context.Context.Response.Headers[HeaderNames.CacheControl] = "public,max-age=2592000,immutable";
+        }
+    });
     app.MapFallbackToFile("index.html");
 }
 
@@ -666,7 +711,7 @@ app.MapGet("/health", () => Results.Ok(new { Status = "Healthy", Time = DateTime
 // -------------------------
 // 12. Run the App
 // -------------------------
-app.MapGet("/", () => "App Started");
+app.MapGet("/api/status", () => "App Started");
 app.Run();
 
 

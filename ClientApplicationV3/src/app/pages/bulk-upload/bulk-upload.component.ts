@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { PageTitleService } from '../../services/PageTitle.service';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { AuthService } from '../../services/AuthService';
 import { EnvService } from '../../services/EnvService';
@@ -493,8 +492,9 @@ export class BulkUploadComponent implements OnInit {
       values
     ];
 
-    const worksheet: XLSX.WorkSheet = XLSX.utils.aoa_to_sheet(data);
-    const workbook: XLSX.WorkBook = {
+    const XLSX = await import('xlsx');
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+    const workbook = {
       Sheets: { FormFields: worksheet },
       SheetNames: ['FormFields']
     };
@@ -1107,12 +1107,13 @@ export class BulkUploadComponent implements OnInit {
 
     const reader: FileReader = new FileReader();
 
-    reader.onload = (e: any) => {
+    reader.onload = async (e: any) => {
       const binaryStr: ArrayBuffer = e.target.result;
-      const workbook: XLSX.WorkBook = XLSX.read(binaryStr, { type: 'array' });
+      const XLSX = await import('xlsx');
+      const workbook = XLSX.read(binaryStr, { type: 'array' });
 
       const sheetName: string = workbook.SheetNames[0];
-      const sheet: XLSX.WorkSheet = workbook.Sheets[sheetName];
+      const sheet = workbook.Sheets[sheetName];
 
       const data: any[] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
 

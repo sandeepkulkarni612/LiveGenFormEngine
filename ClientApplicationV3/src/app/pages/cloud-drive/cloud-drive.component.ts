@@ -7,8 +7,6 @@ import { DriveService } from '../../services/Drive.service';
 import { PageTitleService } from '../../services/PageTitle.service';
 import { AIService } from '../../services/AI.service';
 import { ToastrNotificationService } from '../../services/ToastrNotification.service';
-import { jsPDF } from 'jspdf';
-import { Document, Packer, Paragraph } from 'docx';
 
 interface DriveFile {
   name: string;
@@ -1266,6 +1264,7 @@ export class CloudDriveComponent implements OnInit {
     }
 
     if (format === 'pdf') {
+      const { jsPDF } = await import('jspdf');
       const doc = new jsPDF({ unit: 'pt', format: 'a4' });
       const lines = doc.splitTextToSize(content, 520);
       let y = 50;
@@ -1282,6 +1281,7 @@ export class CloudDriveComponent implements OnInit {
     }
 
     if (format === 'docx') {
+      const { Document, Packer, Paragraph } = await import('docx');
       const paragraphs = content.split('\n').map((line) => new Paragraph(line || ''));
       const doc = new Document({ sections: [{ children: paragraphs }] });
       const blob = await Packer.toBlob(doc);

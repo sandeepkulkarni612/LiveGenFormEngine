@@ -33,9 +33,9 @@
         }
       }
     },
-    "/": {
+    "/api/status": {
       "get": {
-        "operationId": "Get",
+        "operationId": "GetApiStatus",
         "responses": {
           "200": {
             "description": "",
