@@ -33,9 +33,9 @@
         }
       }
     },
-    "/": {
+    "/api/status": {
       "get": {
-        "operationId": "Get",
+        "operationId": "GetApiStatus",
         "responses": {
           "200": {
             "description": "",
@@ -43,6 +43,1010 @@
               "application/json": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/AI/ping": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_Ping",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/AI/generate-form": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_GenerateForm",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateFormRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/AI/suggest-values": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_SuggestValues",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestValuesRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/AI/validate-form": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_ValidateForm",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ValidateFormRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/AI/grid-command": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_GridCommand",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GridCommandRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/AI/chat": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_Chat",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/AI/generate-document": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_GenerateDocument",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateDocumentRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/AI/edit-document": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_EditDocument",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditDocumentRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/AI/my-credentials": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_GetMyCredentials",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "AI"
+        ],
+        "operationId": "AI_UpdateMyCredentials",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAiCredentialsRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/SaveIdea": {
+      "post": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_SaveIdea",
+        "requestBody": {
+          "x-name": "idea",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrainstormIdeaUpsertModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/ListIdeas": {
+      "post": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_ListIdeas",
+        "requestBody": {
+          "x-name": "search",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrainstormSearchModel"
+              }
+            }
+          },
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/DeleteIdea/{ideaRecordId}": {
+      "delete": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_DeleteIdea",
+        "parameters": [
+          {
+            "name": "ideaRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/AddComment/{ideaRecordId}": {
+      "post": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_AddComment",
+        "parameters": [
+          {
+            "name": "ideaRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "x-name": "comment",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrainstormIdeaCommentCreateModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 2
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/ListComments/{ideaRecordId}": {
+      "get": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_ListComments",
+        "parameters": [
+          {
+            "name": "ideaRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/Vote/{ideaRecordId}": {
+      "post": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_Vote",
+        "parameters": [
+          {
+            "name": "ideaRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "x-name": "vote",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrainstormVoteModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 2
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/ConvertToTask/{ideaRecordId}": {
+      "post": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_ConvertToTask",
+        "parameters": [
+          {
+            "name": "ideaRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "x-name": "model",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrainstormTaskConversionModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 2
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/ListNotifications": {
+      "get": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_ListNotifications",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/MarkNotificationAsRead/{notificationRecordId}": {
+      "put": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_MarkNotificationAsRead",
+        "parameters": [
+          {
+            "name": "notificationRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/IdeaHistory/{ideaRecordId}": {
+      "get": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_IdeaHistory",
+        "parameters": [
+          {
+            "name": "ideaRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Brainstorm/ExportBoard": {
+      "get": {
+        "tags": [
+          "Brainstorm"
+        ],
+        "operationId": "Brainstorm_ExportBoard",
+        "parameters": [
+          {
+            "name": "boardCode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CalendarEvents/AddEvent": {
+      "post": {
+        "tags": [
+          "CalendarEvents"
+        ],
+        "operationId": "CalendarEvents_AddEvent",
+        "requestBody": {
+          "x-name": "model",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarEventUpsertModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CalendarEvents/UpdateEvent/{recordId}": {
+      "put": {
+        "tags": [
+          "CalendarEvents"
+        ],
+        "operationId": "CalendarEvents_UpdateEvent",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "x-name": "model",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarEventUpsertModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 2
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CalendarEvents/DeleteEvent/{recordId}": {
+      "delete": {
+        "tags": [
+          "CalendarEvents"
+        ],
+        "operationId": "CalendarEvents_DeleteEvent",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CalendarEvents/ListEvents": {
+      "get": {
+        "tags": [
+          "CalendarEvents"
+        ],
+        "operationId": "CalendarEvents_ListEvents",
+        "parameters": [
+          {
+            "name": "userEmail",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/CalendarEvents/ListUpcomingEvents": {
+      "get": {
+        "tags": [
+          "CalendarEvents"
+        ],
+        "operationId": "CalendarEvents_ListUpcomingEvents",
+        "parameters": [
+          {
+            "name": "daysAhead",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 60
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/CalendarEvents/SubmitBooking": {
+      "post": {
+        "tags": [
+          "CalendarEvents"
+        ],
+        "operationId": "CalendarEvents_SubmitBooking",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicBookingRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -348,7 +1352,116 @@
         "tags": [
           "CloudDrive"
         ],
-        "operationId": "CloudDrive_List",
+        "operationId": "CloudDrive_ListFiles",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CloudDrive/upload": {
+      "post": {
+        "tags": [
+          "CloudDrive"
+        ],
+        "operationId": "CloudDrive_UploadFile",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "ContentType": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "ContentDisposition": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "Headers": {
+                    "type": "array",
+                    "nullable": true,
+                    "items": {}
+                  },
+                  "Length": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "Name": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "FileName": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CloudDrive/delete": {
+      "delete": {
+        "tags": [
+          "CloudDrive"
+        ],
+        "operationId": "CloudDrive_DeleteFile",
         "parameters": [
           {
             "name": "path",
@@ -371,7 +1484,136 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CloudDrive/trash": {
+      "post": {
+        "tags": [
+          "CloudDrive"
+        ],
+        "operationId": "CloudDrive_MoveToTrash",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CloudDrive/list-trash": {
+      "get": {
+        "tags": [
+          "CloudDrive"
+        ],
+        "operationId": "CloudDrive_ListTrash",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CloudDrive/restore": {
+      "post": {
+        "tags": [
+          "CloudDrive"
+        ],
+        "operationId": "CloudDrive_RestoreFromTrash",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CloudDrive/empty-trash": {
+      "delete": {
+        "tags": [
+          "CloudDrive"
+        ],
+        "operationId": "CloudDrive_EmptyTrash",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
       }
     },
     "/api/CloudDrive/create-folder": {
@@ -402,116 +1644,12 @@
               }
             }
           }
-        }
-      }
-    },
-    "/api/CloudDrive/upload": {
-      "post": {
-        "tags": [
-          "CloudDrive"
-        ],
-        "operationId": "CloudDrive_Upload",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            },
-            "x-position": 1
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "file": {
-                    "type": "string",
-                    "format": "binary",
-                    "nullable": true
-                  }
-                }
-              }
-            }
-          }
         },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/CloudDrive/download": {
-      "get": {
-        "tags": [
-          "CloudDrive"
-        ],
-        "operationId": "CloudDrive_Download",
-        "parameters": [
+        "security": [
           {
-            "name": "path",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            },
-            "x-position": 1
+            "Bearer": []
           }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/CloudDrive/delete": {
-      "delete": {
-        "tags": [
-          "CloudDrive"
-        ],
-        "operationId": "CloudDrive_Delete",
-        "parameters": [
-          {
-            "name": "path",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            },
-            "x-position": 1
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/api/CloudDrive/rename": {
@@ -550,7 +1688,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
       }
     },
     "/api/CloudDrive/copy": {
@@ -589,7 +1732,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
       }
     },
     "/api/CloudDrive/move": {
@@ -628,22 +1776,26 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
       }
     },
-    "/api/CloudFile/files": {
+    "/api/CloudDrive/download": {
       "get": {
         "tags": [
-          "CloudFile"
+          "CloudDrive"
         ],
-        "operationId": "CloudFile_ListFiles",
+        "operationId": "CloudDrive_DownloadFile",
         "parameters": [
           {
             "name": "path",
             "in": "query",
             "schema": {
-              "type": "string",
-              "default": ""
+              "type": "string"
             },
             "x-position": 1
           }
@@ -656,79 +1808,24 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/CloudFile/upload": {
-      "post": {
-        "tags": [
-          "CloudFile"
-        ],
-        "operationId": "CloudFile_UploadFile",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "ContentType": {
-                    "type": "string",
-                    "nullable": true
-                  },
-                  "ContentDisposition": {
-                    "type": "string",
-                    "nullable": true
-                  },
-                  "Headers": {
-                    "type": "array",
-                    "nullable": true,
-                    "items": {}
-                  },
-                  "Length": {
-                    "type": "integer",
-                    "format": "int64"
-                  },
-                  "Name": {
-                    "type": "string",
-                    "nullable": true
-                  },
-                  "FileName": {
-                    "type": "string",
-                    "nullable": true
-                  },
-                  "path": {
-                    "type": "string",
-                    "nullable": true
-                  }
                 }
               }
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
-                }
-              }
-            }
+        "security": [
+          {
+            "Bearer": []
           }
-        }
+        ]
       }
     },
-    "/api/CloudFile/delete": {
-      "delete": {
+    "/api/CloudDrive/preview": {
+      "get": {
         "tags": [
-          "CloudFile"
+          "CloudDrive"
         ],
-        "operationId": "CloudFile_DeleteFile",
+        "operationId": "CloudDrive_PreviewFile",
         "parameters": [
           {
             "name": "path",
@@ -754,12 +1851,12 @@
         }
       }
     },
-    "/api/CloudFile/create-folder": {
+    "/api/CloudDrive/share": {
       "post": {
         "tags": [
-          "CloudFile"
+          "CloudDrive"
         ],
-        "operationId": "CloudFile_CreateFolder",
+        "operationId": "CloudDrive_GenerateShareLink",
         "parameters": [
           {
             "name": "path",
@@ -768,6 +1865,62 @@
               "type": "string"
             },
             "x-position": 1
+          },
+          {
+            "name": "expiryHours",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 72
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/CloudDrive/shared/{token}": {
+      "get": {
+        "tags": [
+          "CloudDrive"
+        ],
+        "operationId": "CloudDrive_GetSharedFile",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "inline",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "x-position": 2
           }
         ],
         "responses": {
@@ -783,6 +1936,32 @@
             }
           }
         }
+      }
+    },
+    "/api/CloudDrive/storage-info": {
+      "get": {
+        "tags": [
+          "CloudDrive"
+        ],
+        "operationId": "CloudDrive_GetStorageInfo",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
       }
     },
     "/api/CommonDataUpdate/UpdateApplicatinFormFieldData": {
@@ -829,6 +2008,82 @@
           "Database"
         ],
         "operationId": "Database_CreateForm",
+        "requestBody": {
+          "x-name": "form",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateForm"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/UpdateForm": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_UpdateForm",
+        "requestBody": {
+          "x-name": "form",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateForm"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/DeleteForm": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_DeleteForm",
         "requestBody": {
           "x-name": "form",
           "content": {
@@ -1166,6 +2421,139 @@
         }
       }
     },
+    "/api/FileConvertToBase64/UploadFileForBase64Conversion": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_UploadFileForBase64Conversion",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileConvertToBase64/RestoreFileUsingBase64": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_RestoreFileFromBase64",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Base64FileRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileConvertToBase64/AllFilesConvertToBase64": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_ConvertAllFileToBase64",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileConvertToBase64/BackupAllFiles": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_BackupAllFiles",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileConvertToBase64/RestoreAllFiles": {
+      "post": {
+        "tags": [
+          "FileConvertToBase64"
+        ],
+        "operationId": "FileConvertToBase64_RestoreAllFiles",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/FileUpload/UploadFile": {
       "post": {
         "tags": [
@@ -1220,12 +2608,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
+        }
       }
     },
     "/api/FileUpload/GetListOfAllDocumentsByContainerGuid/{formCode}/{recordId}": {
@@ -1330,12 +2713,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
+        }
       }
     },
     "/api/FileUpload/OpenFiles/{formCode}/{formName}/{recordId}/{fileUploadedColumnName}": {
@@ -1394,12 +2772,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
+        }
       }
     },
     "/api/FileUpload/DownloadFile/{formCode}/{recordId}": {
@@ -1408,6 +2781,47 @@
           "FileUpload"
         ],
         "operationId": "FileUpload_DownloadFile",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FileUpload/ViewFile/{formCode}/{recordId}": {
+      "get": {
+        "tags": [
+          "FileUpload"
+        ],
+        "operationId": "FileUpload_ViewFile",
         "parameters": [
           {
             "name": "formCode",
@@ -1490,12 +2904,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
+        }
       }
     },
     "/api/FileUpload/DeleteDataByRecordId/{recordId}/{formCode}": {
@@ -1536,12 +2945,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
+        }
       }
     },
     "/api/FileUpload/GetUniqueGuid/{formCode}/{ColumnHeader}": {
@@ -1582,12 +2986,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
+        }
       }
     },
     "/api/FileUpload/LoadAllDocumentFileList/{formCode}": {
@@ -1946,12 +3345,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
+        }
       }
     },
     "/api/FormGridSettings/GetFormGridInformationForGridSettingView/{formCode}": {
@@ -2032,6 +3426,39 @@
             "Bearer": []
           }
         ]
+      }
+    },
+    "/api/FormOperations/MobileExecuteOperation": {
+      "post": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_MobileExecuteOperation",
+        "requestBody": {
+          "x-name": "formOperation",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormOperation"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/FormOperations/ExecuteOperation": {
@@ -2293,11 +3720,44 @@
       }
     },
     "/api/FormOperations/ExecuteOperationByLink": {
-      "get": {
+      "post": {
         "tags": [
           "FormOperations"
         ],
         "operationId": "FormOperations_ExecuteOperationByLink",
+        "requestBody": {
+          "x-name": "formOperation",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormOperation"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/FormOperations/DeleteMultipleRecords": {
+      "post": {
+        "tags": [
+          "FormOperations"
+        ],
+        "operationId": "FormOperations_DeleteMultipleRecords",
         "requestBody": {
           "x-name": "formOperation",
           "content": {
@@ -2330,18 +3790,226 @@
         ]
       }
     },
-    "/api/FormOperations/DeleteMultipleRecords": {
+    "/api/KnowledgeHub/AddArticle": {
       "post": {
         "tags": [
-          "FormOperations"
+          "KnowledgeHub"
         ],
-        "operationId": "FormOperations_DeleteMultipleRecords",
+        "operationId": "KnowledgeHub_AddArticle",
         "requestBody": {
-          "x-name": "formOperation",
+          "x-name": "article",
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FormOperation"
+                "$ref": "#/components/schemas/KnowledgeHubArticleUpsertModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/KnowledgeHub/UpdateArticle/{recordId}": {
+      "put": {
+        "tags": [
+          "KnowledgeHub"
+        ],
+        "operationId": "KnowledgeHub_UpdateArticle",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "x-name": "article",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeHubArticleUpsertModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 2
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/KnowledgeHub/DeleteArticle/{recordId}": {
+      "delete": {
+        "tags": [
+          "KnowledgeHub"
+        ],
+        "operationId": "KnowledgeHub_DeleteArticle",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/KnowledgeHub/ListArticles": {
+      "get": {
+        "tags": [
+          "KnowledgeHub"
+        ],
+        "operationId": "KnowledgeHub_ListArticles",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/KnowledgeHub/PublicArticle/{recordId}": {
+      "get": {
+        "tags": [
+          "KnowledgeHub"
+        ],
+        "operationId": "KnowledgeHub_PublicArticle",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/LiveMeeting/GetSettings": {
+      "get": {
+        "tags": [
+          "LiveMeeting"
+        ],
+        "operationId": "LiveMeeting_GetSettings",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/LiveMeeting/SaveSettings": {
+      "post": {
+        "tags": [
+          "LiveMeeting"
+        ],
+        "operationId": "LiveMeeting_SaveSettings",
+        "requestBody": {
+          "x-name": "model",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveMeetingSettingsUpsertModel"
               }
             }
           },
@@ -2451,6 +4119,151 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/SendEmail"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/MobileDataOperation/GetByRecord": {
+      "post": {
+        "tags": [
+          "MobileDataOperation"
+        ],
+        "operationId": "MobileDataOperation_GetByRecord",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileGetByRecordRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/MobileDataOperation/GetByRecordForQr": {
+      "post": {
+        "tags": [
+          "MobileDataOperation"
+        ],
+        "operationId": "MobileDataOperation_GetByRecordForQr",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileGetByRecordRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "MobileDataOperation"
+        ],
+        "operationId": "MobileDataOperation_GetByRecordForQrGet",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "recordId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 2
+          },
+          {
+            "name": "tableName",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 3
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/MobileDataOperation/Update": {
+      "post": {
+        "tags": [
+          "MobileDataOperation"
+        ],
+        "operationId": "MobileDataOperation_Update",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileUpdateRequest"
               }
             }
           },
@@ -2733,12 +4546,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
+        }
       }
     },
     "/api/MobileUsers/GetMobileJobByRecordId/{RecordId}": {
@@ -2773,12 +4581,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
+        }
       }
     },
     "/api/MobileUsers/InsertNewMobileJob": {
@@ -2979,12 +4782,356 @@
         }
       }
     },
+    "/api/MobileUsers/ValidateLicenseCode/{licenseCode}": {
+      "get": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_ValidateLicenseCode",
+        "parameters": [
+          {
+            "name": "licenseCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/MobileUsers/ValidateQrSecrateKey/{qrSecrateKey}": {
+      "get": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_ValidateQrSecrateKey",
+        "parameters": [
+          {
+            "name": "qrSecrateKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/MobileUsers/GenerateSecrateKeyToken/{qrSecrateKey}": {
+      "get": {
+        "tags": [
+          "MobileUsers"
+        ],
+        "operationId": "MobileUsers_GenerateSecrateKeyToken",
+        "parameters": [
+          {
+            "name": "qrSecrateKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Notifications/GetAll": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_GetAll",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Notifications/UnreadCount": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_UnreadCount",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Notifications/MarkAsRead/{notificationId}": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_MarkAsRead",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Notifications/MarkAllAsRead": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_MarkAllAsRead",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Notifications/PermanentDelete/{notificationId}": {
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_PermanentDelete",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Notifications/EmailJobDetails/{emailJobRecordId}": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "Notifications_GetEmailJobDetails",
+        "parameters": [
+          {
+            "name": "emailJobRecordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/PublicStats/GetStats": {
+      "get": {
+        "tags": [
+          "PublicStats"
+        ],
+        "operationId": "PublicStats_GetStats",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Report/Generate-Html-To-pdf": {
       "get": {
         "tags": [
           "Report"
         ],
         "operationId": "Report_GenerateHtmlToPdf",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Report/ExportToImage": {
+      "post": {
+        "tags": [
+          "Report"
+        ],
+        "operationId": "Report_ExportToImage",
+        "requestBody": {
+          "x-name": "report",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
         "responses": {
           "200": {
             "description": "",
@@ -3041,6 +5188,425 @@
             "Bearer": []
           }
         ]
+      }
+    },
+    "/api/Role/GetAllRoles": {
+      "get": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_GetAllRoles",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/GetRoleById/{recordId}": {
+      "get": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_GetRoleById",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/CreateRole": {
+      "post": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_CreateRole",
+        "requestBody": {
+          "x-name": "data",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/UpdateRole": {
+      "put": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_UpdateRole",
+        "requestBody": {
+          "x-name": "data",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/DeleteRole/{recordId}": {
+      "delete": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_DeleteRole",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/GetFormAccess/{roleId}": {
+      "get": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_GetFormAccess",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/GetMyFormPermissions/{formCode}": {
+      "get": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_GetMyFormPermissions",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/SaveFormAccess": {
+      "post": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_SaveFormAccess",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleFormAccessRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/GetAllowedFormCodes/{roleId}": {
+      "get": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_GetAllowedFormCodes",
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/GetMyStaticFormCodes": {
+      "get": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_GetMyStaticFormCodes",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/GetAllUsersWithRoles": {
+      "get": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_GetAllUsersWithRoles",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Role/AssignRoleToUser": {
+      "post": {
+        "tags": [
+          "Role"
+        ],
+        "operationId": "Role_AssignRoleToUser",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRoleRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Security/encrypt": {
+      "get": {
+        "tags": [
+          "Security"
+        ],
+        "operationId": "Security_Encrypt",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Security/decrypt": {
+      "get": {
+        "tags": [
+          "Security"
+        ],
+        "operationId": "Security_Decrypt",
+        "parameters": [
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/Sharing/ShareFileLink/{formCode}/{formName}/{recordId}/{userEmail}": {
@@ -3100,6 +5666,281 @@
             }
           }
         }
+      }
+    },
+    "/api/StickyNotes/AddNote": {
+      "post": {
+        "tags": [
+          "StickyNotes"
+        ],
+        "operationId": "StickyNotes_AddNote",
+        "requestBody": {
+          "x-name": "note",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StickyNoteUpsertModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/StickyNotes/UpdateNote/{recordId}": {
+      "put": {
+        "tags": [
+          "StickyNotes"
+        ],
+        "operationId": "StickyNotes_UpdateNote",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "x-name": "note",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StickyNoteUpsertModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 2
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/StickyNotes/DeleteNote/{recordId}": {
+      "delete": {
+        "tags": [
+          "StickyNotes"
+        ],
+        "operationId": "StickyNotes_DeleteNote",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/StickyNotes/ListNotes": {
+      "get": {
+        "tags": [
+          "StickyNotes"
+        ],
+        "operationId": "StickyNotes_ListNotes",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/StickyNotes/ExportBackup": {
+      "get": {
+        "tags": [
+          "StickyNotes"
+        ],
+        "operationId": "StickyNotes_ExportBackup",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/StickyNotes/ImportBackup": {
+      "post": {
+        "tags": [
+          "StickyNotes"
+        ],
+        "operationId": "StickyNotes_ImportBackup",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "ContentType": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "ContentDisposition": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "Headers": {
+                    "type": "array",
+                    "nullable": true,
+                    "items": {}
+                  },
+                  "Length": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "Name": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "FileName": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/StickyNotes/SendBackupToMyEmail": {
+      "post": {
+        "tags": [
+          "StickyNotes"
+        ],
+        "operationId": "StickyNotes_SendBackupToMyEmail",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StickyNotesBackupEmailRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
       }
     },
     "/api/UserRegistration/GetAllUsers": {
@@ -3189,12 +6030,267 @@
         }
       }
     },
+    "/api/UserRegistration/CreatePortalUser": {
+      "post": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_CreatePortalUser",
+        "requestBody": {
+          "x-name": "data",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/UserRegistration/GetPortalUsers": {
+      "get": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_GetPortalUsers",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/UserRegistration/UpdatePortalUser": {
+      "put": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_UpdatePortalUser",
+        "requestBody": {
+          "x-name": "data",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/UserRegistration/DeletePortalUser/{recordId}": {
+      "delete": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_DeletePortalUser",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/UserRegistration/UpdateUser": {
       "put": {
         "tags": [
           "UserRegistration"
         ],
         "operationId": "UserRegistration_UpdateUser",
+        "requestBody": {
+          "x-name": "data",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/UserRegistration/GetUserByEmail/{email}": {
+      "get": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_GetUserByEmail",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/UserRegistration/ProfileUpdate": {
+      "post": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_ProfileUpdate",
+        "requestBody": {
+          "x-name": "data",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/UserRegistration/ChangePassword": {
+      "post": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_ChangePassword",
+        "requestBody": {
+          "x-name": "data",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/UserRegistration/RegisterWithOTP": {
+      "post": {
+        "tags": [
+          "UserRegistration"
+        ],
+        "operationId": "UserRegistration_RegisterWithOTP",
         "requestBody": {
           "x-name": "data",
           "content": {
@@ -3254,10 +6350,644 @@
           }
         }
       }
+    },
+    "/api/Whiteboard/SaveBoard": {
+      "post": {
+        "tags": [
+          "Whiteboard"
+        ],
+        "operationId": "Whiteboard_SaveBoard",
+        "requestBody": {
+          "x-name": "board",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardUpsertModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Whiteboard/ListBoards": {
+      "get": {
+        "tags": [
+          "Whiteboard"
+        ],
+        "operationId": "Whiteboard_ListBoards",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Whiteboard/GetBoard/{recordId}": {
+      "get": {
+        "tags": [
+          "Whiteboard"
+        ],
+        "operationId": "Whiteboard_GetBoard",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Whiteboard/DeleteBoard/{recordId}": {
+      "delete": {
+        "tags": [
+          "Whiteboard"
+        ],
+        "operationId": "Whiteboard_DeleteBoard",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Whiteboard/AddComment/{recordId}": {
+      "post": {
+        "tags": [
+          "Whiteboard"
+        ],
+        "operationId": "Whiteboard_AddComment",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "requestBody": {
+          "x-name": "comment",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhiteboardCommentCreateModel"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 2
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Whiteboard/ListComments/{recordId}": {
+      "get": {
+        "tags": [
+          "Whiteboard"
+        ],
+        "operationId": "Whiteboard_ListComments",
+        "parameters": [
+          {
+            "name": "recordId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "GenerateFormRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "existingSchema": {
+            "nullable": true
+          }
+        }
+      },
+      "SuggestValuesRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "filledData": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestFieldInfo"
+            }
+          }
+        }
+      },
+      "SuggestFieldInfo": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "optionItems": {
+            "type": "array",
+            "nullable": true,
+            "items": {}
+          }
+        }
+      },
+      "ValidateFormRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formData": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "formTitle": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "GridCommandRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "formTitle": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GridSchemaField"
+            }
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          }
+        }
+      },
+      "GridSchemaField": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fieldName": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ChatRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "userMessage": {
+            "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            }
+          }
+        }
+      },
+      "ChatMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          }
+        }
+      },
+      "GenerateDocumentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "type": "string"
+          },
+          "documentType": {
+            "type": "string",
+            "nullable": true
+          },
+          "tone": {
+            "type": "string",
+            "nullable": true
+          },
+          "includeHeadings": {
+            "type": "boolean"
+          },
+          "maxWords": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outputFormat": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "EditDocumentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string",
+            "nullable": true
+          },
+          "maxWords": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outputFormat": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "UpdateAiCredentialsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "aiAccount": {
+            "type": "string",
+            "nullable": true
+          },
+          "aiToken": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "BrainstormIdeaUpsertModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "boardCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "noteColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "tags": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "kanbanStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "positionX": {
+            "type": "number",
+            "format": "decimal",
+            "nullable": true
+          },
+          "positionY": {
+            "type": "number",
+            "format": "decimal",
+            "nullable": true
+          },
+          "convertToTask": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BrainstormSearchModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "boardCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "query": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "tag": {
+            "type": "string",
+            "nullable": true
+          },
+          "kanbanStatus": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "BrainstormIdeaCommentCreateModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ideaRecordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "commentText": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "BrainstormVoteModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ideaRecordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "upvote": {
+            "type": "boolean"
+          }
+        }
+      },
+      "BrainstormTaskConversionModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ideaRecordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "kanbanStatus": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CalendarEventUpsertModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "eventTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "eventDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "eventLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "eventDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "startTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "endTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "eventColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "isAllDay": {
+            "type": "boolean"
+          },
+          "recurrenceType": {
+            "type": "string",
+            "nullable": true
+          },
+          "isRecurringYearly": {
+            "type": "boolean"
+          },
+          "recurringMonth": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "recurringDay": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        }
+      },
+      "PublicBookingRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ownerUserEmail": {
+            "type": "string"
+          },
+          "guestName": {
+            "type": "string"
+          },
+          "guestEmail": {
+            "type": "string"
+          },
+          "guestNotes": {
+            "type": "string"
+          },
+          "selectedDate": {
+            "type": "string"
+          },
+          "selectedSlotLabel": {
+            "type": "string"
+          },
+          "selectedSlotStartTime": {
+            "type": "string"
+          },
+          "selectedSlotEndTime": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "CommonPayload": {
         "type": "object",
         "additionalProperties": false,
@@ -3388,11 +7118,11 @@
             "type": "string",
             "nullable": true
           },
-          "jobSubmitionStartDate": {
+          "jobSubmissionStartDate": {
             "type": "string",
             "nullable": true
           },
-          "jobSubmitionEndDate": {
+          "jobSubmissionEndDate": {
             "type": "string",
             "nullable": true
           }
@@ -3415,6 +7145,10 @@
             "nullable": true
           },
           "jsonData": {
+            "type": "string",
+            "nullable": true
+          },
+          "fullJsonData": {
             "type": "string",
             "nullable": true
           },
@@ -3449,6 +7183,34 @@
             "nullable": true
           },
           "newRecordTempRecordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "licenseCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "qrCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "qrSecrateKey": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretToken": {
+            "type": "string",
+            "nullable": true
+          },
+          "deviceType": {
+            "type": "string",
+            "nullable": true
+          },
+          "deviceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "deviceToken": {
             "type": "string",
             "nullable": true
           }
@@ -3493,6 +7255,47 @@
           "userEmail": {
             "type": "string",
             "nullable": true
+          },
+          "formControlsJson": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "UpdateForm": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "formName": {
+            "type": "string",
+            "nullable": true
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "formControlsJson": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Base64FileRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "base64Data": {
+            "type": "string"
           }
         }
       },
@@ -3500,6 +7303,14 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "optionFieldName": {
+            "type": "string",
+            "nullable": true
+          },
           "fieldName": {
             "type": "string"
           },
@@ -3571,6 +7382,41 @@
           "formInformation": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "KnowledgeHubArticleUpsertModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "contentHtml": {
+            "type": "string",
+            "nullable": true
+          },
+          "excerpt": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "LiveMeetingSettingsUpsertModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "features": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": {
+              "type": "boolean"
+            }
           }
         }
       },
@@ -3691,6 +7537,54 @@
           }
         }
       },
+      "MobileGetByRecordRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tableName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "MobileUpdateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "tableName": {
+            "type": "string",
+            "nullable": true
+          },
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "jsonData": {
+            "type": "string",
+            "nullable": true
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "UserRegistration": {
         "type": "object",
         "additionalProperties": false,
@@ -3775,8 +7669,173 @@
             "type": "string",
             "nullable": true
           },
+          "qrSecrateKey": {
+            "type": "string",
+            "nullable": true
+          },
           "recordId": {
             "type": "string",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "Report": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "formName": {
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "jsonData": {
+            "type": "string",
+            "nullable": true
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RoleFormAccessRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "roleId": {
+            "type": "string"
+          },
+          "formCodes": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "accessEntries": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/RoleFormAccessEntryRequest"
+            }
+          }
+        }
+      },
+      "RoleFormAccessEntryRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formCode": {
+            "type": "string"
+          },
+          "canInsert": {
+            "type": "boolean"
+          },
+          "canUpdate": {
+            "type": "boolean"
+          },
+          "canDelete": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AssignRoleRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "userRecordId": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "StickyNoteUpsertModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "noteText": {
+            "type": "string",
+            "nullable": true
+          },
+          "noteColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "isPinned": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StickyNotesBackupEmailRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "toEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "WhiteboardUpsertModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "boardDataJson": {
+            "type": "string",
+            "nullable": true
+          },
+          "backgroundColor": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "WhiteboardCommentCreateModel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "commentText": {
+            "type": "string",
+            "nullable": true
+          },
+          "x": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "y": {
+            "type": "number",
+            "format": "double",
             "nullable": true
           }
         }

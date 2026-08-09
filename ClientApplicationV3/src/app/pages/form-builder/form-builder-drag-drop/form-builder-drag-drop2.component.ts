@@ -201,6 +201,7 @@ export class FormBuilderDragDropComponent2 implements OnInit {
 
   showJsonModal = false
   showPreview = false
+  previewSubmitted = false
   jsonCopied = false
   showDeleteConfirmModal = false
   operationProgressMessage = ''
@@ -1159,6 +1160,77 @@ export class FormBuilderDragDropComponent2 implements OnInit {
     } finally {
       this.operationProgressMessage = '';
     }
+  }
+
+  openPreview(): void {
+    this.previewSubmitted = false;
+    this.showPreview = true;
+  }
+
+  get previewRenderFields(): FormField[] {
+    return this.flattenPreviewLeafFields(this.designedFields);
+  }
+
+  isPreviewContainer(field: FormField): boolean {
+    const type = this.normalizeControlType(field?.type || '');
+    return type === 'section' || type === 'repeater';
+  }
+
+  get previewContainerFields(): FormField[] {
+    const result: FormField[] = [];
+
+    const walk = (fields: FormField[] | undefined): void => {
+      if (!Array.isArray(fields)) return;
+
+      fields.forEach((field: FormField) => {
+        const type = this.normalizeControlType(field?.type || '');
+        if (type === 'section' || type === 'repeater') {
+          result.push(field);
+          walk(field?.fields);
+        }
+      });
+    };
+
+    walk(this.designedFields);
+    return result;
+  }
+
+  getPreviewContainerChildCount(field: FormField): number {
+    return this.flattenPreviewLeafFields(field?.fields).length;
+  }
+
+  private flattenPreviewLeafFields(fields: FormField[] | undefined): FormField[] {
+    const result: FormField[] = [];
+
+    const walk = (fields: FormField[] | undefined): void => {
+      if (!Array.isArray(fields)) return;
+
+      fields.forEach((field: FormField) => {
+        const type = this.normalizeControlType(field?.type || '');
+        if (type === 'section' || type === 'repeater') {
+          walk(field?.fields);
+          return;
+        }
+
+        result.push(field);
+      });
+    };
+
+    walk(fields);
+    return result;
+  }
+
+  closePreview(): void {
+    this.showPreview = false;
+    this.previewSubmitted = false;
+  }
+
+  submitPreviewForm(): void {
+    this.previewSubmitted = true;
+  }
+
+  startNewPreviewSubmission(): void {
+    this.previewSubmitted = false;
   }
 }
 

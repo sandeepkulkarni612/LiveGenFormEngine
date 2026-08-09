@@ -1,37 +1,37 @@
-
 <ng-container *ngIf="isRepeaterSection; else standardSection">
   <div class="section-box p-4 border-2 rounded-lg mb-4" [ngClass]="depthClasses">
     <div class="flex items-center justify-between mb-3">
       <h3 class="text-base font-semibold flex items-center gap-2" [ngClass]="depthHeadingClass">
-        <span class="inline-block w-2 h-2 rounded-full shrink-0" [ngClass]="depthHeadingClass.replace('text-','bg-')"></span>
+        <span class="inline-block w-2 h-2 rounded-full shrink-0"
+          [ngClass]="depthHeadingClass.replace('text-','bg-')"></span>
         {{ section.title || section.label || section.name || 'Repeater' }}
       </h3>
 
-      <button type="button"
-              class="px-2.5 py-1.5 rounded-md border text-sm font-semibold bg-white hover:bg-gray-50"
-              (click)="addRepeaterRow()"
-              title="Add new row">
-        +
+      <button type="button" class="px-2.5 py-1.5 rounded-md border text-sm font-semibold bg-white hover:bg-gray-50"
+        (click)="addRepeaterRow()" title="Add new row">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+          stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+        </svg>
       </button>
     </div>
 
     <div class="space-y-3">
-      <div *ngFor="let row of repeaterArray.controls; let i = index" class="rounded-md border border-gray-200 p-3 bg-white/70">
+      <div *ngFor="let row of repeaterArray.controls; let i = index"
+        class="rounded-md border border-gray-200 p-3 bg-white/70">
         <div class="flex justify-end mb-2">
           <button type="button"
-                  class="px-2 py-1 rounded text-xs border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
-                  [disabled]="repeaterArray.length <= 1"
-                  (click)="removeRepeaterRow(i)">
-            Remove
+            class="px-2 py-1 rounded text-xs border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50"
+            [disabled]="repeaterArray.length <= 1" (click)="removeRepeaterRow(i)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M9 3h6a1 1 0 0 1 1 1v1h4a1 1 0 1 1 0 2h-1v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7H4a1 1 0 1 1 0-2h4V4a1 1 0 0 1 1-1Zm0 4v13h6V7H9Zm1 2h2v9h-2V9Zm4 0h2v9h-2V9Z" />
+            </svg>
           </button>
         </div>
 
-        <app-dynamic-section
-          [section]="{ ...section, type: 'section' }"
-          [group]="row"
-          [formCode]="formCode"
-          [operationRecordId]="operationRecordId"
-          [depth]="depth + 1">
+        <app-dynamic-section [section]="{ ...section, type: 'section' }" [group]="row" [formCode]="formCode"
+          [operationRecordId]="operationRecordId" [depth]="depth + 1">
         </app-dynamic-section>
       </div>
     </div>
@@ -39,49 +39,40 @@
 </ng-container>
 
 <ng-template #standardSection>
-<div class="section-box p-4 border-2 rounded-lg mb-4" [ngClass]="depthClasses" [formGroup]="formGroupContext">
+  <div class="section-box p-4 border-2 rounded-lg mb-4" [ngClass]="depthClasses" [formGroup]="formGroupContext">
 
-  @if(section.title || section.label){
-  <h3 class="text-base font-semibold mb-4 flex items-center gap-2" [ngClass]="depthHeadingClass">
-    <span class="inline-block w-2 h-2 rounded-full shrink-0" [ngClass]="depthHeadingClass.replace('text-','bg-')"></span>
-    {{ section.title || section.label }}
-  </h3>
-  }
+    @if(section.title || section.label){
+    <h3 class="text-base font-semibold mb-4 flex items-center gap-2" [ngClass]="depthHeadingClass">
+      <span class="inline-block w-2 h-2 rounded-full shrink-0"
+        [ngClass]="depthHeadingClass.replace('text-','bg-')"></span>
+      {{ section.title || section.label }}
+    </h3>
+    }
 
-  <div class="space-y-4 mb-3 mt-4">
-    <ng-container *ngFor="let field of section.fields">
-      <!-- Nested section/repeater embedded inside fields array (flat-fields JSON format) -->
-      <div *ngIf="field.type === 'section' || field.type === 'repeater' || field.type === 'repeatable-section'; else leafField" class="mt-4">
-      <app-dynamic-section
-        [section]="field"
-        [group]="getChildControl(field.name || field.id)"
-        [formCode]="formCode"
-        [operationRecordId]="operationRecordId"
+    <div class="space-y-4 mb-3 mt-4">
+      <ng-container *ngFor="let field of section.fields">
+        <!-- Nested section/repeater embedded inside fields array (flat-fields JSON format) -->
+        <div
+          *ngIf="field.type === 'section' || field.type === 'repeater' || field.type === 'repeatable-section'; else leafField"
+          class="mt-4">
+          <app-dynamic-section [section]="field" [group]="getChildControl(field.name || field.id)" [formCode]="formCode"
+            [operationRecordId]="operationRecordId" [depth]="depth + 1">
+          </app-dynamic-section>
+        </div>
+        <ng-template #leafField>
+          <app-dynamic-field [field]="field" [group]="formGroupContext" [formCode]="formCode"
+            [operationRecordId]="operationRecordId">
+          </app-dynamic-field>
+        </ng-template>
+      </ng-container>
+    </div>
+
+    <div class="mt-4 space-y-4 ">
+      <!-- Child sections from children array (hierarchical JSON format) -->
+      <app-dynamic-section *ngFor="let child of section.children" [section]="child"
+        [group]="getChildControl(child.id || child.name)" [formCode]="formCode" [operationRecordId]="operationRecordId"
         [depth]="depth + 1">
       </app-dynamic-section>
-      </div>
-      <ng-template #leafField>
-        <app-dynamic-field
-          [field]="field"
-          [group]="formGroupContext"
-          [formCode]="formCode"
-          [operationRecordId]="operationRecordId">
-        </app-dynamic-field>
-      </ng-template>
-    </ng-container>
+    </div>
   </div>
-
-  <div class="mt-4 space-y-4 ">
-    <!-- Child sections from children array (hierarchical JSON format) -->
-    <app-dynamic-section
-      *ngFor="let child of section.children"
-      [section]="child"
-      [group]="getChildControl(child.id || child.name)"
-      [formCode]="formCode"
-      [operationRecordId]="operationRecordId"
-      [depth]="depth + 1">
-    </app-dynamic-section>
-  </div>
-</div>
 </ng-template>
-

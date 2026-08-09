@@ -8,6 +8,7 @@ using LiveGenFormEngineServer.Utilities;
 using LiveGenFormEngineServer.UtilityHelper;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 using NpgsqlTypes;
 using System.Data;
@@ -59,14 +60,14 @@ namespace LiveGenFormEngineServer.Repository
 
 
         public MobileUsersRepository(SqlConnectionService sqlConnectionService, PasswordHashService passwordHashService, JwtTokenGenerationService jwtTokenGenerationService,
-                AngularHostedService angularHostedService, IHeaderTokenValidationService headerTokenValidationService, EmailRepository emailRepository,
+            IHostEnvironment hostEnvironment, IHeaderTokenValidationService headerTokenValidationService, EmailRepository emailRepository,
                 DataConversionHelper dataConversionHelper, PgSqlQueryExecutor pgSqlQueryExecutor, SecretsKeyGenerator secretsKeyGenerator)
         {
             _connectionString = sqlConnectionService.GetConnectionString();
             _passwordHashService = passwordHashService;
             _jwtTokenGenerationService = jwtTokenGenerationService;
             _headerTokenValidationService = headerTokenValidationService;
-            prodUrl = angularHostedService.prod;
+            prodUrl = hostEnvironment.IsProduction();
             _dataConversionHelper = dataConversionHelper;
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
             _secretsKeyGenerator = secretsKeyGenerator;

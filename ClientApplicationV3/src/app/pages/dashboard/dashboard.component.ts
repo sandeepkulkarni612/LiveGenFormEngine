@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterModule } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import * as echarts from 'echarts';
 import { FormCSSService } from '../../services/FormCSS.service';
 import { MobileUsersService } from '../../services/MobileUsers.service';
 import { PageTitleService } from '../../services/PageTitle.service';
@@ -571,7 +570,9 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     currencyTotalLoss = 0;
     currencyNetPL = 0;
 
-    private currencyChart: echarts.ECharts | null = null;
+    private currencyChart: any = null;
+    private echartsModule: any | null = null;
+    private echartsModuleLoading: Promise<any> | null = null;
     private allFormsSource: any[] = [];
     private currencyChartRows: Array<{ label: string; amount: number; symbol: string; formCode: string; initialInvestment: number; profit: number; loss: number; net: number }> = [];
     private currencyRecordRowsByFormCode = new Map<string, Array<{ label: string; amount: number; symbol: string; formCode: string; initialInvestment: number; profit: number; loss: number; net: number }>>();
@@ -1214,6 +1215,28 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         renderWhenReady();
     }
 
+    private ensureEchartsLoaded(forceRecreate = false): boolean {
+        if (this.echartsModule) {
+            return true;
+        }
+
+        if (!this.echartsModuleLoading) {
+            this.echartsModuleLoading = import('echarts')
+                .then((module) => {
+                    this.echartsModule = module;
+                    this.echartsModuleLoading = null;
+                    this.queueCurrencyChartRender(forceRecreate);
+                    return module;
+                })
+                .catch(() => {
+                    this.echartsModuleLoading = null;
+                    return null;
+                });
+        }
+
+        return false;
+    }
+
     private renderCurrencyChart(forceRecreate = false): boolean {
         const host = this.currencyChartContainer?.nativeElement;
         if (!host) return false;
@@ -1228,6 +1251,12 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         if (host.clientWidth <= 0 || host.clientHeight <= 0) {
             return false;
         }
+
+        if (!this.ensureEchartsLoaded(forceRecreate)) {
+            return false;
+        }
+
+        const echarts = this.echartsModule;
 
         const hostChart = echarts.getInstanceByDom(host);
         if (forceRecreate) {
