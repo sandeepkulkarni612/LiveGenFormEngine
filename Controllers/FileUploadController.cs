@@ -44,7 +44,20 @@ namespace LiveGenFormEngineServer.Controllers
 
                 List<Dictionary<string, object>> processResult = await _fileUploadService.SaveFileAsync(file, "Single", 0, FormCode, UserEmail, RecordId, FileUploadColumnName, RecordGuid);
 
-                string prodUrl = Url.Action("DownloadFile", "FileUpload", new { recordId = processResult[0]["ResultGuid"]?.ToString(), formCode = FormCode }, Request.Scheme).ToString();
+                if (processResult == null || processResult.Count == 0)
+                {
+                    return StatusCode(500, new { UploadStatus = "Error", Message = "File upload failed." });
+                }
+
+                var finalResult = processResult.Last();
+                var resultGuid = finalResult.ContainsKey("ResultGuid") ? finalResult["ResultGuid"]?.ToString() : null;
+
+                if (string.IsNullOrWhiteSpace(resultGuid))
+                {
+                    return StatusCode(500, new { UploadStatus = "Error", Message = "File upload did not return a valid record id." });
+                }
+
+                string prodUrl = Url.Action("DownloadFile", "FileUpload", new { recordId = resultGuid, formCode = FormCode }, Request.Scheme) ?? string.Empty;
 
                 if (prod)
                 {
@@ -53,12 +66,12 @@ namespace LiveGenFormEngineServer.Controllers
 
                 var apiResult = new
                 {
-                    FileName = processResult[1]["AzureFileName"]?.ToString(),
-                    RecordIdForTableJoin = processResult[1]["RecordIdForTableJoin"]?.ToString(),
-                    UniqueRecordId = processResult[1]["ResultGuid"]?.ToString(),
+                    FileName = finalResult.ContainsKey("AzureFileName") ? finalResult["AzureFileName"]?.ToString() : null,
+                    RecordIdForTableJoin = finalResult.ContainsKey("RecordIdForTableJoin") ? finalResult["RecordIdForTableJoin"]?.ToString() : null,
+                    UniqueRecordId = resultGuid,
                     UploadType = "Single",
-                    Message = processResult[1]["ResultMessage"]?.ToString(),
-                    UploadStatus = "Success",
+                    Message = finalResult.ContainsKey("ResultMessage") ? finalResult["ResultMessage"]?.ToString() : "File uploaded successfully.",
+                    UploadStatus = finalResult.ContainsKey("UploadStatus") ? finalResult["UploadStatus"]?.ToString() : "Success",
                     FileUrl = prodUrl
                 };
 

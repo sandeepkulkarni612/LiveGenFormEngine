@@ -47,6 +47,11 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
           </svg>
           <p class="text-lg font-semibold mb-1">Form Submitted!</p>
           <p class="text-sm text-green-600">Your data has been saved successfully.</p>
+          <button type="button"
+            (click)="startNewSubmission()"
+            class="mt-4 w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 rounded-lg transition text-sm">
+            Add New
+          </button>
         </div>
       </div>
 
@@ -96,13 +101,248 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
           <ng-container *ngFor="let field of flatFields">
             <ng-container *ngIf="field.isVisible !== false">
 
-              <!-- Section header -->
-              <div *ngIf="field.type === 'section'" class="mt-4 mb-2">
-                <h3 class="font-semibold text-gray-700 border-b border-gray-200 pb-1">{{ field.label }}</h3>
+              <!-- Section / Repeater header -->
+              <div *ngIf="isContainerField(field) && !hasRepeaterParent(field)" class="mt-4 mb-3">
+                <div *ngIf="isRepeaterField(field); else sectionHeader"
+                  class="rounded-xl border-2 border-blue-200 bg-blue-50 px-3 py-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 class="font-semibold text-blue-800">{{ field.label || field.name || 'Repeater' }}</h3>
+                      <p class="text-xs text-blue-600">Items: {{ getRepeaterRowCount(field) }}</p>
+                    </div>
+                    <button type="button"
+                      (click)="addRepeaterRow(field)"
+                      class="rounded-lg border border-blue-300 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100">
+                      Add
+                    </button>
+                  </div>
+
+                  <div class="mt-3 space-y-3">
+                    <div *ngFor="let row of getRepeaterRows(field); let rowIndex = index" class="rounded-lg border border-blue-100 bg-white p-3">
+                      <div class="flex items-center justify-between mb-2">
+                        <p class="text-xs font-semibold text-blue-700">Item {{ rowIndex + 1 }}</p>
+                        <button type="button"
+                          (click)="removeRepeaterRow(field, rowIndex)"
+                          [disabled]="getRepeaterRows(field).length <= 1"
+                          class="rounded border border-red-200 px-2 py-1 text-[11px] font-medium text-red-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                          Remove
+                        </button>
+                      </div>
+
+                      <div *ngFor="let child of getRepeaterChildFields(field)" class="mb-3">
+                        <label *ngIf="!isLabelLessType(child.type)" class="block text-sm font-medium text-gray-700 mb-1">
+                          {{ child.label }}
+                          <span *ngIf="child.isRequired" class="text-red-500 ml-0.5">*</span>
+                        </label>
+
+                        <input *ngIf="isTextType(child.type)"
+                          [type]="htmlInputType(child.type)"
+                          [value]="getRepeaterCellValue(field, rowIndex, child.name)"
+                          (input)="setRepeaterCellValue(field, rowIndex, child.name, $event)"
+                          [placeholder]="child.placeholder || child.label || ''"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+
+                        <textarea *ngIf="child.type === 'textarea'"
+                          [value]="getRepeaterCellValue(field, rowIndex, child.name)"
+                          (input)="setRepeaterCellValue(field, rowIndex, child.name, $event)"
+                          [placeholder]="child.placeholder || child.label || ''"
+                          rows="3"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+
+                        <select *ngIf="child.type === 'select'"
+                          [value]="getRepeaterCellValue(field, rowIndex, child.name)"
+                          (change)="setRepeaterCellValue(field, rowIndex, child.name, $event)"
+                          class="w-full border border-gray-300 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                          <option value="">-- Select --</option>
+                          <option *ngFor="let opt of child.optionItems" [value]="opt.value">{{ opt.text }}</option>
+                        </select>
+
+                        <!-- Repeater Currency -->
+                        <div *ngIf="child.type === 'currency'" class="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-md border border-gray-200 bg-gray-50 p-2">
+                          <label class="block">
+                            <span class="block text-xs font-medium text-gray-600 mb-1">Initial Price</span>
+                            <div class="flex rounded-md border border-gray-300 bg-white overflow-hidden">
+                              <span class="px-2 py-1.5 bg-gray-100 text-gray-600 border-r border-gray-300 text-xs">{{ getCurrencySymbol(child) }}</span>
+                              <input type="number" min="0" step="0.01"
+                                [value]="getRepeaterCellValue(field, rowIndex, child.name + '_initial_price')"
+                                (input)="setRepeaterCellValue(field, rowIndex, child.name + '_initial_price', $event); calculateRepeaterCurrencyPrices(field, rowIndex, child.name)"
+                                class="w-full min-w-0 px-2 py-1.5 text-sm outline-none" />
+                            </div>
+                          </label>
+
+                          <label class="block">
+                            <span class="block text-xs font-medium text-gray-600 mb-1">Profit (%)</span>
+                            <input type="number" min="0" step="0.01"
+                              [value]="getRepeaterCellValue(field, rowIndex, child.name + '_profit_percent')"
+                              (input)="setRepeaterCellValue(field, rowIndex, child.name + '_profit_percent', $event); calculateRepeaterCurrencyPrices(field, rowIndex, child.name)"
+                              class="w-full px-2 py-1.5 border border-gray-300 rounded-md bg-white text-sm outline-none" />
+                          </label>
+
+                          <label class="block">
+                            <span class="block text-xs font-medium text-gray-600 mb-1">Selling Price</span>
+                            <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
+                              <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ getCurrencySymbol(child) }}</span>
+                              <input type="number" readonly
+                                [value]="getRepeaterCellValue(field, rowIndex, child.name + '_selling_price')"
+                                class="w-full min-w-0 px-2 py-1.5 bg-gray-100 text-sm text-gray-700 outline-none" />
+                            </div>
+                          </label>
+
+                          <label class="block">
+                            <span class="block text-xs font-medium text-gray-600 mb-1">GST (%)</span>
+                            <input type="number" min="0" step="0.01"
+                              [value]="getRepeaterCellValue(field, rowIndex, child.name + '_gst_percent')"
+                              (input)="setRepeaterCellValue(field, rowIndex, child.name + '_gst_percent', $event); calculateRepeaterCurrencyPrices(field, rowIndex, child.name)"
+                              class="w-full px-2 py-1.5 border border-gray-300 rounded-md bg-white text-sm outline-none" />
+                          </label>
+
+                          <label class="block">
+                            <span class="block text-xs font-medium text-gray-600 mb-1">Total</span>
+                            <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
+                              <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ getCurrencySymbol(child) }}</span>
+                              <input type="number" readonly
+                                [value]="getRepeaterCellValue(field, rowIndex, child.name + '_total')"
+                                class="w-full min-w-0 px-2 py-1.5 bg-gray-100 text-sm text-gray-700 outline-none" />
+                            </div>
+                          </label>
+
+                          <label class="block">
+                            <span class="block text-xs font-medium text-gray-600 mb-1">Discount (%)</span>
+                            <input type="number" min="0" max="100" step="0.01"
+                              [value]="getRepeaterCellValue(field, rowIndex, child.name + '_discount_percent')"
+                              (input)="setRepeaterCellValue(field, rowIndex, child.name + '_discount_percent', $event); calculateRepeaterCurrencyPrices(field, rowIndex, child.name)"
+                              class="w-full px-2 py-1.5 border border-gray-300 rounded-md bg-white text-sm outline-none" />
+                          </label>
+
+                          <label class="block sm:col-span-2">
+                            <span class="block text-xs font-semibold text-blue-700 mb-1">Final Price</span>
+                            <div class="flex rounded-md border border-blue-300 bg-blue-50 overflow-hidden">
+                              <span class="px-2 py-1.5 bg-blue-100 text-blue-700 border-r border-blue-300 text-xs font-semibold">{{ getCurrencySymbol(child) }}</span>
+                              <input type="number" readonly
+                                [value]="getRepeaterCellValue(field, rowIndex, child.name)"
+                                class="w-full min-w-0 px-2 py-1.5 bg-blue-50 text-sm font-semibold text-blue-900 outline-none" />
+                            </div>
+                          </label>
+                        </div>
+
+                        <div *ngIf="child.type === 'checkbox' || child.type === 'toggle'" class="flex items-center gap-2 mt-1">
+                          <input type="checkbox"
+                            [checked]="toBool(getRepeaterCellValue(field, rowIndex, child.name))"
+                            (change)="setRepeaterCheckboxValue(field, rowIndex, child.name, $event)"
+                            class="w-4 h-4 accent-blue-600 cursor-pointer" />
+                          <span class="text-sm text-gray-600">{{ child.label }}</span>
+                        </div>
+
+                        <div *ngIf="child.type === 'radio'" class="space-y-1 mt-1">
+                          <label *ngFor="let opt of child.optionItems" class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                            <input type="radio"
+                              [name]="repeaterRadioName(field, rowIndex, child.name)"
+                              [value]="opt.value"
+                              [checked]="asString(getRepeaterCellValue(field, rowIndex, child.name)) === asString(opt.value)"
+                              (change)="setRepeaterRadioValue(field, rowIndex, child.name, opt.value)"
+                              class="w-4 h-4 accent-blue-600" />
+                            {{ opt.text }}
+                          </label>
+                        </div>
+
+                        <p *ngIf="isRepeaterCellInvalid(field, rowIndex, child)" class="mt-1 text-xs text-red-500">
+                          {{ child.errorMessage || (child.label + ' is required') }}
+                        </p>
+                      </div>
+
+                      <!-- Nested repeaters inside current repeater row -->
+                      <div *ngFor="let nestedRepeater of getImmediateNestedRepeaters(field)" class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                          <div>
+                            <p class="text-xs font-semibold text-emerald-800">{{ nestedRepeater.label || nestedRepeater.name || 'Nested Repeater' }}</p>
+                            <p class="text-[11px] text-emerald-700">Items: {{ getRepeaterRowCount(nestedRepeater, buildRepeaterRowContext(field, rowIndex)) }}</p>
+                          </div>
+                          <button type="button"
+                            (click)="addRepeaterRow(nestedRepeater, buildRepeaterRowContext(field, rowIndex))"
+                            class="rounded border border-emerald-300 bg-white px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100">
+                            Add
+                          </button>
+                        </div>
+
+                        <div class="space-y-2">
+                          <div *ngFor="let nestedRow of getRepeaterRows(nestedRepeater, buildRepeaterRowContext(field, rowIndex)); let nestedRowIndex = index" class="rounded border border-emerald-100 bg-white p-2">
+                            <div class="flex items-center justify-between mb-2">
+                              <p class="text-[11px] font-semibold text-emerald-700">Item {{ nestedRowIndex + 1 }}</p>
+                              <button type="button"
+                                (click)="removeRepeaterRow(nestedRepeater, nestedRowIndex, buildRepeaterRowContext(field, rowIndex))"
+                                [disabled]="getRepeaterRows(nestedRepeater, buildRepeaterRowContext(field, rowIndex)).length <= 1"
+                                class="rounded border border-red-200 px-2 py-1 text-[10px] font-medium text-red-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                                Remove
+                              </button>
+                            </div>
+
+                            <div *ngFor="let nestedChild of getRepeaterChildFields(nestedRepeater)" class="mb-2">
+                              <label *ngIf="!isLabelLessType(nestedChild.type)" class="block text-xs font-medium text-gray-700 mb-1">
+                                {{ nestedChild.label }}
+                                <span *ngIf="nestedChild.isRequired" class="text-red-500 ml-0.5">*</span>
+                              </label>
+
+                              <input *ngIf="isTextType(nestedChild.type)"
+                                [type]="htmlInputType(nestedChild.type)"
+                                [value]="getRepeaterCellValue(nestedRepeater, nestedRowIndex, nestedChild.name, buildRepeaterRowContext(field, rowIndex))"
+                                (input)="setRepeaterCellValue(nestedRepeater, nestedRowIndex, nestedChild.name, $event, buildRepeaterRowContext(field, rowIndex))"
+                                [placeholder]="nestedChild.placeholder || nestedChild.label || ''"
+                                class="w-full border border-gray-300 rounded-lg px-2 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500" />
+
+                              <textarea *ngIf="nestedChild.type === 'textarea'"
+                                [value]="getRepeaterCellValue(nestedRepeater, nestedRowIndex, nestedChild.name, buildRepeaterRowContext(field, rowIndex))"
+                                (input)="setRepeaterCellValue(nestedRepeater, nestedRowIndex, nestedChild.name, $event, buildRepeaterRowContext(field, rowIndex))"
+                                [placeholder]="nestedChild.placeholder || nestedChild.label || ''"
+                                rows="2"
+                                class="w-full border border-gray-300 rounded-lg px-2 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"></textarea>
+
+                              <select *ngIf="nestedChild.type === 'select'"
+                                [value]="getRepeaterCellValue(nestedRepeater, nestedRowIndex, nestedChild.name, buildRepeaterRowContext(field, rowIndex))"
+                                (change)="setRepeaterCellValue(nestedRepeater, nestedRowIndex, nestedChild.name, $event, buildRepeaterRowContext(field, rowIndex))"
+                                class="w-full border border-gray-300 rounded-lg px-2 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500">
+                                <option value="">-- Select --</option>
+                                <option *ngFor="let opt of nestedChild.optionItems" [value]="opt.value">{{ opt.text }}</option>
+                              </select>
+
+                              <div *ngIf="nestedChild.type === 'checkbox' || nestedChild.type === 'toggle'" class="flex items-center gap-2 mt-1">
+                                <input type="checkbox"
+                                  [checked]="toBool(getRepeaterCellValue(nestedRepeater, nestedRowIndex, nestedChild.name, buildRepeaterRowContext(field, rowIndex)))"
+                                  (change)="setRepeaterCheckboxValue(nestedRepeater, nestedRowIndex, nestedChild.name, $event, buildRepeaterRowContext(field, rowIndex))"
+                                  class="w-4 h-4 accent-blue-600 cursor-pointer" />
+                                <span class="text-xs text-gray-600">{{ nestedChild.label }}</span>
+                              </div>
+
+                              <div *ngIf="nestedChild.type === 'radio'" class="space-y-1 mt-1">
+                                <label *ngFor="let opt of nestedChild.optionItems" class="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
+                                  <input type="radio"
+                                    [name]="repeaterRadioName(nestedRepeater, nestedRowIndex, nestedChild.name, buildRepeaterRowContext(field, rowIndex))"
+                                    [value]="opt.value"
+                                    [checked]="asString(getRepeaterCellValue(nestedRepeater, nestedRowIndex, nestedChild.name, buildRepeaterRowContext(field, rowIndex))) === asString(opt.value)"
+                                    (change)="setRepeaterRadioValue(nestedRepeater, nestedRowIndex, nestedChild.name, opt.value, buildRepeaterRowContext(field, rowIndex))"
+                                    class="w-4 h-4 accent-blue-600" />
+                                  {{ opt.text }}
+                                </label>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <p *ngIf="!getRepeaterChildFields(field).length" class="text-xs text-blue-700 bg-blue-100 rounded-lg px-3 py-2">
+                      No repeater controls found for this section.
+                    </p>
+                  </div>
+                </div>
+                <ng-template #sectionHeader>
+                  <div class="rounded-xl border-2 border-indigo-200 bg-indigo-50 px-3 py-2">
+                    <h3 class="font-semibold text-indigo-800">{{ field.label || field.name || 'Section' }}</h3>
+                  </div>
+                </ng-template>
               </div>
 
               <!-- Regular fields -->
-              <div *ngIf="field.type !== 'section'" class="mb-4">
+              <div *ngIf="!isContainerField(field) && !isRepeaterChildField(field)" class="mb-4">
                 <label *ngIf="!isLabelLessType(field.type)" class="block text-sm font-medium text-gray-700 mb-1">
                   {{ field.label }}
                   <span *ngIf="field.isRequired" class="text-red-500 ml-0.5">*</span>
@@ -180,7 +420,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                 </div>
 
                 <!-- File Upload -->
-                <div *ngIf="field.type === 'file'" class="mt-1">
+                <div *ngIf="isFieldType(field, 'file', 'fileupload')" class="mt-1">
                   <label class="flex items-center gap-2 cursor-pointer border-2 border-dashed border-gray-300 rounded-lg p-3 hover:border-blue-400 transition">
                     <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
@@ -394,14 +634,70 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                 </div>
 
                 <!-- Currency -->
-                <div *ngIf="field.type === 'currency'" class="relative">
-                  <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">{{ getCurrencySymbol(field) }}</span>
-                  <input type="number"
-                    step="0.01"
-                    [formControlName]="field.name"
-                    [placeholder]="field.placeholder || field.label || '0.00'"
-                    class="w-full border border-gray-300 rounded-lg pl-8 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    [class.border-red-400]="isInvalid(field.name)" />
+                <div *ngIf="field.type === 'currency'"
+                  class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md border border-gray-200 bg-gray-50 p-3"
+                  [class.border-red-400]="isInvalid(field.name)">
+                  <label class="block">
+                    <span class="block text-xs font-medium text-gray-600 mb-1">Initial Price</span>
+                    <div class="flex rounded-md border border-gray-300 bg-white overflow-hidden focus-within:border-blue-500">
+                      <span class="px-3 py-2 bg-gray-100 text-gray-600 border-r border-gray-300 text-sm">{{ getCurrencySymbol(field) }}</span>
+                      <input type="number" min="0" step="0.01"
+                        [formControlName]="field.name + '_initial_price'"
+                        (input)="calculateCurrencyPrices(field.name)"
+                        class="w-full min-w-0 px-3 py-2 text-sm outline-none" />
+                    </div>
+                  </label>
+
+                  <label class="block">
+                    <span class="block text-xs font-medium text-gray-600 mb-1">Profit (%)</span>
+                    <input type="number" min="0" step="0.01"
+                      [formControlName]="field.name + '_profit_percent'"
+                      (input)="calculateCurrencyPrices(field.name)"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-sm outline-none focus:border-blue-500" />
+                  </label>
+
+                  <label class="block">
+                    <span class="block text-xs font-medium text-gray-600 mb-1">Selling Price</span>
+                    <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
+                      <span class="px-3 py-2 text-gray-500 border-r border-gray-200 text-sm">{{ getCurrencySymbol(field) }}</span>
+                      <input type="number" [formControlName]="field.name + '_selling_price'" readonly
+                        class="w-full min-w-0 px-3 py-2 bg-gray-100 text-sm text-gray-700 outline-none" />
+                    </div>
+                  </label>
+
+                  <label class="block">
+                    <span class="block text-xs font-medium text-gray-600 mb-1">GST (%)</span>
+                    <input type="number" min="0" step="0.01"
+                      [formControlName]="field.name + '_gst_percent'"
+                      (input)="calculateCurrencyPrices(field.name)"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-sm outline-none focus:border-blue-500" />
+                  </label>
+
+                  <label class="block">
+                    <span class="block text-xs font-medium text-gray-600 mb-1">Total</span>
+                    <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
+                      <span class="px-3 py-2 text-gray-500 border-r border-gray-200 text-sm">{{ getCurrencySymbol(field) }}</span>
+                      <input type="number" [formControlName]="field.name + '_total'" readonly
+                        class="w-full min-w-0 px-3 py-2 bg-gray-100 text-sm text-gray-700 outline-none" />
+                    </div>
+                  </label>
+
+                  <label class="block">
+                    <span class="block text-xs font-medium text-gray-600 mb-1">Discount (%)</span>
+                    <input type="number" min="0" max="100" step="0.01"
+                      [formControlName]="field.name + '_discount_percent'"
+                      (input)="calculateCurrencyPrices(field.name)"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-md bg-white text-sm outline-none focus:border-blue-500" />
+                  </label>
+
+                  <label class="block sm:col-span-2">
+                    <span class="block text-xs font-semibold text-blue-700 mb-1">Final Price</span>
+                    <div class="flex rounded-md border border-blue-300 bg-blue-50 overflow-hidden">
+                      <span class="px-3 py-2 bg-blue-100 text-blue-700 border-r border-blue-300 text-sm font-semibold">{{ getCurrencySymbol(field) }}</span>
+                      <input type="number" [formControlName]="field.name" readonly step="0.01"
+                        class="w-full min-w-0 px-3 py-2 bg-blue-50 text-sm font-semibold text-blue-900 outline-none" />
+                    </div>
+                  </label>
                 </div>
 
                 <!-- OTP -->
@@ -735,14 +1031,22 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
             </ng-container>
           </ng-container>
 
-          <!-- Submit button -->
+          <!-- Submit / Cancel actions -->
           <div class="mt-6 mb-8">
-            <button type="submit"
-              [disabled]="isSubmitting"
-              class="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
-              <div *ngIf="isSubmitting" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-              <span>{{ isSubmitting ? 'Submitting...' : 'Submit Form' }}</span>
-            </button>
+            <div class="grid grid-cols-2 gap-3">
+              <button type="button"
+                (click)="cancelAndCloseTab()"
+                [disabled]="isSubmitting"
+                class="w-full bg-gray-100 hover:bg-gray-200 disabled:bg-gray-100 disabled:text-gray-400 text-gray-700 font-semibold py-3 rounded-lg transition text-sm">
+                Cancel
+              </button>
+              <button type="submit"
+                [disabled]="isSubmitting"
+                class="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold py-3 rounded-lg transition text-sm flex items-center justify-center gap-2">
+                <div *ngIf="isSubmitting" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                <span>{{ isSubmitting ? 'Submitting...' : 'Submit Form' }}</span>
+              </button>
+            </div>
             <p *ngIf="submitErrorMessage" class="mt-2 text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
               {{ submitErrorMessage }}
             </p>
@@ -767,6 +1071,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   submitted = false;
   errorMessage = '';
   submitErrorMessage = '';
+  submitAttempted = false;
 
   // License code verification
   licenseCodeInput = '';
@@ -791,6 +1096,8 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   private signatureLastPos: { [fieldName: string]: { x: number; y: number } | null } = {};
   matrixData: { [fieldName: string]: string[][] } = {};
   matrixColHeadersData: { [fieldName: string]: string[] } = {};
+  repeaterRows: { [repeaterKey: string]: Array<Record<string, any>> } = {};
+  repeaterTouchedCells: { [touchKey: string]: boolean } = {};
   private pendingBarcodeFieldName = '';
 
   private dataSaveTableName = '';
@@ -1024,6 +1331,8 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   }
 
   async submitForm(): Promise<void> {
+    this.submitAttempted = true;
+    this.applyRequiredFileValidation(false);
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
@@ -1034,6 +1343,14 @@ export class MobileFormComponent implements OnInit, OnDestroy {
     try {
       // Upload any pending files first
       await this.uploadPendingFiles();
+      this.normalizePendingUploadValues();
+      this.applyRequiredFileValidation(true);
+
+      if (this.form.invalid) {
+        this.form.markAllAsTouched();
+        this.submitErrorMessage = 'Please upload required file(s) before submitting.';
+        return;
+      }
 
       // Collect form values; resolve multiselect into comma-separated strings
       const rawValues = this.form.value;
@@ -1041,7 +1358,16 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
       this.flatFields.forEach(field => {
         const fieldType = this.fieldType(field);
-        if (fieldType === 'section') return;
+        if (this.isRepeaterType(fieldType)) {
+          if (this.hasRepeaterParent(field)) return;
+          const repeaterFieldName = String(field?.name || '').trim();
+          if (repeaterFieldName) {
+            resolved[repeaterFieldName] = JSON.stringify(this.buildRepeaterRowsForSave(field));
+          }
+          return;
+        }
+
+        if (this.isContainerType(fieldType) || this.isRepeaterChildField(field)) return;
         const name = field.name;
         if (!name) return;
 
@@ -1090,7 +1416,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
         if (Object.prototype.hasOwnProperty.call(rawValues, name)) {
           resolved[name] = rawValues[name] ?? '';
         }
-        ['_comment', '_from_date', '_to_date', '_remark', '_from', '_to', '_h', '_m', '_s'].forEach(suffix => {
+        ['_comment', '_from_date', '_to_date', '_remark', '_from', '_to', '_h', '_m', '_s', '_initial_price', '_profit_percent', '_selling_price', '_gst_percent', '_total', '_discount_percent'].forEach(suffix => {
           const subKey = name + suffix;
           if (Object.prototype.hasOwnProperty.call(rawValues, subKey)) {
             resolved[subKey] = rawValues[subKey] ?? '';
@@ -1100,12 +1426,14 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
       const action = this.recordId ? 'UPDATE' : 'INSERT';
       const insertJson = Object.keys(resolved).map(key => ({ key, value: resolved[key] }));
+      const fullJsonData = this.buildFullJsonDataForSave(resolved);
 
       const payload = {
         TableName: this.dataSaveTableName,
         Action: action,
         RecordId: this.recordId || null,
         JsonData: JSON.stringify(insertJson),
+        FullJsonData: JSON.stringify(fullJsonData),
         ClientCode: null,
         FormCode: this.formCode,
         UserEmail: this.userEmail || '',
@@ -1142,6 +1470,52 @@ export class MobileFormComponent implements OnInit, OnDestroy {
     }
   }
 
+  startNewSubmission(): void {
+    this.submitted = false;
+    this.submitErrorMessage = '';
+    this.submitAttempted = false;
+    this.recordId = '';
+    this.uploadJoinGuid = '';
+
+    this.pendingFiles = {};
+    this.fileNames = {};
+    this.imagePreviewUrls = {};
+    this.fileUploadStatus = {};
+    this.existingFiles = {};
+    this.uploadedDocumentRecordIds = {};
+    this.repeaterRows = {};
+    this.repeaterTouchedCells = {};
+
+    this.form = this.buildGroup(this.flatFields);
+    this.syncAllFormulas();
+    this.cdr.detectChanges();
+  }
+
+  cancelAndCloseTab(): void {
+    if (this.isSubmitting) return;
+
+    try {
+      window.close();
+
+      // If close is blocked (common for non-script-opened tabs), use safe fallbacks.
+      setTimeout(() => {
+        if (!document.hidden) {
+          if (window.history.length > 1) {
+            window.history.back();
+            return;
+          }
+          window.location.href = 'about:blank';
+        }
+      }, 120);
+    } catch {
+      if (window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      window.location.href = 'about:blank';
+    }
+  }
+
   onFileSelected(event: Event, fieldName: string): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -1152,12 +1526,14 @@ export class MobileFormComponent implements OnInit, OnDestroy {
     }
     this.pendingFiles[fieldName] = file;
     this.fileNames[fieldName] = file.name;
+    this.form.get(fieldName)?.setValue(`PENDING_UPLOAD::${file.name}`);
     if (file.type.startsWith('image/')) {
       this.imagePreviewUrls[fieldName] = URL.createObjectURL(file);
     } else {
       delete this.imagePreviewUrls[fieldName];
     }
     delete this.fileUploadStatus[fieldName];
+    this.applyRequiredFileValidation(false);
     this.cdr.detectChanges();
   }
 
@@ -1296,7 +1672,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   }
 
   private async loadExistingFiles(): Promise<void> {
-    const fileFieldTypes = new Set(['file', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation']);
+    const fileFieldTypes = new Set(['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation']);
     const fileFields = this.flatFields.filter(f => fileFieldTypes.has(this.fieldType(f)) && f.name);
     if (!fileFields.length) return;
 
@@ -1378,35 +1754,58 @@ export class MobileFormComponent implements OnInit, OnDestroy {
     const seen = new Set<string>();
 
     const makeKey = (field: any): string => `${String(field?.name || '').toLowerCase()}::${String(field?.type || '').toLowerCase()}`;
+    const makeContainerIdentity = (node: any): string => {
+      const id = String(node?.id || node?.name || node?.title || node?.label || '').trim().toLowerCase();
+      const type = String(node?.type || '').trim().toLowerCase();
+      return `${type}::${id || 'container'}`;
+    };
 
-    const visit = (node: any): void => {
+    const visit = (node: any, containerPath: string[] = [], repeaterContainerKey: string = ''): void => {
       if (!node) return;
       if (Array.isArray(node)) {
-        node.forEach(visit);
+        node.forEach((child) => visit(child, containerPath, repeaterContainerKey));
         return;
       }
       if (typeof node !== 'object') return;
 
       const type = String(node.type || '').toLowerCase();
-      if (type === 'section' || type === 'repeater') {
-        const sectionKey = makeKey(node);
+      const isContainer = this.isContainerType(type);
+      const nextContainerPath = isContainer
+        ? [...containerPath, makeContainerIdentity(node)]
+        : containerPath;
+
+      const containerKey = nextContainerPath.join('>');
+      const nextRepeaterContainerKey = this.isRepeaterType(type)
+        ? containerKey
+        : repeaterContainerKey;
+
+      if (this.isContainerType(type)) {
+        const sectionKey = `${makeKey(node)}::${containerKey}`;
         if (!seen.has(sectionKey)) {
-          result.push(node);
+          result.push({
+            ...node,
+            __containerKey: containerKey,
+            __parentRepeaterKey: repeaterContainerKey || ''
+          });
           seen.add(sectionKey);
         }
       }
 
-      if (node.name && type && type !== 'section' && type !== 'repeater') {
-        const key = makeKey(node);
+      if (node.name && type && !this.isContainerType(type)) {
+        const key = `${makeKey(node)}::${containerKey}`;
         if (!seen.has(key)) {
-          result.push(node);
+          result.push({
+            ...node,
+            __containerKey: containerKey,
+            __parentRepeaterKey: nextRepeaterContainerKey || ''
+          });
           seen.add(key);
         }
       }
 
       ['fields', 'children', 'columns', 'rows', 'sections', 'tabs', 'items'].forEach(k => {
         if (Array.isArray(node[k])) {
-          node[k].forEach(visit);
+          node[k].forEach((child: any) => visit(child, nextContainerPath, nextRepeaterContainerKey));
         }
       });
     };
@@ -1420,7 +1819,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
     (fields || []).forEach((field: any) => {
       const fieldType = this.fieldType(field);
 
-      if (fieldType === 'section' || fieldType === 'repeater') {
+      if (this.isContainerType(fieldType) || this.isRepeaterChildField(field)) {
         return;
       }
       if (!field.name) return;
@@ -1485,8 +1884,20 @@ export class MobileFormComponent implements OnInit, OnDestroy {
         return;
       }
 
+      if (fieldType === 'currency') {
+        const initial = Number(field.value ?? 0) || 0;
+        group[field.name] = [initial, validators];
+        group[field.name + '_initial_price'] = [initial];
+        group[field.name + '_profit_percent'] = [0];
+        group[field.name + '_selling_price'] = [initial];
+        group[field.name + '_gst_percent'] = [0];
+        group[field.name + '_total'] = [initial];
+        group[field.name + '_discount_percent'] = [0];
+        return;
+      }
+
       // File-upload types: main control + sub-controls
-      if (['file', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(fieldType)) {
+      if (['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(fieldType)) {
         group[field.name] = ['', validators]; // stores GUID after upload
         if (fieldType === 'photowithcomment') {
           group[field.name + '_comment'] = [''];
@@ -1513,7 +1924,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
     const patch: any = {};
     this.flatFields.forEach(field => {
       const fieldType = this.fieldType(field);
-      if (fieldType === 'section') return;
+      if (this.isContainerType(fieldType)) return;
       if (fieldType === 'multiselect') {
         const storedValue = String(data[field.name] ?? '').trim();
         const selected = storedValue ? storedValue.split(',').map((v: string) => v.trim()).filter(Boolean) : [];
@@ -1559,6 +1970,25 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
       if (fieldType === 'tags') {
         patch[field.name] = String(data[field.name] ?? '');
+        return;
+      }
+
+      if (fieldType === 'currency') {
+        const keys = [
+          field.name,
+          field.name + '_initial_price',
+          field.name + '_profit_percent',
+          field.name + '_selling_price',
+          field.name + '_gst_percent',
+          field.name + '_total',
+          field.name + '_discount_percent'
+        ];
+        keys.forEach((key) => {
+          const matchedKey = Object.keys(data).find((candidate) => candidate.toLowerCase() === key.toLowerCase());
+          if (matchedKey) {
+            patch[key] = data[matchedKey] ?? '';
+          }
+        });
         return;
       }
 
@@ -1610,7 +2040,32 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   }
 
   getCurrencySymbol(field: any): string {
-    return String(field?.currencySymbol || field?.prefix || 'Rs');
+    return String(field?.currencySymbol || field?.prefix || '₹');
+  }
+
+  calculateCurrencyPrices(fieldName: string): void {
+    const initialPrice = Math.max(0, this.toCurrencyNumber(this.form.get(fieldName + '_initial_price')?.value));
+    const profitPercent = Math.max(0, this.toCurrencyNumber(this.form.get(fieldName + '_profit_percent')?.value));
+    const gstPercent = Math.max(0, this.toCurrencyNumber(this.form.get(fieldName + '_gst_percent')?.value));
+    const discountPercent = Math.min(100, Math.max(0, this.toCurrencyNumber(this.form.get(fieldName + '_discount_percent')?.value)));
+
+    const sellingPrice = this.roundCurrency(initialPrice + (initialPrice * profitPercent / 100));
+    const total = this.roundCurrency(sellingPrice + (sellingPrice * gstPercent / 100));
+    const finalPrice = this.roundCurrency(total - (total * discountPercent / 100));
+
+    this.form.get(fieldName + '_selling_price')?.setValue(sellingPrice, { emitEvent: false });
+    this.form.get(fieldName + '_total')?.setValue(total, { emitEvent: false });
+    this.form.get(fieldName + '_discount_percent')?.setValue(discountPercent, { emitEvent: false });
+    this.form.get(fieldName)?.setValue(finalPrice, { emitEvent: false });
+  }
+
+  private toCurrencyNumber(value: any): number {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  private roundCurrency(value: number): number {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
   getOtpLength(field: any): number {
@@ -1746,6 +2201,326 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   isFieldType(fieldOrType: any, ...types: string[]): boolean {
     const currentType = this.fieldType(fieldOrType);
     return types.some(type => currentType === this.fieldType(type));
+  }
+
+  private isContainerType(type: string): boolean {
+    const t = String(type || '').toLowerCase();
+    return t === 'section' || t === 'repeater' || t === 'repeatable-section';
+  }
+
+  private isRepeaterType(type: string): boolean {
+    const t = String(type || '').toLowerCase();
+    return t === 'repeater' || t === 'repeatable-section';
+  }
+
+  isContainerField(field: any): boolean {
+    return this.isContainerType(this.fieldType(field));
+  }
+
+  isRepeaterField(field: any): boolean {
+    const t = this.fieldType(field);
+    return this.isRepeaterType(t);
+  }
+
+  isRepeaterChildField(field: any): boolean {
+    return !!String(field?.__parentRepeaterKey || '').trim();
+  }
+
+  getRepeaterChildFields(repeaterField: any): any[] {
+    const repeaterKey = String(repeaterField?.__containerKey || '').trim();
+    if (!repeaterKey) return [];
+
+    return this.flatFields.filter((f: any) => {
+      if (!f || this.isContainerField(f)) return false;
+      const parentRepeaterKey = String(f?.__parentRepeaterKey || '').trim();
+      return parentRepeaterKey === repeaterKey;
+    });
+  }
+
+  getRepeaterRowCount(field: any, parentContextKey = ''): number {
+    return this.getRepeaterRows(field, parentContextKey).length;
+  }
+
+  addRepeaterRow(field: any, parentContextKey = ''): void {
+    const key = this.getRepeaterStoreKey(field, parentContextKey);
+    if (!key) return;
+
+    const childFields = this.getRepeaterChildFields(field);
+    const rows = this.repeaterRows[key] || [];
+    rows.push(this.createEmptyRepeaterRow(childFields));
+    this.repeaterRows[key] = rows;
+    this.cdr.detectChanges();
+  }
+
+  removeRepeaterRow(field: any, rowIndex: number, parentContextKey = ''): void {
+    const key = this.getRepeaterStoreKey(field, parentContextKey);
+    if (!key) return;
+
+    const rows = this.getRepeaterRows(field, parentContextKey);
+    if (rows.length <= 1) return;
+    rows.splice(rowIndex, 1);
+    this.repeaterRows[key] = rows;
+    this.cdr.detectChanges();
+  }
+
+  getRepeaterRows(field: any, parentContextKey = ''): Array<Record<string, any>> {
+    const key = this.getRepeaterStoreKey(field, parentContextKey);
+    if (!key) return [];
+
+    if (!this.repeaterRows[key] || !this.repeaterRows[key].length) {
+      const childFields = this.getRepeaterChildFields(field);
+      this.repeaterRows[key] = [this.createEmptyRepeaterRow(childFields)];
+    }
+    return this.repeaterRows[key];
+  }
+
+  getRepeaterCellValue(field: any, rowIndex: number, childName: string, parentContextKey = ''): any {
+    if (!childName) return '';
+    const rows = this.getRepeaterRows(field, parentContextKey);
+    return rows?.[rowIndex]?.[childName] ?? '';
+  }
+
+  setRepeaterCellValue(field: any, rowIndex: number, childName: string, eventOrValue: any, parentContextKey = ''): void {
+    if (!childName) return;
+    const value = eventOrValue && eventOrValue.target
+      ? (eventOrValue.target as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement).value
+      : eventOrValue;
+
+    const key = this.getRepeaterStoreKey(field, parentContextKey);
+    const rows = this.getRepeaterRows(field, parentContextKey);
+    if (!rows[rowIndex]) rows[rowIndex] = {};
+    rows[rowIndex][childName] = value ?? '';
+    this.repeaterRows[key] = rows;
+    this.markRepeaterCellTouched(field, rowIndex, childName, parentContextKey);
+  }
+
+  setRepeaterCheckboxValue(field: any, rowIndex: number, childName: string, event: Event, parentContextKey = ''): void {
+    const checked = !!(event.target as HTMLInputElement)?.checked;
+    this.setRepeaterCellValue(field, rowIndex, childName, checked, parentContextKey);
+  }
+
+  setRepeaterRadioValue(field: any, rowIndex: number, childName: string, value: any, parentContextKey = ''): void {
+    this.setRepeaterCellValue(field, rowIndex, childName, value, parentContextKey);
+  }
+
+  repeaterRadioName(field: any, rowIndex: number, childName: string, parentContextKey = ''): string {
+    return `rep_${this.getRepeaterStoreKey(field, parentContextKey)}_${rowIndex}_${childName}`;
+  }
+
+  toBool(value: any): boolean {
+    if (typeof value === 'boolean') return value;
+    const str = String(value ?? '').toLowerCase();
+    return str === 'true' || str === '1' || str === 'yes' || str === 'on';
+  }
+
+  asString(value: any): string {
+    return String(value ?? '');
+  }
+
+  isRepeaterCellInvalid(field: any, rowIndex: number, child: any, parentContextKey = ''): boolean {
+    if (!child?.isRequired) return false;
+    if (!this.submitAttempted && !this.isRepeaterCellTouched(field, rowIndex, child?.name, parentContextKey)) {
+      return false;
+    }
+
+    const type = this.fieldType(child);
+    const value = this.getRepeaterCellValue(field, rowIndex, child?.name, parentContextKey);
+
+    if (type === 'checkbox' || type === 'toggle') {
+      return !this.toBool(value);
+    }
+
+    return String(value ?? '').trim() === '';
+  }
+
+  calculateRepeaterCurrencyPrices(field: any, rowIndex: number, childName: string): void {
+    if (!childName) return;
+
+    const initialPrice = Math.max(0, this.toCurrencyNumber(this.getRepeaterCellValue(field, rowIndex, childName + '_initial_price')));
+    const profitPercent = Math.max(0, this.toCurrencyNumber(this.getRepeaterCellValue(field, rowIndex, childName + '_profit_percent')));
+    const gstPercent = Math.max(0, this.toCurrencyNumber(this.getRepeaterCellValue(field, rowIndex, childName + '_gst_percent')));
+    const discountPercent = Math.min(100, Math.max(0, this.toCurrencyNumber(this.getRepeaterCellValue(field, rowIndex, childName + '_discount_percent'))));
+
+    const sellingPrice = this.roundCurrency(initialPrice + (initialPrice * profitPercent / 100));
+    const total = this.roundCurrency(sellingPrice + (sellingPrice * gstPercent / 100));
+    const finalPrice = this.roundCurrency(total - (total * discountPercent / 100));
+
+    this.setRepeaterCellValue(field, rowIndex, childName + '_selling_price', sellingPrice);
+    this.setRepeaterCellValue(field, rowIndex, childName + '_total', total);
+    this.setRepeaterCellValue(field, rowIndex, childName + '_discount_percent', discountPercent);
+    this.setRepeaterCellValue(field, rowIndex, childName, finalPrice);
+  }
+
+  private getRepeaterStoreKey(repeaterField: any, parentContextKey = ''): string {
+    const baseKey = String(
+      repeaterField?.name
+      || repeaterField?.id
+      || repeaterField?.title
+      || repeaterField?.label
+      || repeaterField?.__containerKey
+      || ''
+    ).trim();
+
+    if (!parentContextKey) return baseKey;
+    return `${parentContextKey}::${baseKey}`;
+  }
+
+  private isImmediateContainerChild(parentKey: string, childKey: string): boolean {
+    const parent = String(parentKey || '').trim();
+    const child = String(childKey || '').trim();
+    if (!parent || !child || !child.startsWith(parent + '>')) return false;
+    const parentDepth = parent.split('>').length;
+    const childDepth = child.split('>').length;
+    return childDepth === parentDepth + 1;
+  }
+
+  hasRepeaterParent(field: any): boolean {
+    return !!String(field?.__parentRepeaterKey || '').trim();
+  }
+
+  getImmediateNestedRepeaters(repeaterField: any): any[] {
+    const repeaterContainerKey = String(repeaterField?.__containerKey || '').trim();
+    if (!repeaterContainerKey) return [];
+
+    return this.flatFields.filter((f: any) => {
+      if (!f || !this.isRepeaterField(f)) return false;
+      const childContainerKey = String(f?.__containerKey || '').trim();
+      const parentRepeaterKey = String(f?.__parentRepeaterKey || '').trim();
+      if (parentRepeaterKey !== repeaterContainerKey) return false;
+      if (childContainerKey === repeaterContainerKey) return false;
+      return this.isImmediateContainerChild(repeaterContainerKey, childContainerKey);
+    });
+  }
+
+  buildRepeaterRowContext(repeaterField: any, rowIndex: number, parentContextKey = ''): string {
+    return `${this.getRepeaterStoreKey(repeaterField, parentContextKey)}::row:${rowIndex}`;
+  }
+
+  private getRepeaterCellTouchKey(field: any, rowIndex: number, childName: string, parentContextKey = ''): string {
+    return `${this.getRepeaterStoreKey(field, parentContextKey)}::row:${rowIndex}::${String(childName || '').trim()}`;
+  }
+
+  private markRepeaterCellTouched(field: any, rowIndex: number, childName: string, parentContextKey = ''): void {
+    const key = this.getRepeaterCellTouchKey(field, rowIndex, childName, parentContextKey);
+    if (key) this.repeaterTouchedCells[key] = true;
+  }
+
+  private isRepeaterCellTouched(field: any, rowIndex: number, childName: string, parentContextKey = ''): boolean {
+    const key = this.getRepeaterCellTouchKey(field, rowIndex, childName, parentContextKey);
+    return !!this.repeaterTouchedCells[key];
+  }
+
+  private createEmptyRepeaterRow(childFields: any[]): Record<string, any> {
+    const row: Record<string, any> = {};
+    (childFields || []).forEach((child: any) => {
+      const name = String(child?.name || '').trim();
+      if (!name) return;
+      const type = this.fieldType(child);
+
+      if (type === 'currency') {
+        const initial = Number(child?.value ?? 0) || 0;
+        row[name] = initial;
+        row[name + '_initial_price'] = initial;
+        row[name + '_profit_percent'] = 0;
+        row[name + '_selling_price'] = initial;
+        row[name + '_gst_percent'] = 0;
+        row[name + '_total'] = initial;
+        row[name + '_discount_percent'] = 0;
+        return;
+      }
+
+      row[name] = (type === 'checkbox' || type === 'toggle') ? false : '';
+    });
+    return row;
+  }
+
+  private buildFullJsonDataForSave(flatResolved: Record<string, any>): Record<string, any> {
+    const payload: Record<string, any> = { ...flatResolved };
+
+    this.flatFields.forEach((field: any) => {
+      const fieldType = this.fieldType(field);
+      if (!this.isRepeaterType(fieldType)) return;
+      if (this.hasRepeaterParent(field)) return;
+
+      const repeaterFieldName = String(field?.name || '').trim();
+      if (!repeaterFieldName) return;
+
+      payload[repeaterFieldName] = this.buildRepeaterRowsForSave(field);
+    });
+
+    return payload;
+  }
+
+  private buildRepeaterRowsForSave(repeaterField: any, parentContextKey = ''): Array<Record<string, any>> {
+    const rows = this.getRepeaterRows(repeaterField, parentContextKey);
+    const nestedRepeaters = this.getImmediateNestedRepeaters(repeaterField);
+
+    return rows.map((row: Record<string, any>, rowIndex: number) => {
+      const nextRow: Record<string, any> = { ...(row || {}) };
+      const rowContext = this.buildRepeaterRowContext(repeaterField, rowIndex, parentContextKey);
+
+      nestedRepeaters.forEach((nestedRepeater: any) => {
+        const nestedName = String(nestedRepeater?.name || '').trim();
+        if (!nestedName) return;
+        nextRow[nestedName] = this.buildRepeaterRowsForSave(nestedRepeater, rowContext);
+      });
+
+      return nextRow;
+    });
+  }
+
+  private isFileUploadType(type: string): boolean {
+    const t = String(type || '').toLowerCase();
+    return ['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(t);
+  }
+
+  private applyRequiredFileValidation(requireUploaded: boolean): void {
+    this.flatFields.forEach((field: any) => {
+      const fieldName = String(field?.name || '').trim();
+      if (!fieldName || !field.isRequired || !this.isFileUploadType(this.fieldType(field))) return;
+
+      const control = this.form?.get(fieldName);
+      if (!control) return;
+
+      const controlValue = String(control.value || '').trim();
+      const hasExisting = (this.existingFiles[fieldName]?.length || 0) > 0;
+      const hasPending = !!this.pendingFiles[fieldName];
+      const isUploaded = this.fileUploadStatus[fieldName] === 'uploaded';
+      const hasFinalValue = !!controlValue && !controlValue.startsWith('PENDING_UPLOAD::');
+
+      const isValid = requireUploaded
+        ? (hasExisting || isUploaded || hasFinalValue)
+        : (hasExisting || hasPending || isUploaded || hasFinalValue);
+
+      if (!isValid) {
+        const nextErrors = { ...(control.errors || {}), required: true };
+        control.setErrors(nextErrors);
+        control.markAsTouched();
+      } else if (control.errors?.['required']) {
+        const nextErrors = { ...(control.errors || {}) };
+        delete nextErrors['required'];
+        control.setErrors(Object.keys(nextErrors).length ? nextErrors : null);
+      }
+    });
+  }
+
+  private normalizePendingUploadValues(): void {
+    this.flatFields.forEach((field: any) => {
+      const fieldName = String(field?.name || '').trim();
+      if (!fieldName || !this.isFileUploadType(this.fieldType(field))) return;
+
+      const control = this.form?.get(fieldName);
+      if (!control) return;
+
+      const controlValue = String(control.value || '').trim();
+      if (!controlValue.startsWith('PENDING_UPLOAD::')) return;
+
+      const hasExisting = (this.existingFiles[fieldName]?.length || 0) > 0;
+      const isUploaded = this.fileUploadStatus[fieldName] === 'uploaded';
+      if (!hasExisting && !isUploaded) {
+        control.setValue('');
+      }
+    });
   }
 
   getMatrixData(field: any): string[][] {
@@ -2073,9 +2848,10 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   isUnsupportedType(type: string): boolean {
     const supported = new Set([
       'section', 'heading', 'hidden',
+      'repeater', 'repeatable-section',
       'text', 'email', 'password', 'url', 'tel', 'number', 'date', 'time', 'datetime', 'textarea',
       'select', 'checkbox', 'toggle', 'radio', 'range', 'multiselect',
-      'file', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote',
+      'file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote',
       'colorpicker', 'currency', 'otp', 'duration', 'daterange', 'tags', 'rating', 'buttongroup', 'cardselect',
       'autocomplete', 'cascadeselect', 'formula', 'counter', 'qrcodedisplay', 'statusbadge', 'matrix', 'progressbar',
       'voiceinput', 'barcodescanner', 'signature', 'gps', 'webcamphoto', 'imageannotation'

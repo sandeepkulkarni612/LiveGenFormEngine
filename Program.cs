@@ -12,8 +12,12 @@ using System.Text;
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Utilities;
 using LiveGenFormEngineServer.UtilityHelper;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Net.Http.Headers;
+using System.IO.Compression;
 
 var builder = WebApplication.CreateBuilder(args);
+var allowWebSocketQueryToken = builder.Configuration.GetValue("Security:AllowWebSocketQueryStringToken", builder.Environment.IsDevelopment());
 
 QuestPDF.Settings.EnableCaching = false;
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
@@ -127,7 +131,7 @@ builder.Services.AddAuthentication(options =>
 .AddJwtBearer(options =>
 {
     options.SaveToken = true;
-    options.RequireHttpsMetadata = false; // Set to true in production
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
@@ -159,6 +163,20 @@ builder.Services.AddAuthorization();
 // 6. Add HTTP Client
 // -------------------------
 builder.Services.AddHttpClient();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Optimal;
+});
+builder.Services.Configure<GzipCompressionProviderOptions>(options =>
+{
+    options.Level = CompressionLevel.Fastest;
+});
 
 // Register the Database Backup service
 //builder.Services.AddHostedService<PowerShellBackupService>();
@@ -178,7 +196,8 @@ RegisterServices.Register(builder.Services);
 // -------------------------
 // 8. Add Angular Hosted Service (Development only)
 // -------------------------
-if (builder.Environment.IsDevelopment())
+var enableAngularDevServer = builder.Configuration.GetValue("AngularDevServer:Enabled", true);
+if (builder.Environment.IsDevelopment() && enableAngularDevServer)
 {
     builder.Services.AddHostedService<AngularHostedService>();
 }
@@ -189,6 +208,38 @@ if (builder.Environment.IsDevelopment())
 // 9. Build the App
 // -------------------------
 var app = builder.Build();
+
+string? ResolveWebSocketJwtToken(HttpContext context)
+{
+    var authHeader = context.Request.Headers.Authorization.ToString();
+    if (!string.IsNullOrWhiteSpace(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+    {
+        return authHeader.Substring("Bearer ".Length).Trim();
+    }
+
+    var wsProtocolHeader = context.Request.Headers["Sec-WebSocket-Protocol"].ToString();
+    if (!string.IsNullOrWhiteSpace(wsProtocolHeader))
+    {
+        var protocols = wsProtocolHeader.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var bearerProtocol = protocols.FirstOrDefault(p => p.StartsWith("bearer.", StringComparison.OrdinalIgnoreCase));
+
+        if (!string.IsNullOrWhiteSpace(bearerProtocol))
+        {
+            return bearerProtocol.Substring("bearer.".Length).Trim();
+        }
+    }
+
+    if (allowWebSocketQueryToken)
+    {
+        var queryToken = context.Request.Query["token"].ToString();
+        if (!string.IsNullOrWhiteSpace(queryToken))
+        {
+            return queryToken;
+        }
+    }
+
+    return null;
+}
 
 
 //// Dictionary to track hits per port
@@ -267,7 +318,7 @@ app.Map("/ws/notifications", async (HttpContext context, WebSocketService wsServ
 
     // ── Resolve user email from the query-string JWT token ────────────────
     string? userEmail = null;
-    var rawToken = context.Request.Query["token"].ToString();
+    var rawToken = ResolveWebSocketJwtToken(context);
 
     if (!string.IsNullOrWhiteSpace(rawToken))
     {
@@ -342,7 +393,7 @@ app.Map("/ws/whiteboard", async (HttpContext context, WebSocketService wsService
     }
 
     string? userEmail = null;
-    var rawToken = context.Request.Query["token"].ToString();
+    var rawToken = ResolveWebSocketJwtToken(context);
 
     if (!string.IsNullOrWhiteSpace(rawToken))
     {
@@ -403,7 +454,7 @@ app.Map("/ws/brainstorm", async (HttpContext context, WebSocketService wsService
     }
 
     string? userEmail = null;
-    var rawToken = context.Request.Query["token"].ToString();
+    var rawToken = ResolveWebSocketJwtToken(context);
 
     if (!string.IsNullOrWhiteSpace(rawToken))
     {
@@ -608,9 +659,36 @@ else
     // MVC & Angular Setup
     app.UseExceptionHandler("/Error");
     app.UseHsts();
+    app.UseResponseCompression();
 
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = context =>
+        {
+            var headers = context.Context.Response.GetTypedHeaders();
+            var extension = Path.GetExtension(context.File.Name);
+
+            if (string.Equals(extension, ".html", StringComparison.OrdinalIgnoreCase))
+            {
+                headers.CacheControl = new CacheControlHeaderValue
+                {
+                    NoCache = true,
+                    NoStore = true,
+                    MustRevalidate = true
+                };
+                headers.Expires = DateTimeOffset.UtcNow;
+                return;
+            }
+
+            headers.CacheControl = new CacheControlHeaderValue
+            {
+                Public = true,
+                MaxAge = TimeSpan.FromDays(30)
+            };
+            context.Context.Response.Headers[HeaderNames.CacheControl] = "public,max-age=2592000,immutable";
+        }
+    });
     app.MapFallbackToFile("index.html");
 }
 
@@ -633,7 +711,7 @@ app.MapGet("/health", () => Results.Ok(new { Status = "Healthy", Time = DateTime
 // -------------------------
 // 12. Run the App
 // -------------------------
-app.MapGet("/", () => "App Started");
+app.MapGet("/api/status", () => "App Started");
 app.Run();
 
 

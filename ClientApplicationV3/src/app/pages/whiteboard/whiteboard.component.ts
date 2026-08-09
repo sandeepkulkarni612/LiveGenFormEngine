@@ -4,7 +4,6 @@ import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, HostListener, 
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { SafeResourceUrl, DomSanitizer } from '@angular/platform-browser';
-import jsPDF from 'jspdf';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../services/AuthService';
 import { EnvService } from '../../services/EnvService';
@@ -951,9 +950,10 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     a.click();
   }
 
-  exportPdf(): void {
+  async exportPdf(): Promise<void> {
     const canvas = this.boardCanvas.nativeElement;
     const pngData = canvas.toDataURL('image/png');
+    const { default: jsPDF } = await import('jspdf');
     const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [canvas.width, canvas.height] });
     pdf.addImage(pngData, 'PNG', 0, 0, canvas.width, canvas.height);
     pdf.save(`${this.normalizeFileName(this.boardTitle)}.pdf`);
