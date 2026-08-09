@@ -9,6 +9,7 @@ using LiveGenFormEngineServer.Repository;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
 using LiveGenFormEngineServer.UtilityHelper;
+using Microsoft.Extensions.Configuration;
 
 
 public class RegisterServices
@@ -23,10 +24,6 @@ public class RegisterServices
         services.AddScoped<PgSqlQueryExecutor, PgSqlQueryExecutor>();
 
         //// Background workers
-        services.AddHostedService<EmailSendWorker>();
-        services.AddHostedService<EmailSendWorker>();
-        services.AddHostedService<EmailSendWorker>();
-        services.AddHostedService<EmailSendWorker>();
         services.AddHostedService<EmailSendWorker>();
         services.AddHostedService<EmailBounceWorker>();
 
@@ -167,14 +164,27 @@ public class RegisterServices
         services.AddScoped<IMobileUsersService, MobileUsersService>();
         services.AddScoped<IMobileUsersRepository, MobileUsersRepository>();
 
-        services.AddScoped<CommonDataUpdateService>();
-        services.AddScoped<CommonDataUpdateRepository>();
-
         // Notifications
         //services.AddScoped<NotificationsServices>();
         //services.AddScoped<NotificationsRepository>();
 
-        services.AddSingleton<IEncryptionService>( x => new TextSecureEncryptionService("MyStrongPassword123"));
+        services.AddSingleton<IEncryptionService>(sp =>
+        {
+            var config = sp.GetRequiredService<IConfiguration>();
+            var appSettings = sp.GetRequiredService<AppSettingUtilityService>();
+
+            var encryptionKey =
+                config["Security:TextEncryptionKey"]
+                ?? Environment.GetEnvironmentVariable("LIVEGEN_TEXT_ENCRYPTION_KEY")
+                ?? appSettings.GetJwtSecretKey();
+
+            if (string.IsNullOrWhiteSpace(encryptionKey))
+            {
+                throw new InvalidOperationException("Encryption key not configured. Set Security:TextEncryptionKey or LIVEGEN_TEXT_ENCRYPTION_KEY.");
+            }
+
+            return new TextSecureEncryptionService(encryptionKey);
+        });
 
         services.AddScoped<DocumentExpirtionCheckService>();
 
@@ -186,10 +196,6 @@ public class RegisterServices
 
         // Field Option Resolver — resolves select/multiselect display text from form_css.form_json
         services.AddScoped<FormFieldOptionResolverService>();
-
-
-        // String Uitility Service
-        services.AddScoped<StringUtilityService>();
 
         // CheckBox List Upload Service
         services.AddScoped<ICheckBoxListService, CheckBoxListService>();

@@ -2179,6 +2179,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
   get submitLabel(): string {
     if (this.modalMode === 'edit') return this.formDesignCSS?.updateButtonCaption || 'Update';
+    if (this.modalMode === 'copy') return this.formDesignCSS?.copyButtonCaption || 'Copy';
     return this.formDesignCSS?.saveButtonCaption || 'Save';
   }
 
@@ -2197,9 +2198,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.currentPage = 1;
   }
 
-  refreshGrid() {
+  async refreshGrid() {
     this.searchQuery = '';
-    this.loadGridData();
+    await this.loadGridData();
   }
 
   // ──────────────────────────────────────────────────────────────

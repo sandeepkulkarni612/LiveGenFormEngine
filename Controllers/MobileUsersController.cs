@@ -218,7 +218,7 @@ namespace LiveGenFormEngineServer.Controllers
 
         }
 
-        [Authorize]
+        //[Authorize]
         [Route("GetMobileJobByRecordId/{RecordId}")]
         [HttpGet]
         public async Task<ActionResult<List<Dictionary<string, object>>>> GetMobileJobByRecordId(string RecordId)

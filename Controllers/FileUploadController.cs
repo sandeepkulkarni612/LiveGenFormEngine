@@ -44,7 +44,20 @@ namespace LiveGenFormEngineServer.Controllers
 
                 List<Dictionary<string, object>> processResult = await _fileUploadService.SaveFileAsync(file, "Single", 0, FormCode, UserEmail, RecordId, FileUploadColumnName, RecordGuid);
 
-                string prodUrl = Url.Action("DownloadFile", "FileUpload", new { recordId = processResult[0]["ResultGuid"]?.ToString(), formCode = FormCode }, Request.Scheme).ToString();
+                if (processResult == null || processResult.Count == 0)
+                {
+                    return StatusCode(500, new { UploadStatus = "Error", Message = "File upload failed." });
+                }
+
+                var finalResult = processResult.Last();
+                var resultGuid = finalResult.ContainsKey("ResultGuid") ? finalResult["ResultGuid"]?.ToString() : null;
+
+                if (string.IsNullOrWhiteSpace(resultGuid))
+                {
+                    return StatusCode(500, new { UploadStatus = "Error", Message = "File upload did not return a valid record id." });
+                }
+
+                string prodUrl = Url.Action("DownloadFile", "FileUpload", new { recordId = resultGuid, formCode = FormCode }, Request.Scheme) ?? string.Empty;
 
                 if (prod)
                 {
@@ -53,12 +66,12 @@ namespace LiveGenFormEngineServer.Controllers
 
                 var apiResult = new
                 {
-                    FileName = processResult[1]["AzureFileName"]?.ToString(),
-                    RecordIdForTableJoin = processResult[1]["RecordIdForTableJoin"]?.ToString(),
-                    UniqueRecordId = processResult[1]["ResultGuid"]?.ToString(),
+                    FileName = finalResult.ContainsKey("AzureFileName") ? finalResult["AzureFileName"]?.ToString() : null,
+                    RecordIdForTableJoin = finalResult.ContainsKey("RecordIdForTableJoin") ? finalResult["RecordIdForTableJoin"]?.ToString() : null,
+                    UniqueRecordId = resultGuid,
                     UploadType = "Single",
-                    Message = processResult[1]["ResultMessage"]?.ToString(),
-                    UploadStatus = "Success",
+                    Message = finalResult.ContainsKey("ResultMessage") ? finalResult["ResultMessage"]?.ToString() : "File uploaded successfully.",
+                    UploadStatus = finalResult.ContainsKey("UploadStatus") ? finalResult["UploadStatus"]?.ToString() : "Success",
                     FileUrl = prodUrl
                 };
 
@@ -401,167 +414,5 @@ namespace LiveGenFormEngineServer.Controllers
             return Ok(dataList);
 
         }
-
-        ////[Authorize]
-        //[HttpPost("InsertOrUpdateRepeterUploadFile")]
-        //public async Task<IActionResult> InsertOrUpdateRepeterUploadFile(IFormFile file, [FromForm] string formCode, [FromForm] string userEmail, [FromForm] string onEditRecordId, [FromForm] string fileUploadColumnName, [FromForm] string fileUploadControlName, [FromForm] string textCommentControlName, [FromForm] string textCommentData, [FromForm] string formControlRecordId)
-        //{
-        //    try
-        //    {
-        //        if (file == null)
-        //        {
-        //            return BadRequest("No file uploaded.");
-        //        }
-
-        //        var dbProcessResult = await _fileUploadService.InsertOrUpdateRepeterUploadFile(file, "Single", 0, formCode, userEmail, onEditRecordId, fileUploadColumnName, fileUploadControlName, textCommentControlName, textCommentData, formControlRecordId);
-
-        //        string UniqueFileName = null;
-        //        string RecordIdForTableJoin = null;
-
-        //        if (dbProcessResult.ResultJson?.UniqueFileName?.ToString() != null)
-        //        {
-        //            UniqueFileName = dbProcessResult.ResultJson?.UniqueFileName?.ToString();
-        //        }
-
-        //        if (dbProcessResult.ResultJson?.RecordIdForTableJoin?.ToString() != null)
-        //        {
-        //            RecordIdForTableJoin = dbProcessResult.ResultJson?.RecordIdForTableJoin?.ToString();
-        //        }
-
-        //        var apiResult = new
-        //        {
-        //            FileName = UniqueFileName,
-        //            RecordIdForTableJoin = RecordIdForTableJoin,
-        //            UniqueRecordId = dbProcessResult.ResultGuid,
-        //            UploadType = "Single",
-        //            Message = dbProcessResult.ResultMessage,
-        //            ImagePath = dbProcessResult.ResultJson["ImagePath"]?.ToString()
-        //            //ImagePath = !string.IsNullOrEmpty(dbProcessResult.ResultJson["ImagePath"]?.ToString())
-        //            //    ? $"{Request.Scheme}://{Request.Host}{Request.PathBase}/UploadedFiles/{dbProcessResult.ResultJson["ImagePath"]}"
-        //            //    : null
-        //        };
-
-
-        //        return Ok(apiResult);
-        //    }
-        //    catch (ArgumentException ex)
-        //    {
-        //        return BadRequest(ex.Message);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        return StatusCode(500, $"Internal server error: {ex.Message}");
-        //    }
-        //}
-
-        //// [Authorize]
-        //[HttpPost("InsertOrUpdateRepeterFormData")]
-        //public async Task<IActionResult> InsertOrUpdateRepeterFormData(RepeterFormData repeterFormData)
-        //{
-        //    try
-        //    {
-        //        var apiData = new WebApiResult();
-
-        //        var dbProcessResult = await _fileUploadService.InsertOrUpdateRepeterFormData(
-        //            repeterFormData.FormCode,
-        //            repeterFormData.UserEmail,
-        //            repeterFormData.ParentFormRecordId,
-        //            repeterFormData.FileUploadColumnName,
-        //            repeterFormData.FileUploadControlName,
-        //            repeterFormData.TextCommentControlName,
-        //            repeterFormData.TextCommentData,
-        //            repeterFormData.RecordId);
-
-        //        if (dbProcessResult.ResultGuid != null)
-        //        {
-        //            apiData.ResultStatus = dbProcessResult.ResultStatus;
-        //            apiData.ResultGuid = dbProcessResult.ResultGuid;
-        //            apiData.ResultMessage = dbProcessResult.ResultMessage;
-        //        }
-        //        else
-        //        {
-        //            apiData.ResultStatus = dbProcessResult.ResultStatus; ;
-        //            apiData.ResultGuid = null;
-        //            apiData.ResultMessage = dbProcessResult.ResultMessage;
-        //        }
-
-        //        return Ok(apiData);
-        //    }
-        //    catch (ArgumentException ex)
-        //    {
-        //        return BadRequest(ex.Message);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        return StatusCode(500, $"Internal server error: {ex.Message}");
-        //    }
-        //}
-
-        ////[Authorize]
-        //[HttpGet("GetRepeterControlPhotoViewUrl/{formCode}/{recordId}")]
-        //public async Task<IActionResult> GetRepeterControlPhotoViewUrl(string formCode, string RecordId)
-        //{
-
-        //    var fileBytes = await _fileUploadService.RepeterFormImageView(formCode, RecordId);
-        //    if (fileBytes == null)
-        //    {
-        //        return NotFound();
-        //    }
-        //    return File(fileBytes, "application/octet-stream", RecordId, true);
-
-        //}
-
-
-        ////[Authorize]
-        //[HttpGet("LoadAllRepeterFileList/{formCode}/{editModeRecordId}")]
-        //public async Task<IActionResult> LoadAllRepeterFileList(string formCode, string editModeRecordId)
-        //{
-        //    if (string.IsNullOrWhiteSpace(formCode))
-        //    {
-        //        return BadRequest("Table name cannot be null or empty.");
-        //    }
-
-
-        //    var dataList = await _fileUploadService.LoadAllRepeterFileList(formCode, editModeRecordId);
-
-        //    if (dataList == null || dataList.Count == 0)
-        //    {
-        //        return NotFound(new { Message = "No files found for the given record." });
-        //    }
-
-        //    // Add download link to each file's dictionary
-        //    for (int i = 0; i < dataList.Count; i++)
-        //    {
-        //        var fileRecordId = dataList[i].ContainsKey("RecordId") ? dataList[i]["RecordId"]?.ToString() : null;
-        //        var fileFormCode = dataList[i].ContainsKey("FormCode") ? dataList[i]["FormCode"]?.ToString() : formCode;
-        //        //var fileLink = Url.Action("DownloadFile", "FileUpload", new { recordId = fileRecordId, formCode = fileFormCode }, Request.Scheme);
-
-        //        var fileLink = Url.Action("GetRepeterControlPhotoViewUrl", "FileUpload", new { formCode = fileFormCode, recordId = fileRecordId }, Request.Scheme);
-        //        dataList[i]["imagePreviewUrl"] = $"{fileLink}{dataList[i]["FileExtenssion"]?.ToString()}";
-        //    }
-
-        //    //var apiResult = new { apidata = dataList };
-
-        //    return Ok(dataList);
-
-        //}
-
-        ////[Authorize]
-        //[HttpDelete("DeleteRepeterControlPhoto/{formCode}/{recordId}")]
-        //public async Task<IActionResult> DeleteRepeterControlPhoto(string formCode, string recordId)
-        //{
-        //    if (string.IsNullOrWhiteSpace(recordId))
-        //    {
-        //        return BadRequest("Table name cannot be null or empty.");
-        //    }
-
-        //    var dataList = await _fileUploadService.DeleteRepeterControlPhoto(formCode, recordId);
-
-        //    //var apiResult = new { apidata = dataList };
-
-        //    return Ok(dataList);
-
-
-        //}
     }
 }

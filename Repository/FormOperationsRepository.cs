@@ -101,11 +101,15 @@ namespace LiveGenFormEngineServer.Repository
                 }
                 else if (formOperation.LicenseCode != null)
                 {
+                    //var tokenData = _jwtTokenGenerationService.ValidateMobileQrSecrateToken(formOperation.DeviceToken);
+
                     string getMobileUserDetails = await _pgSqlQueryExecutor.GetTableColumnSingleValue("MobileUsers", "CreatedBy", "LicenseCode", formOperation.LicenseCode);
 
                     var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", getMobileUserDetails);
 
                     userSchema = userDetails[0]["UserSchemaName"]?.ToString();
+
+                    //formOperation.UserEmail = await _pgSqlQueryExecutor.GetTableColumnSingleValue("MobileUsers", "Email", "LicenseCode", formOperation.LicenseCode);
                 }
                 else
                 {
@@ -818,14 +822,20 @@ namespace LiveGenFormEngineServer.Repository
                                         string updateInsertedRecordIdInDocumentsTable = @" UPDATE livegen.form_document_details SET record_id_for_table_join = @record_id 
                                                                                   where form_code = @form_code and file_upload_column_name = @file_upload_column_name and user_email = @user_email and record_id_for_table_join = @record_id_for_table_join and is_active = true";
 
+                                        // No uploaded temp file for this control yet; skip link sync.
+                                        if (getUploadTimeRecordId.Count == 0 || getUploadTimeRecordId[0]["DataText"] == null)
+                                            continue;
+
                                         string joinRecordId = getUploadTimeRecordId[0]["DataText"].ToString();
+                                        if (!Guid.TryParse(joinRecordId, out var joinRecordGuid))
+                                            continue;
 
                                         var updatedRecordIdInFormDocumentTable = await _pgSqlQueryExecutor.ExecuteAsync(updateInsertedRecordIdInDocumentsTable,
                                                                                                                    new NpgsqlParameter("@form_code", formOperation.FormCode),
                                                                                                                    new NpgsqlParameter("@user_email", formOperation.UserEmail),
                                                                                                                    new NpgsqlParameter("@file_upload_column_name", column),
                                                                                                                    new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString())),
-                                                                                                                   new NpgsqlParameter("@record_id_for_table_join", new Guid(joinRecordId.ToString())));
+                                                                                                                   new NpgsqlParameter("@record_id_for_table_join", joinRecordGuid));
 
                                         // If a notification was created with the old temp UUID before the form was saved,
                                         // update it now so the notification correctly points to the permanent record.
@@ -837,7 +847,7 @@ namespace LiveGenFormEngineServer.Repository
 
                                         await _pgSqlQueryExecutor.ExecuteAsync(updateNotificationsWithPermanentRecordId,
                                                                                 new NpgsqlParameter("@new_record_id", insertedRecordId.ToString()),
-                                                                                new NpgsqlParameter("@old_record_id", joinRecordId.ToString()),
+                                                                                new NpgsqlParameter("@old_record_id", joinRecordGuid.ToString()),
                                                                                 new NpgsqlParameter("@form_code", formOperation.FormCode));
                                     }
 
@@ -1109,14 +1119,20 @@ namespace LiveGenFormEngineServer.Repository
                                         string updateInsertedRecordIdInDocumentsTable = @" UPDATE livegen.form_document_details SET record_id_for_table_join = @record_id 
                                                                                   where form_code = @form_code and file_upload_column_name = @file_upload_column_name and user_email = @user_email and record_id_for_table_join = @record_id_for_table_join and is_active = true";
 
+                                        // No uploaded temp file for this control yet; skip link sync.
+                                        if (getUploadTimeRecordId.Count == 0 || getUploadTimeRecordId[0]["DataText"] == null)
+                                            continue;
+
                                         string joinRecordId = getUploadTimeRecordId[0]["DataText"].ToString();
+                                        if (!Guid.TryParse(joinRecordId, out var joinRecordGuid))
+                                            continue;
 
                                         var updatedRecordIdInFormDocumentTable = await _pgSqlQueryExecutor.ExecuteAsync(updateInsertedRecordIdInDocumentsTable,
                                                                                                                    new NpgsqlParameter("@form_code", formOperation.FormCode),
                                                                                                                    new NpgsqlParameter("@user_email", formOperation.UserEmail),
                                                                                                                    new NpgsqlParameter("@file_upload_column_name", column),
                                                                                                                    new NpgsqlParameter("@record_id", new Guid(insertedRecordId.ToString())),
-                                                                                                                   new NpgsqlParameter("@record_id_for_table_join", new Guid(joinRecordId.ToString())));
+                                                                                                                   new NpgsqlParameter("@record_id_for_table_join", joinRecordGuid));
 
                                         // If a notification was created with the old temp UUID before the form was saved,
                                         // update it now so the notification correctly points to the permanent record.
@@ -1126,10 +1142,10 @@ namespace LiveGenFormEngineServer.Repository
                                                                                                 AND form_code = @form_code
                                                                                                 AND is_active = true";
 
-                                        await _pgSqlQueryExecutor.ExecuteAsync(updateNotificationsWithPermanentRecordId,
-                                                                                new NpgsqlParameter("@new_record_id", insertedRecordId.ToString()),
-                                                                                new NpgsqlParameter("@old_record_id", joinRecordId.ToString()),
-                                                                                new NpgsqlParameter("@form_code", formOperation.FormCode));
+                                        var notificationUpdated = await _pgSqlQueryExecutor.ExecuteAsync(updateNotificationsWithPermanentRecordId,
+                                                                                                                    new NpgsqlParameter("@new_record_id", insertedRecordId.ToString()),
+                                                                                                                    new NpgsqlParameter("@old_record_id", joinRecordGuid.ToString()),
+                                                                                                                    new NpgsqlParameter("@form_code", formOperation.FormCode));
 
                                     }
                                 }
@@ -1200,6 +1216,40 @@ namespace LiveGenFormEngineServer.Repository
                             Debug.WriteLine($"Post-update doc expiry sync failed: {ex.Message}");
                         }
                     });
+
+                    //-------------------------------- Mobile Job Status Complete -------------------------------------------------------
+
+                    if (formOperation.DeviceType == "MobileApp")
+                    {
+                        try
+                        {
+                            const string updateMobileJobStatus = @"
+                                UPDATE livegen.mobile_jobs
+                                SET job_status = 'Completed', job_submitted_date = CURRENT_TIMESTAMP, updated_date = CURRENT_TIMESTAMP, updated_by = @job_assigned_user
+                                WHERE form_code = @form_code AND job_assigned_user = @job_assigned_user
+                                  AND is_active = TRUE
+                                  AND record_id_for_table_join = @record_id_for_table_join;
+                            ";
+
+                            await using var jobConn = new NpgsqlConnection(_connectionString);
+                            await jobConn.OpenAsync();
+                            await using var jobCmd = new NpgsqlCommand(updateMobileJobStatus, jobConn);
+                            jobCmd.Parameters.Add(new NpgsqlParameter("@form_code", NpgsqlDbType.Text) { Value = formOperation.FormCode });
+                            jobCmd.Parameters.Add(new NpgsqlParameter("@job_assigned_user", NpgsqlDbType.Text) { Value = formOperation.UserEmail });
+                            jobCmd.Parameters.Add(new NpgsqlParameter("@record_id_for_table_join", NpgsqlDbType.Uuid) { Value = new Guid(formOperation.RecordId.ToString())});
+
+                            var rowsAffected = await jobCmd.ExecuteNonQueryAsync();
+                            if (rowsAffected == 0)
+                            {
+                                Debug.WriteLine($"Mobile job status update: no matching rows for user={formOperation.UserEmail}, record={formOperation.RecordId}");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            // Do not fail the main form update when background job status sync fails.
+                            Debug.WriteLine($"Mobile job status update failed: {ex}");
+                        }
+                    }
 
                     // ---------- RESPONSE ----------
                     var response = new List<Dictionary<string, object>>

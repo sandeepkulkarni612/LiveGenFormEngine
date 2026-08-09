@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <SpaRoot>ClientApplicationV3\</SpaRoot>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,5 +38,29 @@
   <ItemGroup>
     <Folder Include="wwwroot\" />
   </ItemGroup>
+
+  <Target Name="PublishAngularFrontend" BeforeTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <NodeSymlinkPath Condition="'$(NVM_SYMLINK)' != ''">$(NVM_SYMLINK)</NodeSymlinkPath>
+      <NodeSymlinkPath Condition="'$(NodeSymlinkPath)' == '' and Exists('C:\nvm4w\nodejs')">C:\nvm4w\nodejs</NodeSymlinkPath>
+      <NpmExecutable Condition="'$(NodeSymlinkPath)' != '' and Exists('$(NodeSymlinkPath)\npm.cmd')">$(NodeSymlinkPath)\npm.cmd</NpmExecutable>
+      <NpmExecutable Condition="'$(NpmExecutable)' == ''">npm</NpmExecutable>
+      <NpmInstallCommand Condition="'$(OS)' == 'Windows_NT' and '$(NodeSymlinkPath)' != ''">cmd /c &quot;set PATH=$(NodeSymlinkPath);%PATH% &amp;&amp; npm install --legacy-peer-deps&quot;</NpmInstallCommand>
+      <NpmBuildCommand Condition="'$(OS)' == 'Windows_NT' and '$(NodeSymlinkPath)' != ''">cmd /c &quot;set PATH=$(NodeSymlinkPath);%PATH% &amp;&amp; npm run build -- --configuration production&quot;</NpmBuildCommand>
+      <NpmInstallCommand Condition="'$(NpmInstallCommand)' == ''">&quot;$(NpmExecutable)&quot; install --legacy-peer-deps</NpmInstallCommand>
+      <NpmBuildCommand Condition="'$(NpmBuildCommand)' == ''">&quot;$(NpmExecutable)&quot; run build -- --configuration production</NpmBuildCommand>
+    </PropertyGroup>
+
+    <Exec WorkingDirectory="$(SpaRoot)" Command="$(NpmInstallCommand)" />
+    <Exec WorkingDirectory="$(SpaRoot)" Command="$(NpmBuildCommand)" />
+
+    <ItemGroup>
+      <AngularDistFiles Include="$(SpaRoot)dist\**\browser\**\*" />
+      <ResolvedFileToPublish Include="@(AngularDistFiles)">
+        <RelativePath>wwwroot\%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 
 </Project>

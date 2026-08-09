@@ -34,11 +34,6 @@ namespace LiveGenFormEngineServer.Services
 
         // Task<List<(string, Guid)>> UploadMultipleFiles(List<IFormFile> files);
 
-        Task<DBProcessResult> InsertOrUpdateRepeterUploadFile(IFormFile file, string uploadType, int counter, string formCode, string userEmail, string rcordId, string FileUploadColumnName, string fileUploadControlName, string textCommentControlName, string textCommentData, string formControlRecordId);
-        Task<DBProcessResult> InsertOrUpdateRepeterFormData(string FormCode, string UserEmail, string ParentFormRecordId, string FileUploadColumnName, string FileUploadControlName, string TextCommentControlName, string TextCommentData, string RecordId);
-        Task<byte[]> RepeterFormImageView(string formCode, string recordId);
-        Task<List<Dictionary<string, object>>> LoadAllRepeterFileList(string formCode, string editModeRecordId);
-        Task<object> DeleteRepeterControlPhoto(string recordId, string formCode);
 
     }
 
@@ -117,76 +112,22 @@ namespace LiveGenFormEngineServer.Services
 
         public async Task<List<Dictionary<string, object>>> LoadAllDocumentFileList(string formCode)
         {
+            List<Dictionary<string, object>> dataList = new List<Dictionary<string, object>>();
+
             try
             {
-                List<Dictionary<string, object>> dataList = new List<Dictionary<string, object>>();
+                string sql = @"SELECT * FROM livegen.form_document_details WHERE form_code = @formCode AND is_delete = false";
 
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-                {
-                    await connection.OpenAsync();
+                dataList = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@formCode", formCode));
 
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_FormDocumentDetails", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-
-                        command.Parameters.Add(new NpgsqlParameter("@Method", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "GetListOfAllDocumentsUsingFormCode" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formCode });
-
-                        string userEmail = _headerTokenValidationService.GetUserEmail();
-
-                        command.Parameters.Add(new NpgsqlParameter("@UploadedBy", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = userEmail });
-
-                        //  command.Parameters.Add(new NpgsqlParameter("@RecordGuid", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = recordId });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@FileUploadColumnName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = fileUploadColumnName });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@OutputMessage", NpgsqlTypes.NpgsqlDbType.Varchar) { Direction = ParameterDirection.Output });
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-
-                            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
-                            {
-                                foreach (DataRow row in ds.Tables[0].Rows)
-                                {
-                                    Dictionary<string, object> rowDict = new Dictionary<string, object>();
-
-                                    foreach (DataColumn column in ds.Tables[0].Columns)
-                                    {
-                                        object value = row[column];
-                                        rowDict[column.ColumnName] = value == DBNull.Value ? null : value;
-                                    }
-
-                                    dataList.Add(rowDict);
-                                }
-                            }
-                        }
-                    }
-
-                    await connection.CloseAsync();
-
-                    // var apiResult = new { apidata = dataList };
-
-                    bool hasKey = dataList.Any(d => d.ContainsKey("ResultStatus"));
-
-                    // ✅ Safe key existence check
-                    if (dataList.Count == 1 && dataList[0].ContainsKey("ResultStatus") && dataList[0]["ResultStatus"]?.ToString() == "FAILURE")
-                    {
-                        return null;
-                    }
-                    else
-                    {
-                        return dataList;
-                    }
-                }
             }
-            catch
+            catch (Exception ex)
             {
-                return null;
+                Debug.WriteLine($"Error in GetUserByIdAsync: {ex.Message}");
+                throw;
             }
+
+            return dataList;
         }
 
 
@@ -329,6 +270,7 @@ namespace LiveGenFormEngineServer.Services
 
 
             imageRecordId = Guid.NewGuid().ToString();
+            joinRecordId = imageRecordId;
             // New Record Insert
             if (RecordGuid == "00000000-0000-0000-0000-000000000001" && recordId == "00000000-0000-0000-0000-000000000001")
             {
@@ -337,6 +279,15 @@ namespace LiveGenFormEngineServer.Services
             else if (recordId != null && recordId != "" && recordId != "undefined")
             {
                 joinRecordId = recordId;
+            }
+            else
+            {
+                joinRecordId = imageRecordId;
+            }
+
+            if (!Guid.TryParse(joinRecordId, out Guid joinRecordGuid))
+            {
+                throw new ArgumentException("Invalid RecordId supplied for file upload.");
             }
             //else
             //{
@@ -440,7 +391,7 @@ namespace LiveGenFormEngineServer.Services
                 cmd.Parameters.Add("@formCode", NpgsqlTypes.NpgsqlDbType.Text).Value = formCode ?? "";
                 cmd.Parameters.Add("@userEmail", NpgsqlTypes.NpgsqlDbType.Text).Value = userEmail ?? "";
 
-                cmd.Parameters.Add("@recordIdForTableJoin", NpgsqlTypes.NpgsqlDbType.Uuid).Value = new Guid(joinRecordId);
+                cmd.Parameters.Add("@recordIdForTableJoin", NpgsqlTypes.NpgsqlDbType.Uuid).Value = joinRecordGuid;
                 cmd.Parameters.Add("@fileUploadColumnName", NpgsqlTypes.NpgsqlDbType.Text).Value = fileUploadColumnName ?? "";
                 cmd.Parameters.Add("@uploadPath", NpgsqlTypes.NpgsqlDbType.Text).Value = uploadFolder ?? "";
 
@@ -475,6 +426,12 @@ namespace LiveGenFormEngineServer.Services
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
+                throw;
+            }
+
+            if (resultList.Count == 0)
+            {
+                throw new InvalidOperationException("File upload metadata could not be saved.");
             }
 
             try
@@ -862,7 +819,10 @@ namespace LiveGenFormEngineServer.Services
                         resultList.Add(dict);
                     }
 
-                    string DeletedFileName = resultList[0]["DeletedFileName"]?.ToString();
+                    if (resultList.Count == 0)
+                    {
+                        return resultList;
+                    }
 
                     string deleteEncryptedFileName = Path.GetFileNameWithoutExtension(resultList[0]["DeletedFileName"]?.ToString());
 
@@ -949,567 +909,6 @@ namespace LiveGenFormEngineServer.Services
             catch (Exception ex)
             {
                 return null;
-            }
-        }
-
-
-
-
-        public async Task<DBProcessResult> InsertOrUpdateRepeterUploadFile(IFormFile file, string uploadType, int counter, string formCode, string userEmail, string onEditRecordId, string fileUploadColumnName, string fileUploadControlName, string textCommentControlName, string textCommentData, string formControlRecordId)
-        {
-            List<Dictionary<string, object>> dataListUploadStart = new List<Dictionary<string, object>>();
-            List<Dictionary<string, object>> dataListUploadEnd = new List<Dictionary<string, object>>();
-
-            var dbProcessResult = new DBProcessResult();
-
-
-            if (file == null || file.Length == 0)
-            {
-                throw new ArgumentException("File is empty or not provided.");
-            }
-
-            // Define the upload folder
-            ///string uploadFolder = Path.Combine(_webHostEnvironment.ContentRootPath, "UploadedFiles");
-            string uploadFolder = GetUploadFolderPath();
-            if (!Directory.Exists(uploadFolder))
-            {
-                Directory.CreateDirectory(uploadFolder);
-            }
-
-            //if (uploadType == "Multiple" && counter == 0)
-            //{
-            //    uploadType = "Multiple";
-            //    joinRecordId = Guid.NewGuid().ToString();
-            //    imageRecordId = Guid.NewGuid().ToString();
-            //}
-            //else
-            //if (uploadType == "Single" && counter == 0)
-            //{
-            //    uploadType = "Single";
-            imageRecordId = Guid.NewGuid().ToString().ToUpper();
-            if (onEditRecordId != null && onEditRecordId != "" && onEditRecordId != "undefined")
-            {
-                joinRecordId = onEditRecordId;
-            }
-            else
-            {
-                joinRecordId = imageRecordId.ToUpper();
-            }
-
-            //}
-            //else
-            //{
-            //imageRecordId = Guid.NewGuid().ToString();
-            //}
-
-            //if(recordId = null)
-            //{
-
-            //}
-
-
-            // string guid = Guid.NewGuid().ToString();
-            string fileName = System.IO.Path.GetFileNameWithoutExtension(file.FileName).Replace(" ", "");
-            string fileExtension = System.IO.Path.GetExtension(file.FileName);
-            string timeStamp = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff");
-
-            // Generate a unique file name
-            string uniqueFileName = $"{imageRecordId.ToUpper()}_{fileName}_{timeStamp}{fileExtension}";
-
-            string filePath = Path.Combine(uploadFolder, uniqueFileName);
-            // string filePath = Path.Combine(uploadFolder, uniqueFileName);
-            try
-            {
-
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-                {
-                    await connection.OpenAsync();
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_FormRepeterImageData", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-
-                        command.Parameters.Add(new NpgsqlParameter("@Method", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "RepeterUploadFile" });
-
-                        //   command.Parameters.Add(new NpgsqlParameter("@ClientName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "ABCD" });
-
-                        //       command.Parameters.Add(new NpgsqlParameter("@ClientCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "ABCD" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formCode });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "ABCD" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@UploadType", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = uploadType });
-
-                        command.Parameters.Add(new NpgsqlParameter("@RecordIdForTableJoin", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = joinRecordId.ToUpper() });
-
-                        command.Parameters.Add(new NpgsqlParameter("@OnEditRecordId", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = onEditRecordId });
-
-                        command.Parameters.Add(new NpgsqlParameter("@AzureFileName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = uniqueFileName });
-
-                        command.Parameters.Add(new NpgsqlParameter("@OriginalFileName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = file.FileName });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FolderPath", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = uploadFolder });
-
-                        command.Parameters.Add(new NpgsqlParameter("@ContentType", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = file.ContentType });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FileExtenssion", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = fileExtension });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FileSize", NpgsqlTypes.NpgsqlDbType.Bigint) { Value = file.Length });
-
-                        command.Parameters.Add(new NpgsqlParameter("@UploadedBy", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = userEmail });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FileUploadColumnName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = fileUploadColumnName });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FileUploadControlName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = fileUploadControlName });
-
-                        command.Parameters.Add(new NpgsqlParameter("@TextCommentControlName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = textCommentControlName });
-
-                        command.Parameters.Add(new NpgsqlParameter("@TextCommentData", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = textCommentData });
-
-                        Guid guidValue;
-                        command.Parameters.Add(new NpgsqlParameter("@formControlRecordId", NpgsqlTypes.NpgsqlDbType.Varchar)
-                        {
-                            Value = Guid.TryParse(formControlRecordId, out guidValue) ? (object)formControlRecordId : DBNull.Value
-                        });
-
-
-
-                        //command.Parameters.Add(new NpgsqlParameter("@OutputMessage", NpgsqlTypes.NpgsqlDbType.Varchar) { Direction = ParameterDirection.Output });
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-                            dataListUploadStart = _dataConversionHelper.ConvertDataTableToList(ds.Tables[0]);
-                        }
-
-                        dbProcessResult = StringUtilityService.DataListMapDbProcessResult(dataListUploadStart);
-
-                        // imageRecordId = command.Parameters["@OutputMessage"].Value.ToString();
-
-                        await connection.CloseAsync();
-
-                    }
-
-                }
-
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-            }
-
-            try
-            {
-                // Save the file
-                using (var fileStream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(fileStream);
-                }
-
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-            }
-
-
-            try
-            {
-
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-                {
-                    await connection.OpenAsync();
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_FormRepeterImageData", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-
-                        command.Parameters.Add(new NpgsqlParameter("@Method", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "RepeterUploadEnd" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@formControlRecordId", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = dbProcessResult.ResultId });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formCode });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@OutputMessage", NpgsqlTypes.NpgsqlDbType.Varchar) { Direction = ParameterDirection.Output });
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-                            dataListUploadEnd = _dataConversionHelper.ConvertDataTableToList(ds.Tables[0]);
-                        }
-
-                        dbProcessResult = StringUtilityService.DataListMapDbProcessResult(dataListUploadEnd);
-
-                        // imageRecordId = command.Parameters["@OutputMessage"].Value.ToString();
-
-                        await connection.CloseAsync();
-
-                    }
-
-                }
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-            }
-
-
-            // if (uploadType == "Multiple" && counter == 0)
-            // {
-            //     uploadType = "Multiple";
-            //     checkJoinGuid = Guid.Parse(joinRecordId).ToString();
-
-            // }
-            // else
-            //if (uploadType == "Single" && counter == 0)
-            // {
-            //     uploadType = "Single";
-            //     checkJoinGuid = Guid.Parse(joinRecordId).ToString(); ;
-
-            // }
-
-            return dbProcessResult;
-        }
-
-        public async Task<DBProcessResult?> InsertOrUpdateRepeterFormData(string FormCode, string UserEmail, string ParentFormRecordId, string FileUploadColumnName, string FileUploadControlName, string TextCommentControlName, string TextCommentData, string RecordId)
-        {
-            var dbProcessResult = new DBProcessResult();
-            List<Dictionary<string, object>> commentDataUpdate = new List<Dictionary<string, object>>();
-
-            try
-            {
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-                {
-                    await connection.OpenAsync();
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_FormRepeterImageData", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-
-                        command.Parameters.Add(new NpgsqlParameter("@Method", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "UpdateRepeterTextCommentData" });
-
-                        //   command.Parameters.Add(new NpgsqlParameter("@ClientName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "ABCD" });
-
-                        //       command.Parameters.Add(new NpgsqlParameter("@ClientCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "ABCD" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = FormCode });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "ABCD" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@UploadType", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "Single" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@RecordIdForTableJoin", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = ParentFormRecordId.ToUpper() });
-
-                        command.Parameters.Add(new NpgsqlParameter("@formControlRecordId", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = RecordId });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@AzureFileName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = uniqueFileName });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@OrignalFileName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = file.FileName });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@FolderPath", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = this._uploadDirectory });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@ContentType", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = file.ContentType });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@FileExtenssion", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = fileExtension });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@FileSize", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = file.Length });
-
-                        command.Parameters.Add(new NpgsqlParameter("@UploadedBy", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = UserEmail });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FileUploadColumnName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = FileUploadColumnName });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FileUploadControlName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = FileUploadControlName });
-
-                        command.Parameters.Add(new NpgsqlParameter("@TextCommentControlName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = TextCommentControlName });
-
-                        command.Parameters.Add(new NpgsqlParameter("@TextCommentData", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = TextCommentData });
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-                            commentDataUpdate = _dataConversionHelper.ConvertDataTableToList(ds.Tables[0]);
-                        }
-
-                        dbProcessResult = StringUtilityService.DataListMapDbProcessResult(commentDataUpdate);
-
-                        // imageRecordId = command.Parameters["@OutputMessage"].Value.ToString();
-
-                        await connection.CloseAsync();
-
-                    }
-
-                }
-
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-            }
-
-            return dbProcessResult;
-        }
-
-        public async Task<byte[]> RepeterFormImageView(string formCode, string recordId)
-        {
-            string downloadFileName = "";
-
-            List<Dictionary<string, object>> dataList = new List<Dictionary<string, object>>();
-
-            var dbProcessResult = new DBProcessResult();
-
-            if (string.IsNullOrEmpty(recordId))
-            {
-                throw new ArgumentException("File name is not provided.");
-            }
-
-            try
-            {
-
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-                {
-                    await connection.OpenAsync();
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_FormRepeterImageData", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-
-                        command.Parameters.Add(new NpgsqlParameter("@Method", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "RepeterFormImageView" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formCode });
-
-                        command.Parameters.Add(new NpgsqlParameter("@formControlRecordId", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = recordId.ToUpper() });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@OutputMessage", NpgsqlTypes.NpgsqlDbType.Varchar) { Direction = ParameterDirection.Output });
-
-                        // await command.ExecuteNonQueryAsync();
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-
-                            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
-                            {
-                                foreach (DataRow row in ds.Tables[0].Rows)
-                                {
-                                    Dictionary<string, object> rowDict = new Dictionary<string, object>();
-
-                                    foreach (DataColumn column in ds.Tables[0].Columns)
-                                    {
-                                        object value = row[column];
-                                        rowDict[column.ColumnName] = value == DBNull.Value ? null : value;
-                                    }
-
-                                    dataList.Add(rowDict);
-                                }
-                            }
-                        }
-
-                        await connection.CloseAsync();
-
-                        dbProcessResult = StringUtilityService.DataListMapDbProcessResult(dataList);
-
-                        if (dbProcessResult.ResultJson.fileName != null)
-                        {
-                            downloadFileName = dbProcessResult.ResultJson.fileName;
-                        }
-
-                    }
-
-                }
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-            }
-
-            if (downloadFileName != null)
-            {
-                // Define the upload folder (same as the one used in SaveFileAsync)
-                //string uploadFolder = Path.Combine(_webHostEnvironment.ContentRootPath, "UploadedFiles");
-                string uploadFolder = GetUploadFolderPath();
-                downloadFileName = System.IO.Path.Combine(uploadFolder, downloadFileName);
-
-            }
-
-            // Check if the file exists
-            if (!System.IO.File.Exists(downloadFileName))
-            {
-                throw new FileNotFoundException("File not found.");
-            }
-
-            // Read the file and return as a byte array
-            var memoryStream = new MemoryStream();
-            using (var fileStream = new FileStream(downloadFileName, FileMode.Open, FileAccess.Read))
-            {
-                await fileStream.CopyToAsync(memoryStream);
-            }
-
-            return memoryStream.ToArray();
-        }
-
-
-        public async Task<List<Dictionary<string, object>>> LoadAllRepeterFileList(string formCode, string editModeRecordId)
-        {
-            try
-            {
-                List<Dictionary<string, object>> dataList = new List<Dictionary<string, object>>();
-
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-                {
-                    await connection.OpenAsync();
-
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_FormRepeterImageData", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-
-                        command.Parameters.Add(new NpgsqlParameter("@Method", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "GetListOfAllRepeterFileListUsingFormCode" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formCode });
-
-                        command.Parameters.Add(new NpgsqlParameter("@RecordIdForTableJoin", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = editModeRecordId.ToUpper() });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@FileUploadColumnName", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = fileUploadColumnName });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@OutputMessage", NpgsqlTypes.NpgsqlDbType.Varchar) { Direction = ParameterDirection.Output });
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-
-                            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
-                            {
-                                foreach (DataRow row in ds.Tables[0].Rows)
-                                {
-                                    Dictionary<string, object> rowDict = new Dictionary<string, object>();
-
-                                    foreach (DataColumn column in ds.Tables[0].Columns)
-                                    {
-                                        object value = row[column];
-                                        rowDict[column.ColumnName] = value == DBNull.Value ? null : value;
-                                    }
-
-                                    dataList.Add(rowDict);
-                                }
-                            }
-                        }
-                    }
-
-                    await connection.CloseAsync();
-
-                    // var apiResult = new { apidata = dataList };
-
-                    return dataList;
-                }
-            }
-            catch
-            {
-                return null;
-            }
-        }
-
-
-        public async Task<object> DeleteRepeterControlPhoto(string formCode, string recordId)
-        {
-            try
-            {
-                List<Dictionary<string, object>> dataList = new List<Dictionary<string, object>>();
-
-                var dbProcessResult = new DBProcessResult();
-
-                using (NpgsqlConnection connection = new NpgsqlConnection(_connectionString))
-                {
-                    await connection.OpenAsync();
-
-                    using (NpgsqlCommand command = new NpgsqlCommand("SP_FormRepeterImageData", connection))
-                    {
-                        command.CommandType = CommandType.StoredProcedure;
-
-                        command.Parameters.Add(new NpgsqlParameter("@Method", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = "DeleteUsingRecordId" });
-
-                        command.Parameters.Add(new NpgsqlParameter("@formControlRecordId", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = recordId });
-
-                        command.Parameters.Add(new NpgsqlParameter("@FormCode", NpgsqlTypes.NpgsqlDbType.Varchar) { Value = formCode });
-
-                        //command.Parameters.Add(new NpgsqlParameter("@OutputMessage", NpgsqlTypes.NpgsqlDbType.Varchar) { Direction = ParameterDirection.Output });
-
-                        //await command.ExecuteNonQueryAsync();
-
-                        //string jsonDataOutput = command.Parameters["@OutputMessage"].Value.ToString();
-
-
-                        using (NpgsqlDataAdapter da = new NpgsqlDataAdapter(command))
-                        {
-                            DataSet ds = new DataSet();
-                            da.Fill(ds);
-
-                            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
-                            {
-                                foreach (DataRow row in ds.Tables[0].Rows)
-                                {
-                                    Dictionary<string, object> rowDict = new Dictionary<string, object>();
-
-                                    foreach (DataColumn column in ds.Tables[0].Columns)
-                                    {
-                                        object value = row[column];
-                                        rowDict[column.ColumnName] = value == DBNull.Value ? null : value;
-                                    }
-
-                                    dataList.Add(rowDict);
-                                }
-                            }
-                        }
-
-                        await connection.CloseAsync();
-
-                        dbProcessResult = StringUtilityService.DataListMapDbProcessResult(dataList);
-
-                        string message = dbProcessResult.ResultJson.message;
-
-                        string deletedFileName = dbProcessResult.ResultJson.deletedFileName;
-
-                        await connection.CloseAsync();
-
-                        if (message.Equals("File deleted successfully"))
-                        {
-                            // Attempt to delete the file from the file system
-                            // Get the file name from the database if needed, or assume recordId is the file name
-                            string filePath = System.IO.Path.Combine(this._uploadDirectory, deletedFileName);
-                            if (File.Exists(filePath))
-                            {
-                                try
-                                {
-                                    File.Delete(filePath);
-                                }
-                                catch (Exception ex)
-                                {
-                                    // Optionally log the error, but still return DB success
-                                    Console.WriteLine($"File deletion error: {ex.Message}");
-                                }
-                            }
-                        }
-
-                        //var apiResult = new { apidata = message };
-
-                        //if (jsonDataOutput != null && jsonDataOutput != "")
-                        //{
-                        return dbProcessResult;
-                        //}
-                        //else
-                        //{
-                        //    return "File Not Deleted";
-                        //}
-                    }
-                }
-            }
-            catch (ArgumentException ex)
-            {
-                return ex.Message;
-            }
-            catch (Exception ex)
-            {
-                return $"Internal server error: {ex.Message}";
             }
         }
 

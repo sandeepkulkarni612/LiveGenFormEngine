@@ -21,6 +21,9 @@ namespace LiveGenFormEngineServer.Models
         public string? QRCode { get; set; }
         public string? QrSecrateKey { get; set; }
         public string? SecretToken { get; set; }
+        public string? DeviceType { get; set; }        
+        public string? DeviceId { get; set; }
+        public string? DeviceToken { get; set; }
 
     }
 
