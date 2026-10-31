@@ -4,9 +4,12 @@
 *.suo
 *.cache
 
-# Build folders
-bin/
-obj/
+# .NET build output
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio
+.vs/
 
 # Logs
 *.log
