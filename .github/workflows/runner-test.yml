@@ -8,22 +8,51 @@ on:
 
 jobs:
   test:
+    name: Test LiveGen Ubuntu Runner
     runs-on: [self-hosted, linux, x64]
 
     steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
       - name: Check Runner
         run: |
+          echo "=================================="
           echo "LiveGen GitHub Runner Started"
           echo "Environment: DEV"
+          echo "=================================="
+          echo "Hostname:"
           hostname
+          echo "User:"
           whoami
+          echo "Working Directory:"
           pwd
 
       - name: Check .NET
-        run: dotnet --version
+        run: |
+          if command -v dotnet >/dev/null 2>&1; then
+            dotnet --version
+          else
+            echo ".NET SDK/runtime command not found in PATH"
+            exit 1
+          fi
 
-      - name: Check Node
-        run: node --version
+      - name: Check Node.js
+        run: |
+          if command -v node >/dev/null 2>&1; then
+            node --version
+            npm --version
+          else
+            echo "Node.js not found in PATH"
+            exit 1
+          fi
 
       - name: Check Nginx
-        run: nginx -v
+        run: |
+          if command -v nginx >/dev/null 2>&1; then
+            nginx -v
+          else
+            echo "Nginx not found in PATH"
+            exit 1
+          fi
+
