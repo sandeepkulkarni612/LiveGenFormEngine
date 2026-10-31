@@ -1,30 +1,27 @@
 # Visual Studio
 .vs/
+.vscode/
 *.user
 *.suo
 *.cache
 
-# Build folders
-bin/
-obj/
+# .NET
+[Bb]in/
+[Oo]bj/
+
+# Generated build artifacts
+artifacts/
 
 # Logs
 *.log
 
-# Node
+# Angular / Node
 node_modules/
 dist/
 
-# OS files
+# OS
 .DS_Store
 Thumbs.db
 
-node_modules
-.vscode
-dist
-bin
-obj
-.vs
-
-ClientApplicationV3/public/Watch_Demo.mp4
+# Demo videos
 *.mp4

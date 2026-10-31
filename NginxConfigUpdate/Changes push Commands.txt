@@ -1,0 +1,17 @@
+﻿
+git switch LGEF-009
+
+git pull origin LGEF-009
+
+git status
+
+git add .
+
+git commit -m "LGEF-009: Update LiveGen application"
+
+git push origin LGEF-009
+
+git status
+
+
+Go to github and create pr LGEF-009 to DEV
