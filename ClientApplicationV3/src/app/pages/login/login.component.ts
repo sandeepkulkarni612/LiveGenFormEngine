@@ -9,12 +9,13 @@ import { ToastrNotificationService } from '../../services/ToastrNotification.ser
 import { UserProfileStateService } from '../../services/UserProfileState.service';
 import { finalize } from 'rxjs/operators';
 import { RouterModule } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
 
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterModule, MatIconModule],
   template: `
 <div class="flex min-h-screen bg-slate-50">
 
@@ -59,7 +60,16 @@ import { RouterModule } from '@angular/router';
     </div>
 
     <!-- Stats -->
-    <div class="grid grid-cols-3 gap-4 mb-8">
+    <div class="grid grid-cols-2 gap-4 mb-8 sm:grid-cols-2 lg:grid-cols-4">
+
+      <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-center">
+        <div class="text-violet-400 text-2xl font-bold">
+          {{ totalUsers }}
+        </div>
+        <div class="text-xs text-slate-400 mt-1">
+          Users
+        </div>
+      </div>
 
       <div class="bg-white/5 border border-white/10 rounded-xl p-4 text-center">
         <div class="text-cyan-400 text-2xl font-bold">
@@ -175,9 +185,8 @@ import { RouterModule } from '@angular/router';
     <!-- Footer -->
     <div class="mt-10 pt-6 border-t border-white/10">
       <p class="text-xs text-slate-500">
-       © 2026 <strong>LiveGen Technologies</strong>
-          Designed & Developed by <strong>Sandeep Kulkarni</strong>.
-          All Rights Reserved
+        &copy; 2026 <strong> LiveGen </strong> All Rights Reserved
+          Developed by <strong>Sandeep Kulkarni</strong> | <strong> https://livegentechnologies.com</strong>
       </p>
     </div>
 
@@ -204,6 +213,15 @@ import { RouterModule } from '@angular/router';
           Welcome back! Don't have an account?
           <a routerLink="/register" class="text-cyan-600 font-medium hover:underline">Register with OTP</a>
         </p>
+        <div class="mt-3">
+          <button
+            type="button"
+            routerLink="/home"
+            class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 md:text-sm">
+            <mat-icon class="text-cyan-600" style="font-size:16px;width:16px;height:16px;line-height:16px;">arrow_back</mat-icon>
+            Back to Home
+          </button>
+        </div>
       </div>
 
       <!-- Login Mode Tabs -->
@@ -367,9 +385,8 @@ import { RouterModule } from '@angular/router';
             support&#64;livegentechnologies.com
           </a>
         </div>
-        <p class="text-center text-xs text-slate-400 mt-2">© 2026 <strong>LiveGen Technologies</strong>
-          Designed & Developed by <strong>Sandeep Kulkarni</strong>.
-          All Rights Reserved</p>
+        <p class="text-center text-xs text-slate-400 mt-2"> &copy; 2026 <strong> LiveGen </strong> All Rights Reserved
+          Developed by <strong>Sandeep Kulkarni</strong> | <strong> https://livegentechnologies.com</strong>
       </div>
 
     </div>
@@ -386,6 +403,7 @@ export class LoginComponent implements OnInit {
   processProgressBar: boolean = false;
   totalForms: string = '--';
   totalRecords: string = '--';
+  totalUsers: string = '--';
   private returnUrl: string = '/dashboard';
 
   constructor(
@@ -434,12 +452,18 @@ export class LoginComponent implements OnInit {
   }
 
   private loadPublicStats(): void {
-    this.http.get<{ formCount: number; recordCount: number }>(
+    this.http.get<{ formCount: number; recordCount: number; userCount: number }>(
       `${this.envService.siteUrl}/api/PublicStats/GetStats`
     ).subscribe({
       next: (data) => {
         this.totalForms = this.formatCount(data.formCount);
         this.totalRecords = this.formatCount(data.recordCount);
+        if (typeof data.userCount === 'number' && Number.isFinite(data.userCount)) {
+          this.totalUsers = this.formatCount(data.userCount);
+        } else {
+          this.totalUsers = '--';
+          console.error('Public stats response did not include a valid userCount.');
+        }
         this.cdr.detectChanges();
       },
       error: () => { /* keep default '--' on failure */ }
@@ -513,6 +537,7 @@ export class LoginComponent implements OnInit {
               localStorage.setItem('userRoleName', res.apiData.roleName ?? '');
               localStorage.setItem('userSchemaName', res.apiData.userSchemaName ?? '');
               localStorage.setItem('tenantCode', res.apiData.tenantCode ?? '');
+              localStorage.setItem('loginTimeZone', Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
               // Clear stale profile state from any previous session
               this.profileState.setPhoto(null);
               this.profileState.setName('');
@@ -627,7 +652,7 @@ export class LoginComponent implements OnInit {
                   this.resendButton = true;
                 }, 5000);
               } else {
-                // first send — show resend after 5s
+                // first send - show resend after 5s
                 this.resendButton = false;
                 setTimeout(() => {
                   this.resendButton = true;
@@ -637,8 +662,8 @@ export class LoginComponent implements OnInit {
             } else {
               this.toastrNotificationService.showError(data.apiData.ResultMessage.toString());
             }
-            // alert(data.apidata);
-            // console.log('Data saved successfully:', data.apidata);
+            // alert(data.apiData);
+            // console.log('Data saved successfully:', data.apiData);
           } catch (e) {
             console.log('Error processing response:', e);
           }
@@ -661,11 +686,11 @@ export class LoginComponent implements OnInit {
       .subscribe({
         next: (data: any) => {
           try {
-            if (data.apidata.toString().includes('Delivered')) {
+            if (data.apiData.toString().includes('Delivered')) {
               //this.stopEmailChecker = false;
-              //var popupMessage = data.apidata.toString();
+              //var popupMessage = data.apiData.toString();
               //var messageHeader = popupMessage.substring(0, popupMessage.lastIndexOf(':') - 1);
-              //  var message = data.apidata.toString();
+              //  var message = data.apiData.toString();
               //  this.toasterService.showSuccess(message, "Success");
               // this.resendButton = true;
 
@@ -684,9 +709,9 @@ export class LoginComponent implements OnInit {
               // }
 
             } else {
-              // var popupMessage = data.apidata.toString();
+              // var popupMessage = data.apiData.toString();
               // var messageHeader = popupMessage.substring(0, popupMessage.lastIndexOf(':') - 1);
-              var message = data.apidata.toString();
+              var message = data.apiData.toString();
               if (message.includes('Invalid Email Address')) {
                 this.toastrNotificationService.showError(message, "Error");
               }
@@ -694,8 +719,8 @@ export class LoginComponent implements OnInit {
               // this.toasterService.showError(this.popupMessage, "Error");
               //this.isPopupVisible = true;
             }
-            // alert(data.apidata);
-            // console.log('Data saved successfully:', data.apidata);
+            // alert(data.apiData);
+            // console.log('Data saved successfully:', data.apiData);
           } catch (e) {
             console.log('Error processing response:', e);
           }

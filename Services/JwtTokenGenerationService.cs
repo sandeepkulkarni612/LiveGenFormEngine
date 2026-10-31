@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Utilities;
 using LiveGenFormEngineServer.UtilityHelper;
 using Microsoft.Extensions.Configuration;
@@ -77,7 +77,7 @@ namespace LiveGenFormEngineServer.Services
                 //// The claims represent user identity inside the token
                 //var claims = new[]
                 //{
-                //    // "sub" (Subject) — unique GUID for the user
+                //    // "sub" (Subject)  unique GUID for the user
                 //    new Claim(JwtRegisteredClaimNames.Sub, userId),
 
                 //    // Standard JWT claim for user email
@@ -152,7 +152,7 @@ namespace LiveGenFormEngineServer.Services
                 string audience = _appSettingUtilityService.GetJwtAudience();
                 int sessionTime = _appSettingUtilityService.GetSessionTimeInMinute();
 
-                // ✅ Create claims (fixed commas and valid claim types)
+                //  Create claims (fixed commas and valid claim types)
                 var claims = new[]
                 {
                     new Claim(ClaimTypes.Name, userName),
@@ -161,7 +161,7 @@ namespace LiveGenFormEngineServer.Services
                     new Claim("ExpiryDate", expiryDate.ToString("yyyy-MM-dd"))
                 };
 
-                // ✅ Generate signing credentials
+                //  Generate signing credentials
                 var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
                 var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
@@ -175,7 +175,7 @@ namespace LiveGenFormEngineServer.Services
                     signingCredentials: creds
                 );
 
-                // ✅ Write and return JWT token
+                //  Write and return JWT token
                 var tokenHandler = new JwtSecurityTokenHandler();
                 return tokenHandler.WriteToken(token);
             }
@@ -283,7 +283,7 @@ namespace LiveGenFormEngineServer.Services
                 string issuer = appSettingUtilityService.GetJwtIssuer();
                 string audience = appSettingUtilityService.GetJwtAudience();
 
-                // ✅ Setup token validation parameters
+                //  Setup token validation parameters
                 var tokenHandler = new JwtSecurityTokenHandler();
                 var key = Encoding.UTF8.GetBytes(secretKey);
 
@@ -299,10 +299,10 @@ namespace LiveGenFormEngineServer.Services
                     ClockSkew = TimeSpan.Zero
                 };
 
-                // ✅ Validate and decode token
+                //  Validate and decode token
                 var principal = tokenHandler.ValidateToken(token, validationParameters, out SecurityToken validatedToken);
 
-                // ✅ Extract claims
+                //  Extract claims
                 var claims = principal.Claims.ToDictionary(c => c.Type, c => c.Value);
 
                 return new Dictionary<string, string>

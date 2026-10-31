@@ -60,9 +60,9 @@ export class RecordViewComponent implements OnChanges {
   @Input() formDesignCSS: any = null;
   /** Lowercase column names that are file-upload type */
   @Input() fileUploadColumnNames: string[] = [];
-  /** Maps lowercase col name → schema type ('photowithcomment', 'documentwithexpiration', etc.) */
+  /** Maps lowercase col name  schema type ('photowithcomment', 'documentwithexpiration', etc.) */
   @Input() fileUploadTypeMap: { [col: string]: string } = {};
-  /** Maps lowercase col name → fetched file items */
+  /** Maps lowercase col name  fetched file items */
   @Input() fileLinksData: { [colLower: string]: FileItem[] } = {};
   /** Lowercase column names that are matrix type */
   @Input() matrixColumnNames: string[] = [];
@@ -318,7 +318,7 @@ export class RecordViewComponent implements OnChanges {
     return nestedKeys;
   }
 
-  /** Rebuilds only regular + file fields. Safe to call when fileLinksData updates — does NOT touch matrixFields. */
+  /** Rebuilds only regular + file fields. Safe to call when fileLinksData updates - does NOT touch matrixFields. */
   private buildNonMatrixFields(): void {
     if (!this.record) { this.regularFields = []; this.nestedFields = []; this.fileFields = []; this.signatureFields = []; return; }
     const runtimeNestedFieldKeys = this.getRuntimeNestedFieldKeys(this.record);
@@ -403,7 +403,7 @@ export class RecordViewComponent implements OnChanges {
     return !this.isNestedValue(value);
   }
 
-  /** Rebuilds only matrix fields. Only called when record / matrix config changes — NOT on file link updates. */
+  /** Rebuilds only matrix fields. Only called when record / matrix config changes - NOT on file link updates. */
   private buildMatrixFields(): void {
     if (!this.record) { this.matrixFields = []; return; }
     const allKeys = Object.keys(this.record).filter(k => !this.isSystemField(k) && this.isMatrix(k));
@@ -451,7 +451,7 @@ export class RecordViewComponent implements OnChanges {
     return key.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b\w/g, c => c.toUpperCase());
   }
 
-  // ── Schema type helpers ──────────────────────────────────────
+  //    Schema type helpers                                       
   isExpiryType(schemaType: string): boolean {
     return schemaType === 'documentwithexpiration' || schemaType === 'documentwithexpirationandremarknote';
   }
@@ -465,7 +465,7 @@ export class RecordViewComponent implements OnChanges {
   }
 
   formatDate(dateStr: string): string {
-    if (!dateStr || dateStr === 'undefined' || dateStr === 'null') return '—';
+    if (!dateStr || dateStr === 'undefined' || dateStr === 'null') return '-';
     try {
       const d = new Date(dateStr);
       if (isNaN(d.getTime())) return dateStr;
@@ -473,7 +473,7 @@ export class RecordViewComponent implements OnChanges {
     } catch { return dateStr; }
   }
 
-  // ── Getters ──────────────────────────────────────────────────
+  //    Getters                                                   
   get hasMatrixTab(): boolean {
     return this.matrixFields.length > 0;
   }
@@ -482,9 +482,9 @@ export class RecordViewComponent implements OnChanges {
     return this.regularFields.length + this.nestedFields.length + this.fileFields.length + this.signatureFields.length;
   }
 
-  // ── Value helpers ────────────────────────────────────────────
+  //    Value helpers                                             
   formatValue(value: any): string {
-    if (value === null || value === undefined || value === '') return '—';
+    if (value === null || value === undefined || value === '') return '-';
     if (typeof value === 'boolean') return value ? 'Yes' : 'No';
     if (typeof value === 'string') {
       const formattedTemporal = this.formatTemporalValue(value);
@@ -558,7 +558,7 @@ export class RecordViewComponent implements OnChanges {
     if (value === null || value === undefined) return '';
     if (typeof value === 'string') {
       const normalized = value.trim();
-      if (!normalized || normalized === '—' || normalized === 'â€”') return '';
+      if (!normalized || normalized === '-' || normalized === '-') return '';
       return normalized;
     }
     return String(value);
@@ -574,7 +574,7 @@ export class RecordViewComponent implements OnChanges {
     return value.startsWith('http://') || value.startsWith('https://');
   }
 
-  /** Derives the ViewFile URL from a DownloadFile URL (inline Content-Disposition — browser preview). */
+  /** Derives the ViewFile URL from a DownloadFile URL (inline Content-Disposition - browser preview). */
   getViewLink(downloadLink: string): string {
     return downloadLink.replace('/DownloadFile/', '/ViewFile/');
   }
@@ -584,7 +584,7 @@ export class RecordViewComponent implements OnChanges {
     navigator.clipboard.writeText(link).catch(() => {});
   }
 
-  /** trackBy for matrix *ngFor — prevents DOM recreation (and scroll reset) when array is rebuilt */
+  /** trackBy for matrix *ngFor - prevents DOM recreation (and scroll reset) when array is rebuilt */
   trackByKey(_index: number, item: MatrixViewField): string {
     return item.key;
   }
@@ -597,3 +597,4 @@ export class RecordViewComponent implements OnChanges {
     this.closed.emit();
   }
 }
+

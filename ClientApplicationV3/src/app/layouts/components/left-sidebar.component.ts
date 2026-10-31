@@ -21,6 +21,7 @@ import { FormCSSService } from '../../services/FormCSS.service';
 //import { customerFormSchema2 } from '../../jsonforms/fieldserviceform2';
 import { CommonDataUpdateService } from '../../services/CommonDataUpdate.service';
 import { RoleService } from '../../services/Role.service';
+import { normalizeRoleFormCode } from '../../pages/settings/role-management/role-management.models';
 
 
 
@@ -32,7 +33,8 @@ interface FormItem {
   iconColor: string;
   json?: any;
   group?: string;
-
+  sortOrder?: number;
+  isActive?: boolean;
 }
 
 interface MenuGroup {
@@ -107,10 +109,13 @@ interface MenuGroup {
               <button
                 (click)="selectForm(form)"
                 type="button"
+                [disabled]="form.isActive === false"
                 [class.bg-blue-600]="selectedFormId === form.recordId"
-                [title]="form.name"
-                class="w-full flex justify-center items-center py-2 rounded hover:bg-gray-700 transition cursor-pointer">
-                <mat-icon [ngClass]="getFormIconColor(form)">{{ form.icon }}</mat-icon>
+                [class.opacity-50]="form.isActive === false"
+                [attr.aria-disabled]="form.isActive === false"
+                [title]="form.isActive === false ? form.name + ' (inactive)' : form.name"
+                class="w-full flex justify-center items-center py-2 rounded hover:bg-gray-700 transition cursor-pointer disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                <mat-icon [ngClass]="getFormIconColor(form)">{{ resolveMaterialIcon(form.icon, form) }}</mat-icon>
               </button>
             </div>
           </ng-container>
@@ -143,9 +148,13 @@ interface MenuGroup {
                   *ngFor="let form of group.items"
                   (click)="selectForm(form)"
                   type="button"
+                  [disabled]="form.isActive === false"
                   [class.bg-blue-600]="selectedFormId === form.recordId"
-                  class="w-full text-left pl-6 pr-3 py-2 rounded hover:bg-gray-800 transition flex items-center gap-3 text-sm cursor-pointer">
-                  <mat-icon class="pointer-events-none shrink-0" [ngClass]="getFormIconColor(form)">{{ form.icon }}</mat-icon>
+                  [class.opacity-50]="form.isActive === false"
+                  [attr.aria-disabled]="form.isActive === false"
+                  [title]="form.isActive === false ? form.name + ' (inactive)' : form.name"
+                  class="w-full text-left pl-6 pr-3 py-2 rounded hover:bg-gray-800 transition flex items-center gap-3 text-sm cursor-pointer disabled:cursor-not-allowed disabled:hover:bg-transparent">
+                  <mat-icon class="pointer-events-none shrink-0" [ngClass]="form.isActive === false ? 'text-gray-500' : getFormIconColor(form)">{{ resolveMaterialIcon(form.icon, form) }}</mat-icon>
                   <div class="flex-1 pointer-events-none overflow-hidden">
                     <div class="font-medium truncate">{{ form.name }}</div>
                     <!-- <div class="text-xs text-gray-400 truncate">{{ form.code }}</div> -->
@@ -227,30 +236,6 @@ interface MenuGroup {
 })
 export class LeftSidebarComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
-  private staticCodeBySidebarCode: Record<string, string> = {
-    'DASHBOARD': 'STATIC_DASHBOARD',
-    'CLOUD-DRIVE-001': 'STATIC_CLOUD_DRIVE',
-    'JOB-BOARD-001': 'STATIC_JOB_BOARD',
-    'AI-FORM-BUILDER-001': 'STATIC_FORM_BUILDER',
-    'BULK-UPLOAD-001': 'STATIC_BULK_UPLOAD',
-    'CREATE-FORM-001': 'STATIC_CREATE_FORM',
-    'FORM-SETTING-001': 'STATIC_FORM_SETTING',
-    'GRID-SETTING-001': 'STATIC_GRID_SETTING',
-    'MOBILE-USER-CREATION-001': 'STATIC_MOBILE_USER_CREATION',
-    'PORTAL-USER-CREATION-001': 'STATIC_PORTAL_USER_CREATION',
-    'STICKY-NOTES-001': 'STATIC_STICKY_NOTES',
-    'BRAINSTORM-IDEAS-001': 'STATIC_BRAINSTORM_IDEAS',
-    'LIVE-MEETINGS-001': 'STATIC_LIVE_MEETINGS',
-    'WHITEBOARD-001': 'STATIC_WHITEBOARD',
-    'APPLICATION-HELP-001': 'STATIC_APP_HELP',
-    'KNOWLEDGE-HUB-001': 'STATIC_KNOWLEDGE_HUB',
-    'CALENDAR-EVENT-001': 'STATIC_SCHEDULE_MGR',
-    'ROLE-MGMT-001': 'STATIC_ROLE_MGMT',
-    'USER-ROLE-ASSIGNMENTS-001': 'STATIC_USER_ROLE_ASSIGNMENTS',
-    'ASSIGNED-FORMS-001': 'STATIC_ASSIGNED_FORMS',
-    'FORM-PERMISSION-001': 'STATIC_ASSIGNED_FORMS'
-  };
-
 private defaultForms: FormItem[] = [
   {
     recordId: '101',
@@ -289,6 +274,42 @@ private defaultForms: FormItem[] = [
     group: 'Form Management'
   },
   {
+    recordId: '123',
+    name: 'Sample Forms',
+    code: 'SAMPLE-FORMS-001',
+    icon: 'inventory_2',
+    iconColor: 'text-emerald-300',
+    json: {},
+    group: 'Form Management'
+  },
+  {
+    recordId: '124',
+    name: 'Form Themes',
+    code: 'FORM-CSS-DESIGNER-001',
+    icon: 'palette',
+    iconColor: 'text-violet-300',
+    json: {},
+    group: 'Themes'
+  },
+  {
+    recordId: '125',
+    name: 'Grid Themes',
+    code: 'GRID-THEMES-001',
+    icon: 'table_chart',
+    iconColor: 'text-cyan-300',
+    json: {},
+    group: 'Themes'
+  },
+  {
+    recordId: '126',
+    name: 'Report Style',
+    code: 'REPORT-THEMES-001',
+    icon: 'picture_as_pdf',
+    iconColor: 'text-rose-300',
+    json: {},
+    group: 'Themes'
+  },
+  {
     recordId: '111',
     name: 'Create Form',
     code: 'CREATE-FORM-001',
@@ -314,6 +335,15 @@ private defaultForms: FormItem[] = [
     iconColor: 'text-blue-300',
     json: {},
     group: 'Form Management'
+  },
+  {
+    recordId: '122',
+    name: 'Form Group Management',
+    code: 'DYNAMIC-FORM-GROUPS-001',
+    icon: 'folder_copy',
+    iconColor: 'text-pink-300',
+    json: {},
+    group: 'User & Access Management'
   },
   {
     recordId: '114',
@@ -373,7 +403,7 @@ private defaultForms: FormItem[] = [
     recordId: '119',
     name: 'Whiteboard',
     code: 'WHITEBOARD-001',
-    icon: 'draw',
+    icon: 'brush',
     iconColor: 'text-cyan-300',
     json: {},
     group: 'Document & Storage'
@@ -447,6 +477,21 @@ private defaultForms: FormItem[] = [
     return String(value ?? '').trim().toUpperCase();
   }
 
+  private isStaticMenuCode(code: string): boolean {
+    return this.defaultForms.some(form => this.normalizeCode(form.code) === this.normalizeCode(code));
+  }
+
+  private resolveDynamicGroup(form: any): string {
+    const rawGroup = form?.group ?? form?.groupKey ?? form?.group_key ?? '';
+    const groupName = String(rawGroup ?? '').trim();
+    return groupName || 'General Forms';
+  }
+
+  private normalizeFormActive(value: any): boolean {
+    if (value == null) return true;
+    return value === true || value === 1 || ['true', 't', '1', 'yes'].includes(String(value).trim().toLowerCase());
+  }
+
   private parseFormJsonSafely(formJson: any): any {
     if (!formJson) {
       return null;
@@ -467,7 +512,7 @@ private defaultForms: FormItem[] = [
     }
 
     if (apiFormsData && typeof apiFormsData === 'object') {
-      const candidates = [apiFormsData.apiData, apiFormsData.apidata, apiFormsData.data, apiFormsData.items];
+      const candidates = [apiFormsData.apiData, apiFormsData.data, apiFormsData.items];
       const firstArray = candidates.find((item: any) => Array.isArray(item));
       if (firstArray) {
         return firstArray;
@@ -522,90 +567,102 @@ private defaultForms: FormItem[] = [
         takeUntil(this.destroy$)
       )
       .subscribe((event: any) => {
-        // Extract form code from URL (e.g., /dashboard/forms/FIELD-SVC-001)
-        const urlSegments = event.urlAfterRedirects.split('/').filter((s: string) => s);
-        
-        // Match forms based on route
-        let matchedFormId: string | null = null;
-        
-        if (urlSegments.includes('dashboard') && urlSegments.length === 1) {
-          // Dashboard
-          matchedFormId = '101';
-        } else if (urlSegments.includes('cloud-drive')) {
-          // Cloud Drive
-          matchedFormId = '102';
-        } else if (urlSegments.includes('job-board')) {
-          // Job Board
-          matchedFormId = '103';
-        } else if (urlSegments.includes('sticky-notes')) {
-          // Sticky Notes
-          matchedFormId = '106';
-        } else if (urlSegments.includes('brainstorm-ideas')) {
-          // Brainstorming
-          matchedFormId = '121';
-        } else if (urlSegments.includes('live-meetings')) {
-          // Live Meetings
-          matchedFormId = '120';
-        } else if (urlSegments.includes('whiteboard')) {
-          // Whiteboard
-          matchedFormId = '119';
-        } else if (urlSegments.includes('application-help')) {
-          // Application Help
-          matchedFormId = '108';
-        // } else if (urlSegments.includes('rich-text-articles')) {
-        //   // Knowledge Studio
-        //   matchedFormId = '109';
-        } else if (urlSegments.includes('knowledge-hub')) {
-          // Backward compatibility: old Knowledge Hub route
-          matchedFormId = '109';
-        } else if (urlSegments.includes('bulk-upload')) {
-          // Bulk Upload
-          matchedFormId = '104';
-        } else if (urlSegments.includes('create-form')) {
-          // Create Form
-          matchedFormId = '111';
-        } else if (urlSegments.includes('form-setting')) {
-          // Form Setting
-          matchedFormId = '112';
-        } else if (urlSegments.includes('grid-setting')) {
-          // Grid Setting
-          matchedFormId = '113';
-        } else if (urlSegments.includes('mobile-user-registration')) {
-          // Mobile User Creation
-          matchedFormId = '114';
-        } else if (urlSegments.includes('portal-user-creation')) {
-          // Portal User Creation
-          matchedFormId = '115';
-        } else if (urlSegments.includes('calendar-event-management')) {
-          // Calendar & Event Management
-          matchedFormId = '107';
-        } else if (urlSegments.includes('role-management')) {
-          if (urlSegments.includes('user-role-assignments')) {
-            matchedFormId = '117';
-          } else if (urlSegments.includes('form-permission') || urlSegments.includes('assigned-forms')) {
-            matchedFormId = '118';
-          } else {
-            // Role Management
-            matchedFormId = '110';
-          }
-        } else if (urlSegments.includes('forms') && urlSegments.length > 1) {
-          // Dynamic forms
-          const formIdOrCode = urlSegments[urlSegments.length - 1];
-          const selectedForm = this.forms.find(form =>
-            String(form.recordId) === formIdOrCode ||
-            form.code.toLowerCase() === formIdOrCode.toLowerCase()
-          );
-          if (selectedForm) {
-            matchedFormId = selectedForm.recordId;
-          }
-        } else {
-          // For other routes (settings, etc.), clear the selection
-          matchedFormId = null;
-        }
-        
-        this.selectedFormId = matchedFormId;
-        this.cdr.markForCheck();
+        this.updateSelectedFormFromUrl(event.urlAfterRedirects);
       });
+
+    this.updateSelectedFormFromUrl(this.router.url);
+  }
+
+  private updateSelectedFormFromUrl(url: string): void {
+    const urlSegments = url.split('?')[0].split('/').filter(Boolean);
+    let matchedFormId: string | null = null;
+
+    if (urlSegments.includes('dashboard') && urlSegments.length === 1) {
+      // Dashboard
+      matchedFormId = '101';
+    } else if (urlSegments.includes('cloud-drive')) {
+      // Cloud Drive
+      matchedFormId = '102';
+    } else if (urlSegments.includes('job-board')) {
+      // Job Board
+      matchedFormId = '103';
+    } else if (urlSegments.includes('sticky-notes')) {
+      // Sticky Notes
+      matchedFormId = '106';
+    } else if (urlSegments.includes('brainstorm-ideas')) {
+      // Brainstorming
+      matchedFormId = '121';
+    } else if (urlSegments.includes('live-meetings')) {
+      // Live Meetings
+      matchedFormId = '120';
+    } else if (urlSegments.includes('whiteboard')) {
+      // Whiteboard
+      matchedFormId = '119';
+    } else if (urlSegments.includes('application-help')) {
+      // Application Help
+      matchedFormId = '108';
+    } else if (urlSegments.includes('knowledge-hub')) {
+      // Backward compatibility: old Knowledge Hub route
+      matchedFormId = '109';
+    } else if (urlSegments.includes('bulk-upload')) {
+      // Bulk Upload
+      matchedFormId = '104';
+    } else if (urlSegments.includes('ai-form-builder')) {
+      // AI Form Builder
+      matchedFormId = '105';
+    } else if (urlSegments.includes('sample-forms')) {
+      // Sample Forms
+      matchedFormId = '123';
+    } else if (urlSegments.includes('form-css-designer')) {
+      // Form Themes
+      matchedFormId = '124';
+    } else if (urlSegments.includes('grid-theams')) {
+      // Grid Themes
+      matchedFormId = '125';
+    } else if (urlSegments.includes('create-form')) {
+      // Create Form
+      matchedFormId = '111';
+    } else if (urlSegments.includes('form-setting')) {
+      // Form Setting
+      matchedFormId = '112';
+    } else if (urlSegments.includes('grid-setting')) {
+      // Grid Setting
+      matchedFormId = '113';
+    } else if (urlSegments.includes('form-group-management')) {
+      // Dynamic form group management
+      matchedFormId = '122';
+    } else if (urlSegments.includes('mobile-user-registration')) {
+      // Mobile User Creation
+      matchedFormId = '114';
+    } else if (urlSegments.includes('portal-user-creation')) {
+      // Portal User Creation
+      matchedFormId = '115';
+    } else if (urlSegments.includes('calendar-event-management')) {
+      // Calendar & Event Management
+      matchedFormId = '107';
+    } else if (urlSegments.includes('role-management')) {
+      if (urlSegments.includes('user-role-assignments')) {
+        // User Role Assignments
+        matchedFormId = '117';
+      } else if (urlSegments.includes('form-permission') || urlSegments.includes('assigned-forms')) {
+        // Form Permission
+        matchedFormId = '118';
+      } else {
+        // Role Management
+        matchedFormId = '110';
+      }
+    } else if (urlSegments.includes('forms') && urlSegments.length > 1) {
+      // Dynamic forms
+      const formIdOrCode = urlSegments[urlSegments.length - 1];
+      const selectedForm = this.forms.find(form =>
+        String(form.recordId) === formIdOrCode ||
+        form.code.toLowerCase() === formIdOrCode.toLowerCase()
+      );
+      matchedFormId = selectedForm?.recordId ?? null;
+    }
+
+    this.selectedFormId = matchedFormId;
+    this.cdr.markForCheck();
   }
 
   async loadForms() {
@@ -623,11 +680,15 @@ private defaultForms: FormItem[] = [
         this.forms = normalizedForms.map((form: any, index: number) => ({
           name: form.clientFormName || 'Unnamed Form',
           code: form.formCode || 'UNKNOWN',
-          icon: form.formIcon || this.getDefaultIcon(form),
-          iconColor: form.IconColor || this.getIconColor(form),
+          icon: this.resolveMaterialIcon(form.formIcon, form),
+          iconColor: form.IconColor || this.getIconColor(this.resolveMaterialIcon(form.formIcon, form)),
           json: this.parseFormJsonSafely(form.formJson),
           recordId: String(form.recordId || form.id || `dynamic-${index + 1}`),
-          group: 'Forms'
+          group: this.resolveDynamicGroup(form),
+          isActive: this.normalizeFormActive(form.formActive),
+          sortOrder: form.sortorder == null || form.sortorder === ''
+            ? Number.MAX_SAFE_INTEGER
+            : Number(form.sortorder)
         }));
 
 
@@ -640,12 +701,15 @@ private defaultForms: FormItem[] = [
       // Prepend default nav items (Dashboard, Cloud Drive, etc.) then API forms
       const defaultCodes = new Set(this.defaultForms.map(form => form.code.toLowerCase()));
       const dynamicOnlyForms = this.forms.filter(form => !defaultCodes.has(form.code.toLowerCase()));
-      const mergedForms = [...this.defaultForms, ...dynamicOnlyForms];
+      const hiddenMenuCodes = new Set(['FORM-SETTING-001', 'GRID-SETTING-001']);
+      const mergedForms = [...this.defaultForms, ...dynamicOnlyForms]
+        .filter(form => !hiddenMenuCodes.has(this.normalizeCode(form.code)));
 
       // Apply role-based access so users only see permitted static pages and dynamic forms.
       this.forms = await this.applyRoleAccessFilter(mergedForms);
 
       this.filterForms();
+      this.updateSelectedFormFromUrl(this.router.url);
      
       console.log('Final forms list after loading:', this.forms);
       this.isLoading = false;
@@ -656,6 +720,7 @@ private defaultForms: FormItem[] = [
       this.errorMessage = 'Failed to load forms from API. Using default forms.';
       this.forms = [...this.defaultForms];
       this.filteredForms = [...this.defaultForms];
+      this.updateSelectedFormFromUrl(this.router.url);
       this.isLoading = false;
       this.cdr.detectChanges();
     }
@@ -674,7 +739,7 @@ private defaultForms: FormItem[] = [
       const accessRows = await this.roleService.getFormAccess(roleId);
       const allowedCodes = new Set(
         (accessRows || [])
-          .map((row: any) => this.normalizeCode(row?.formCode))
+          .map((row: any) => normalizeRoleFormCode(row?.formCode))
           .filter((code: string) => !!code)
       );
 
@@ -682,14 +747,12 @@ private defaultForms: FormItem[] = [
         const formCode = this.normalizeCode(form.code);
 
         if (formCode === 'ROLE-MGMT-001') {
-          return allowedCodes.has('STATIC_ROLE_MGMT')
-            || allowedCodes.has('STATIC_ROLE_DEFINITIONS')
-            || allowedCodes.has('STATIC_USER_ROLE_ASSIGNMENTS')
-            || allowedCodes.has('STATIC_ASSIGNED_FORMS');
+          return allowedCodes.has('ROLE-MGMT-001')
+            || allowedCodes.has('USER-ROLE-ASSIGNMENTS-001')
+            || allowedCodes.has('FORM-PERMISSION-001');
         }
 
-        const staticCode = this.staticCodeBySidebarCode[formCode];
-        return staticCode ? allowedCodes.has(this.normalizeCode(staticCode)) : allowedCodes.has(formCode);
+        return allowedCodes.has(normalizeRoleFormCode(formCode));
       });
     } catch (error) {
       console.error('Failed to apply role-based sidebar filtering:', error);
@@ -713,6 +776,7 @@ getIconColor(icon: string): string {
     lightbulb: 'text-yellow-300',
     video_call: 'text-sky-300',
     draw: 'text-cyan-300',
+    brush: 'text-cyan-300',
 
     // Recruitment
     work: 'text-amber-400',
@@ -753,7 +817,37 @@ getIconColor(icon: string): string {
 }
 
   getFormIconColor(form: FormItem): string {
-    return form.iconColor || this.getIconColor(form.icon);
+    return form.iconColor || this.getIconColor(this.resolveMaterialIcon(form.icon, form));
+  }
+
+  resolveMaterialIcon(rawIcon: any, form?: any): string {
+    const value = String(rawIcon ?? '').trim();
+    if (!value) return this.getDefaultIcon(form || {});
+
+    if (/^[a-z0-9_]+$/i.test(value)) return value;
+
+    const lowered = value.toLowerCase();
+    const map: { [key: string]: string } = {
+      'fa-eye': 'visibility',
+      'fa-edit': 'edit',
+      'fa-share-alt': 'share',
+      'fa-share-nodes': 'share',
+      'fa-qrcode': 'qr_code',
+      'fa-envelope': 'mail',
+      'fa-copy': 'content_copy',
+      'fa-trash': 'delete',
+      'fa-file-pdf': 'picture_as_pdf',
+      'fa-file-excel': 'table_chart',
+      'fa-file-word': 'description',
+      'fa-file-image': 'image',
+      'fa-mobile': 'phone_android'
+    };
+
+    for (const key of Object.keys(map)) {
+      if (lowered.includes(key)) return map[key];
+    }
+
+    return this.getDefaultIcon(form || {});
   }
 
   private getDefaultIcon(form: any): string {
@@ -801,6 +895,7 @@ getIconColor(icon: string): string {
     const groupOrder = [
       'Navigation',
       'Form Management',
+      'Themes',
       'Document & Storage',
       'User & Access Management',
       'Planning & Scheduling',
@@ -810,6 +905,7 @@ getIconColor(icon: string): string {
     const groupIcons: Record<string, string> = {
       'Navigation': 'explore',
       'Form Management': 'description',
+      'Themes': 'palette',
       'Document & Storage': 'folder',
       'User & Access Management': 'manage_accounts',
       'Planning & Scheduling': 'event',
@@ -817,11 +913,15 @@ getIconColor(icon: string): string {
       'Help & Knowledge': 'help_center'
     };
 
-    const groupMap = new Map<string, FormItem[]>();
+    const groupMap = new Map<string, { name: string; items: FormItem[]; isStatic: boolean }>();
     for (const form of this.filteredForms) {
-      const key = form.group || 'Forms';
-      if (!groupMap.has(key)) groupMap.set(key, []);
-      groupMap.get(key)!.push(form);
+      const isStatic = this.isStaticMenuCode(form.code);
+      const name = isStatic ? (form.group || 'Forms') : (form.group || 'General Forms');
+      const normalizedName = isStatic ? name : name.trim().replace(/\s+/g, ' ');
+      const key = isStatic ? `static:${name}` : `dynamic:${normalizedName.toLocaleLowerCase()}`;
+      const group = groupMap.get(key) ?? { name: normalizedName, items: [], isStatic };
+      group.items.push(form);
+      groupMap.set(key, group);
     }
 
     // Preserve expand state across rebuilds
@@ -829,8 +929,9 @@ getIconColor(icon: string): string {
 
     const ordered: MenuGroup[] = [];
     for (const name of groupOrder) {
-      if (groupMap.has(name)) {
-        const groupItems = [...groupMap.get(name)!];
+      const key = `static:${name}`;
+      if (groupMap.has(key)) {
+        const groupItems = [...groupMap.get(key)!.items];
         if (name === 'Form Management') {
           groupItems.sort((a, b) => {
             const orderDiff = this.getFormManagementSortOrder(a.code) - this.getFormManagementSortOrder(b.code);
@@ -845,15 +946,19 @@ getIconColor(icon: string): string {
           isExpanded: prevState.has(name) ? prevState.get(name)! : true,
           items: groupItems
         });
-        groupMap.delete(name);
+        groupMap.delete(key);
       }
     }
     // Any remaining unknown groups
-    for (const [name, items] of groupMap) {
+    for (const [key, group] of groupMap) {
+      const items = group.isStatic ? group.items : [...group.items].sort((a, b) =>
+        (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) ||
+        a.name.localeCompare(b.name)
+      );
       ordered.push({
-        name,
+        name: group.name,
         icon: 'folder',
-        isExpanded: prevState.has(name) ? prevState.get(name)! : true,
+        isExpanded: prevState.get(group.name) ?? prevState.get(key) ?? true,
         items
       });
     }
@@ -864,10 +969,15 @@ getIconColor(icon: string): string {
     const normalized = this.normalizeCode(code);
     const orderMap: Record<string, number> = {
       'AI-FORM-BUILDER-001': 1,
-      'CREATE-FORM-001': 2,     
+      'CREATE-FORM-001': 2,
       'FORM-SETTING-001': 3,
       'GRID-SETTING-001': 4,
-      'BULK-UPLOAD-001': 5
+      'SAMPLE-FORMS-001': 5,
+      'FORM-CSS-DESIGNER-001': 6,
+      'GRID-THEMES-001': 7,
+      'REPORT-THEMES-001': 8,
+      'DYNAMIC-FORM-GROUPS-001': 9,
+      'BULK-UPLOAD-001': 10
     };
     return orderMap[normalized] ?? 999;
   }
@@ -876,8 +986,8 @@ getIconColor(icon: string): string {
     group.isExpanded = !group.isExpanded;
   }
 
-  selectForm(form: FormItem) {    this.selectedFormId = form.recordId;
-    this.cdr.markForCheck();
+  selectForm(form: FormItem) {
+    if (form.isActive === false) return;
     // Navigate to form view/edit page with form code (child of dashboard)
     if(form.code === 'dashboard') {
       this.router.navigate(['/dashboard']);
@@ -919,6 +1029,22 @@ getIconColor(icon: string): string {
       this.router.navigate(['/dashboard', 'bulk-upload']);
       return;
     }
+    else if(form.code === 'SAMPLE-FORMS-001') {
+      this.router.navigate(['/dashboard', 'sample-forms']);
+      return;
+    }
+    else if(form.code === 'FORM-CSS-DESIGNER-001') {
+      this.router.navigate(['/dashboard', 'form-css-designer']);
+      return;
+    }
+    else if(form.code === 'GRID-THEMES-001') {
+      this.router.navigate(['/dashboard', 'grid-theams']);
+      return;
+    }
+    else if(form.code === 'REPORT-THEMES-001') {
+      this.router.navigate(['/dashboard', 'report-theams']);
+      return;
+    }
     else if(form.code === 'CREATE-FORM-001') {
       this.router.navigate(['/dashboard', 'create-form']);
       return;
@@ -929,6 +1055,10 @@ getIconColor(icon: string): string {
     }
     else if(form.code === 'GRID-SETTING-001') {
       this.router.navigate(['/dashboard', 'grid-setting']);
+      return;
+    }
+    else if(form.code === 'DYNAMIC-FORM-GROUPS-001') {
+      this.router.navigate(['/dashboard', 'form-group-management']);
       return;
     }
     else if(form.code === 'MOBILE-USER-CREATION-001') {

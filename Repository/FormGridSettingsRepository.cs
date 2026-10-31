@@ -47,10 +47,12 @@ namespace LiveGenFormEngineServer.Repositories
         // GET BY Form Code
         public async Task<List<Dictionary<string, object>>> GetFormGridInformationForGridSettingViewRepository(string formCode)
         {
+            //  before_text, after_text, link_replace, letter_replace, , in_grid_view, pipe_name,  true_false_icon_replace
             try
             {
-                string sql = @" SELECT  record_id, grid_position,field_name, grid_label, in_grid_view, pipe_name, 
-                                before_text, after_text, link_replace, letter_replace, true_false_icon_replace
+                string sql = @" SELECT  record_id, grid_position,field_name, grid_label
+                               
+                               
                                 FROM livegen.form_grid_table_info WHERE form_code = @formCode AND is_delete = false order by grid_position asc;";
 
                 var list = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@formCode", formCode));
@@ -70,10 +72,9 @@ namespace LiveGenFormEngineServer.Repositories
         {
             try
             {
-                string[] selectedKeys = { };
+                string[] selectedKeys = { }; // field_name, ,  before_text, after_text, link_replace, letter_replace, true_false_icon_replace
 
-                string sql = @" SELECT grid_position,field_name, grid_label, in_grid_view, pipe_name, 
-                                before_text, after_text, link_replace, letter_replace, true_false_icon_replace 
+                string sql = @" SELECT grid_position, grid_label, in_grid_view, data_type, control_type, pipe_name  
                                 FROM livegen.form_grid_table_info WHERE record_id = @recordId AND is_delete = false;";
 
                 var list = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@recordId", new Guid(recordId)));

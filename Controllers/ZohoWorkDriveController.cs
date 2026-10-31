@@ -1,4 +1,4 @@
-﻿//using Microsoft.AspNetCore.Http;
+//using Microsoft.AspNetCore.Http;
 //using Microsoft.AspNetCore.Mvc;
 //using Newtonsoft.Json.Linq;
 //using System.Net.Http.Headers;
@@ -30,21 +30,21 @@
 
 //            try
 //            {
-//                // ✅ Step 1: Ensure temp folder exists
+//                //  Step 1: Ensure temp folder exists
 //                if (!Directory.Exists(tempFolder))
 //                    Directory.CreateDirectory(tempFolder);
 
-//                // ✅ Step 2: Save file to temp folder
+//                //  Step 2: Save file to temp folder
 //                string tempFilePath = Path.Combine(tempFolder, file.FileName);
 //                using (var stream = new FileStream(tempFilePath, FileMode.Create))
 //                {
 //                    await file.CopyToAsync(stream);
 //                }
 
-//                // ✅ Step 3: Upload to Zoho from temp
+//                //  Step 3: Upload to Zoho from temp
 //                var uploadResult = await UploadFileToZohoFromPath(tempFilePath, accessToken, parentId);
 
-//                // ✅ Step 4 (Optional): Delete temp file after upload
+//                //  Step 4 (Optional): Delete temp file after upload
 //                System.IO.File.Delete(tempFilePath);
 
 //                return Ok(uploadResult);

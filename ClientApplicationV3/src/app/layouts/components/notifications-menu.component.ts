@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { NotificationService, NotificationItem } from '../../services/Notification.service';
+import { FormCSSService } from '../../services/FormCSS.service';
 
 interface DocMeta { docName: string; formName: string; expiryDate: string; daysThreshold: number; }
 interface EmailMeta { emailType: string; toEmail: string; subject: string; }
@@ -146,10 +147,10 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
                 <!-- Other / new_record -->
                 <ng-container *ngIf="!isDocExpiry(n) && !isEmail(n)">
                   <p class="text-xs text-gray-500 mt-0.5 line-clamp-2"
-                     [title]="n.notification_message">{{ n.notification_message }}</p>
+                     [title]="getDisplayMessage(n)">{{ getDisplayMessage(n) }}</p>
                 </ng-container>
 
-                <p class="text-[10px] text-gray-400 mt-1">{{ timeAgo(n.created_date) }}</p>
+                <p class="text-[10px] text-gray-400 mt-1">{{ formatNotificationTime(n.created_date) }}</p>
               </div>
 
               <!-- Action buttons (visible on hover) -->
@@ -172,7 +173,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
 
     </div><!-- /relative -->
 
-    <!-- â”€â”€ Email Detail Popup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+    <!--    Email Detail Popup                                                 -->
     <div *ngIf="showEmailPopup"
       class="fixed inset-0 flex items-center justify-center bg-black/50"
       style="z-index: 9999"
@@ -251,7 +252,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
       </div>
     </div>
 
-    <!-- â”€â”€ Remind-me modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+    <!--    Remind-me modal                                                    -->
     <div *ngIf="remindTarget"
       class="fixed inset-0 flex items-center justify-center bg-black/40"
       style="z-index: 9999"
@@ -288,6 +289,8 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
 
   remindTarget: NotificationItem | null = null;
   remindAtValue = '';
+  private formNameByCode = new Map<string, string>();
+  private userTimeZone = 'UTC';
 
   private subs = new Subscription();
 
@@ -296,11 +299,14 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef,
     private router: Router,
     private sanitizer: DomSanitizer,
-    private notifService: NotificationService
+    private notifService: NotificationService,
+    private formCSSService: FormCSSService
   ) {}
 
   ngOnInit(): void {
     this.notifService.init();
+    this.initUserTimeZone();
+    this.loadFormNameMap();
 
     this.subs.add(
       this.notifService.notifications$.subscribe(list => {
@@ -318,11 +324,125 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
     );
   }
 
+  private async loadFormNameMap(): Promise<void> {
+    try {
+      const forms = await this.formCSSService.GetAllFormList();
+      this.formNameByCode.clear();
+      for (const form of forms || []) {
+        const code = this.normalizeCode(form?.formCode ?? form?.code ?? form?.form_code);
+        const name = this.extractPreferredFormName(form);
+        if (code && name) {
+          this.formNameByCode.set(code, name);
+        }
+      }
+      this.cdr.markForCheck();
+    } catch (error) {
+      console.warn('Unable to preload form names for notifications.', error);
+    }
+  }
+
+  private extractPreferredFormName(form: any): string {
+    const candidates = [
+      form?.clientFormName,
+      form?.formName,
+      form?.title,
+      form?.name
+    ];
+    for (const candidate of candidates) {
+      const value = String(candidate ?? '').trim();
+      if (value) return value;
+    }
+    return '';
+  }
+
+  private normalizeCode(value: any): string {
+    return String(value ?? '').trim().toUpperCase();
+  }
+
+  private initUserTimeZone(): void {
+    const stored = String(
+      localStorage.getItem('loginTimeZone')
+      || localStorage.getItem('userTimeZone')
+      || localStorage.getItem('timeZone')
+      || ''
+    ).trim();
+
+    if (this.isValidTimeZone(stored)) {
+      this.userTimeZone = stored;
+      return;
+    }
+
+    const detected = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    this.userTimeZone = this.isValidTimeZone(detected) ? detected : 'UTC';
+    localStorage.setItem('loginTimeZone', this.userTimeZone);
+  }
+
+  private isValidTimeZone(timeZone: string): boolean {
+    if (!timeZone) return false;
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone }).format(new Date());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private looksLikeFormCode(value: string): boolean {
+    return /^[A-Z0-9]+(?:-[A-Z0-9]+)+$/.test(String(value || '').trim().toUpperCase());
+  }
+
+  private resolveFormDisplayName(rawFormName: any, rawFormCode: any): string {
+    const formName = String(rawFormName ?? '').trim();
+    const formCode = this.normalizeCode(rawFormCode);
+
+    if (formName) {
+      const normalizedName = this.normalizeCode(formName);
+      if (!this.looksLikeFormCode(formName)) {
+        return formName;
+      }
+      const fromNameCode = this.formNameByCode.get(normalizedName);
+      if (fromNameCode) {
+        return fromNameCode;
+      }
+    }
+
+    if (formCode) {
+      const fromCode = this.formNameByCode.get(formCode);
+      if (fromCode) {
+        return fromCode;
+      }
+      return formName || formCode;
+    }
+
+    return formName || 'Unknown';
+  }
+
+  private parseNewRecordMeta(n: NotificationItem): { formName: string; recordId: string } | null {
+    if (n.notification_type !== 'new_record') return null;
+    const msg = String(n.notification_message ?? '');
+    const match = msg.match(/form\s+'([^']+)'\s*\(\s*Record\s*ID:\s*([^)]+)\)/i);
+    if (!match) return null;
+
+    const rawFormToken = String(match[1] ?? '').trim();
+    const recordId = String(match[2] ?? '').trim();
+    const resolvedName = this.resolveFormDisplayName(rawFormToken, n.form_code || rawFormToken);
+
+    return { formName: resolvedName, recordId };
+  }
+
+  getDisplayMessage(n: NotificationItem): string {
+    const newRecord = this.parseNewRecordMeta(n);
+    if (newRecord) {
+      return `A new record was submitted in form '${newRecord.formName}' (Record ID: ${newRecord.recordId}).`;
+    }
+    return String(n.notification_message ?? '');
+  }
+
   ngOnDestroy(): void {
     this.subs.unsubscribe();
   }
 
-  // â”€â”€ menu â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  //    menu                                                                   
 
   toggleMenu(): void {
     this.isOpen = !this.isOpen;
@@ -346,7 +466,7 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  // â”€â”€ notification click â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  //    notification click                                                     
 
   async onNotificationClick(n: NotificationItem): Promise<void> {
     if (!n.notification_is_read) {
@@ -368,7 +488,7 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
     }
   }
 
-  // â”€â”€ email popup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  //    email popup                                                            
 
   async openEmailPopup(emailJobRecordId: string): Promise<void> {
     this.showEmailPopup    = true;
@@ -391,7 +511,7 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
     return this.sanitizer.bypassSecurityTrustHtml(html || '');
   }
 
-  // â”€â”€ actions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  //    actions                                                                
 
   async permanentDelete(id: string): Promise<void> {
     await this.notifService.permanentDelete(id);
@@ -413,7 +533,7 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  // â”€â”€ display helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  //    display helpers                                                        
 
   trackById(_: number, n: NotificationItem): string { return n.record_id; }
 
@@ -439,7 +559,7 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
       if (m?.docName) {
         return {
           docName:       m.docName       || 'Unknown',
-          formName:      m.formName      || n.form_name || 'Unknown',
+          formName:      this.resolveFormDisplayName(m.formName ?? n.form_name, m.formCode ?? n.form_code),
           expiryDate:    m.expiryDate    || '',
           daysThreshold: m.daysThreshold || this.getThresholdDays(n)
         };
@@ -450,7 +570,7 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
     const dateMatch = n.notification_message?.match(/expires on ([^.]+)\./);
     return {
       docName:       docMatch?.[1]         || 'Unknown',
-      formName:      n.form_name            || 'Unknown',
+      formName:      this.resolveFormDisplayName(n.form_name, n.form_code),
       expiryDate:    dateMatch?.[1]?.trim() || '',
       daysThreshold: this.getThresholdDays(n)
     };
@@ -484,7 +604,7 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
       const m = this.parseEmailMeta(n);
       if (m) return `${m.emailType} \u2192 ${m.toEmail}: ${m.subject}`;
     }
-    return `${n.notification_title}: ${n.notification_message}`;
+    return `${n.notification_title}: ${this.getDisplayMessage(n)}`;
   }
 
   rowClass(n: NotificationItem): string {
@@ -511,7 +631,7 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
   iconFor(n: NotificationItem): string {
     if (n.notification_type === 'email_failed')    return '\u274C';
     if (n.notification_type === 'email_delivered') return '\u2705';
-    if (n.notification_type === 'document_expiry_expired') return '\uD83D\uDEAB'; // 🚫 expired
+    if (n.notification_type === 'document_expiry_expired') return '\uD83D\uDEAB'; //  expired
     if (this.isDocExpiry(n)) {
       const days = this.getThresholdDays(n);
       if (days <= 8)  return '\uD83D\uDD34';
@@ -524,13 +644,55 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
 
   timeAgo(dateStr: string): string {
     if (!dateStr) return '';
-    const diff = Date.now() - new Date(dateStr).getTime();
+    const dt = this.parseApiDate(dateStr);
+    if (!dt) return '';
+    const diff = Date.now() - dt.getTime();
     const mins = Math.floor(diff / 60_000);
     if (mins < 1)  return 'Just now';
     if (mins < 60) return `${mins}m ago`;
     const hrs = Math.floor(mins / 60);
     if (hrs  < 24) return `${hrs}h ago`;
     return `${Math.floor(hrs / 24)}d ago`;
+  }
+
+  private parseApiDate(dateStr: string): Date | null {
+    if (!dateStr) return null;
+    const raw = String(dateStr).trim();
+    if (!raw) return null;
+
+    const hasOffset = /Z$|[+-]\d{2}:?\d{2}$/i.test(raw);
+    const normalized = hasOffset ? raw : `${raw}Z`;
+    const parsed = new Date(normalized);
+    if (!isNaN(parsed.getTime())) return parsed;
+
+    const fallback = new Date(raw);
+    return isNaN(fallback.getTime()) ? null : fallback;
+  }
+
+  private formatDateInUserTimeZone(dateStr: string): string {
+    const dt = this.parseApiDate(dateStr);
+    if (!dt) return '';
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: this.userTimeZone,
+        timeZoneName: 'short'
+      }).format(dt);
+    } catch {
+      return dt.toLocaleString();
+    }
+  }
+
+  formatNotificationTime(dateStr: string): string {
+    const relative = this.timeAgo(dateStr);
+    const absolute = this.formatDateInUserTimeZone(dateStr);
+    if (relative && absolute) return `${relative}  ${absolute}`;
+    return relative || absolute;
   }
 }
 

@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Drawing.Charts;
+using DocumentFormat.OpenXml.Drawing.Charts;
 using DocumentFormat.OpenXml.Office.Word;
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
@@ -63,6 +63,20 @@ namespace LiveGenFormEngineServer.Services
         List<Dictionary<string, object>> userDetails = new();
         List<Dictionary<string, object>> clientDetails = new();
         List<Dictionary<string, object>> recordDetails = new();
+        string _reportPageOrientation = "Portrait";
+        string _reportHeaderBackground = "#BDBDBD";
+        string _reportOrganizationNameColor = "#E53935";
+        string _reportHeaderTextColor = "#1976D2";
+        string _reportHeaderContactColor = "#212121";
+        string _reportTitleColor = "#2196F3";
+        string _reportTitleBackground = "#BDBDBD";
+        string _reportContentBackground = "#EEEEEE";
+        string _reportTableHeaderBackground = "#EEEEEE";
+        string _reportTableHeaderTextColor = "#000000";
+        string _reportBorderColor = "#E0E0E0";
+        string _reportBodyTextColor = "#000000";
+        string _reportFooterBackground = "#BDBDBD";
+        string _reportFooterTextColor = "#B71C1C";
 
 
         public PdfGenerationService(SqlConnectionService sqlConnectionService, AppSettingUtilityService appSettingUtilityService, FileUploadService fileUploadService,
@@ -115,6 +129,78 @@ namespace LiveGenFormEngineServer.Services
             }
 
             return string.Empty;
+        }
+
+        private static bool IsMissingRawValue(string value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                   || string.Equals(value, "null", StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(value, "undefined", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static JsonElement? ParseNestedJsonRoot(string jsonRaw)
+        {
+            if (string.IsNullOrWhiteSpace(jsonRaw)) return null;
+
+            try
+            {
+                using var doc = JsonDocument.Parse(jsonRaw);
+                return doc.RootElement.Clone();
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static bool TryGetNestedScalarValue(JsonElement node, string fieldName, out string value)
+        {
+            value = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(fieldName))
+                return false;
+
+            if (node.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var prop in node.EnumerateObject())
+                {
+                    if (string.Equals(prop.Name, fieldName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (prop.Value.ValueKind == JsonValueKind.Null || prop.Value.ValueKind == JsonValueKind.Undefined)
+                            return false;
+
+                        if (prop.Value.ValueKind == JsonValueKind.String)
+                        {
+                            value = prop.Value.GetString() ?? string.Empty;
+                            return true;
+                        }
+
+                        if (prop.Value.ValueKind == JsonValueKind.Number ||
+                            prop.Value.ValueKind == JsonValueKind.True ||
+                            prop.Value.ValueKind == JsonValueKind.False)
+                        {
+                            value = prop.Value.ToString();
+                            return true;
+                        }
+                    }
+                }
+
+                foreach (var prop in node.EnumerateObject())
+                {
+                    if (TryGetNestedScalarValue(prop.Value, fieldName, out value))
+                        return true;
+                }
+            }
+            else if (node.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in node.EnumerateArray())
+                {
+                    if (TryGetNestedScalarValue(item, fieldName, out value))
+                        return true;
+                }
+            }
+
+            return false;
         }
 
         private string ResolveEncryptedUploadedFilePath(string azureFileName, string uploadPathFromRecord)
@@ -519,8 +605,9 @@ namespace LiveGenFormEngineServer.Services
                 {
                     GetAssignedValue(formOperation);
 
+                    await LoadReportStylesAsync();
 
-                    bool isLandscape = false;
+                    bool isLandscape = string.Equals(_reportPageOrientation, "Landscape", StringComparison.OrdinalIgnoreCase);
                     // Ensure DocumentData and pdfFiles are initialized before document generation
                     if (this.documentData == null)
                         this.documentData = new List<Dictionary<string, object>>();
@@ -538,11 +625,11 @@ namespace LiveGenFormEngineServer.Services
 
                             page.Size(isLandscape ? PageSizes.Letter.Landscape() : PageSizes.Letter.Portrait());
 
-                            page.Header().Background(Colors.Grey.Lighten1).PaddingVertical(5).PaddingHorizontal(10).Element(ComposeHeader);
+                            page.Header().Background(GetReportColor(_reportHeaderBackground, "#BDBDBD")).PaddingVertical(5).PaddingHorizontal(10).Element(ComposeHeader);
 
-                            page.Content().Background(Colors.Grey.Lighten3).Element(ComposeMainContent);                                
+                            page.Content().Background(GetReportColor(_reportContentBackground, "#EEEEEE")).Element(ComposeMainContent);
 
-                            page.Footer().Background(Colors.Grey.Lighten1).PaddingVertical(7).PaddingHorizontal(10).Element(ComposeFooter);
+                            page.Footer().Background(GetReportColor(_reportFooterBackground, "#BDBDBD")).PaddingVertical(7).PaddingHorizontal(10).Element(ComposeFooter);
 
                         });
                     });
@@ -645,7 +732,7 @@ namespace LiveGenFormEngineServer.Services
                             }
                         }
 
-                        //await document.ShowInCompanionAsync(12500);
+                       // await document.ShowInCompanionAsync(12500);
 
                         byte[] pdfBytes;
 
@@ -686,6 +773,60 @@ namespace LiveGenFormEngineServer.Services
             }
         }
 
+        private async Task LoadReportStylesAsync()
+        {
+            const string sql = @"
+                SELECT report_page_orientation AS ""ReportPageOrientation"",
+                       report_header_background AS ""ReportHeaderBackground"",
+                       report_organization_name_color AS ""ReportOrganizationNameColor"",
+                       report_header_text_color AS ""ReportHeaderTextColor"",
+                       report_header_contact_color AS ""ReportHeaderContactColor"",
+                       report_title_color AS ""ReportTitleColor"",
+                       report_title_background AS ""ReportTitleBackground"",
+                       report_content_background AS ""ReportContentBackground"",
+                       report_table_header_background AS ""ReportTableHeaderBackground"",
+                       report_table_header_text_color AS ""ReportTableHeaderTextColor"",
+                       report_border_color AS ""ReportBorderColor"",
+                       report_body_text_color AS ""ReportBodyTextColor"",
+                       report_footer_background AS ""ReportFooterBackground"",
+                       report_footer_text_color AS ""ReportFooterTextColor""
+                FROM livegen.form_css
+                WHERE form_code = @formCode
+                LIMIT 1;";
+
+            var rows = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@formCode", _formCode));
+            var row = rows.FirstOrDefault();
+            if (row == null)
+                return;
+
+            var orientation = GetDictStringValue(row, "ReportPageOrientation");
+            _reportPageOrientation = string.Equals(orientation, "Landscape", StringComparison.OrdinalIgnoreCase)
+                ? "Landscape"
+                : "Portrait";
+            _reportHeaderBackground = GetDictStringValue(row, "ReportHeaderBackground");
+            _reportOrganizationNameColor = GetDictStringValue(row, "ReportOrganizationNameColor");
+            _reportHeaderTextColor = GetDictStringValue(row, "ReportHeaderTextColor");
+            _reportHeaderContactColor = GetDictStringValue(row, "ReportHeaderContactColor");
+            _reportTitleColor = GetDictStringValue(row, "ReportTitleColor");
+            _reportTitleBackground = GetDictStringValue(row, "ReportTitleBackground");
+            _reportContentBackground = GetDictStringValue(row, "ReportContentBackground");
+            _reportTableHeaderBackground = GetDictStringValue(row, "ReportTableHeaderBackground");
+            _reportTableHeaderTextColor = GetDictStringValue(row, "ReportTableHeaderTextColor");
+            _reportBorderColor = GetDictStringValue(row, "ReportBorderColor");
+            _reportBodyTextColor = GetDictStringValue(row, "ReportBodyTextColor");
+            _reportFooterBackground = GetDictStringValue(row, "ReportFooterBackground");
+            _reportFooterTextColor = GetDictStringValue(row, "ReportFooterTextColor");
+        }
+
+        private static Color GetReportColor(string value, string fallback)
+        {
+            bool isValidHex = value?.Length == 7
+                && value[0] == '#'
+                && value.AsSpan(1).ToString().All(Uri.IsHexDigit);
+
+            return Color.FromHex(isValidHex ? value : fallback);
+        }
+
         void ComposeHeader(IContainer container)
         {
 
@@ -716,7 +857,7 @@ namespace LiveGenFormEngineServer.Services
                         text.Span(clientDetails[0]["OrganizationName"].ToString())
                             .FontSize(21)
                             .Bold()
-                            .FontColor(Colors.Red.Darken1); // darker blue looks more professional
+                            .FontColor(GetReportColor(_reportOrganizationNameColor, "#E53935"));
                     });
 
                     // Address
@@ -724,7 +865,7 @@ namespace LiveGenFormEngineServer.Services
                     {
                         //text.Span("Address: ").SemiBold().FontColor(Colors.Grey.Darken3);
                         text.Span(clientDetails[0]["OfficeAddress"].ToString())
-                            .FontColor(Colors.Blue.Darken2);
+                            .FontColor(GetReportColor(_reportHeaderTextColor, "#1976D2"));
                     }); 
 
                     // Comapny Details
@@ -733,12 +874,12 @@ namespace LiveGenFormEngineServer.Services
                         row2.RelativeItem().AlignLeft()
                             .Text($"Contact No: " + clientDetails[0]["OfficeContact"].ToString())
                             .SemiBold()
-                            .FontColor(Colors.Grey.Darken4);
+                            .FontColor(GetReportColor(_reportHeaderContactColor, "#212121"));
 
                         row2.RelativeItem().AlignLeft()
                             .Text($"" + clientDetails[0]["SupportMail"].ToString())
                             .SemiBold()
-                            .FontColor(Colors.Grey.Darken4);
+                            .FontColor(GetReportColor(_reportHeaderContactColor, "#212121"));
                     });
 
                     //// Project Name
@@ -777,21 +918,23 @@ namespace LiveGenFormEngineServer.Services
 
         void ComposeFooter(IContainer container)
         {
-            var originalTableName = _pgSqlQueryExecutor.GetSingleColumnValueAsync("FormCss", "FormReportNote", "FormCode", this._formCode).GetAwaiter().GetResult();
+            var formReportNote = _pgSqlQueryExecutor.GetSingleColumnValueAsync("FormCss", "FormReportNote", "FormCode", this._formCode).GetAwaiter().GetResult();
 
             container.Column(column =>
             {
-                // Second row — left info and right page number
+                // Second row  left info and right page number
                 column.Item().Row(row =>
                 {
-                    row.RelativeItem(80).AlignLeft().Text("Note -: " + originalTableName).FontSize(12).FontColor(Colors.Red.Darken4).SemiBold();
+                    row.RelativeItem(80).AlignLeft().Text(formReportNote).FontSize(12)
+                        .FontColor(GetReportColor(_reportFooterTextColor, "#B71C1C")).SemiBold();
 
                     row.RelativeItem(20).AlignRight().PaddingRight(5).Text(text =>
                     {
-                        text.Span("Page ");
-                        text.CurrentPageNumber();
-                        text.Span(" of ");
-                        text.TotalPages();
+                        var footerColor = GetReportColor(_reportFooterTextColor, "#B71C1C");
+                        text.Span("Page ").FontColor(footerColor);
+                        text.CurrentPageNumber().FontColor(footerColor);
+                        text.Span(" of ").FontColor(footerColor);
+                        text.TotalPages().FontColor(footerColor);
                     });
                 });
 
@@ -837,7 +980,7 @@ namespace LiveGenFormEngineServer.Services
         {
             container.Column(column =>
             {
-                // ── Matrix Tables ────────────────────────────────────────────
+                //  Matrix Tables 
                 foreach (var entry in this.matrixData)
                 {
                     var sectionName = entry["SectionName"]?.ToString() ?? "";
@@ -849,7 +992,7 @@ namespace LiveGenFormEngineServer.Services
                     {
 
                         col.Item().PaddingTop(3).PaddingBottom(5).AlignCenter()
-                           .Text($"Matrix Table — {label}")
+                           .Text($"Matrix Table  {label}")
                            .FontSize(19).Bold().Underline();
 
                         col.Item().PaddingVertical(10).PaddingHorizontal(10).Column(tblCol =>
@@ -866,9 +1009,9 @@ namespace LiveGenFormEngineServer.Services
                                     .ToList();
 
                                 int totalCols = matHeaders.Count;
-                                // ≤5 cols → portrait 11pt
-                                // 6-10 cols → landscape (RotateRight) 9pt
-                                // >10 cols → split into batches of 8 cols on portrait pages
+                                // 5 cols  portrait 11pt
+                                // 6-10 cols  landscape (RotateRight) 9pt
+                                // >10 cols  split into batches of 8 cols on portrait pages
                                 const int portraitLimit  = 5;
                                 const int landscapeLimit = 10;
                                 const int batchSize      = 8;
@@ -888,14 +1031,16 @@ namespace LiveGenFormEngineServer.Services
                                         innerTable.Header(hdr =>
                                         {
                                             foreach (var h in matHeaders)
-                                                hdr.Cell().Background(Colors.Blue.Lighten4)
-                                                    .Padding(cellPad).Text(h).FontSize(fontSize).Bold();
+                                                hdr.Cell().Background(GetReportColor(_reportTableHeaderBackground, "#EEEEEE"))
+                                                    .Padding(cellPad).Text(h).FontSize(fontSize).Bold()
+                                                    .FontColor(GetReportColor(_reportTableHeaderTextColor, "#000000"));
                                         });
                                         foreach (var matRow in matRows)
                                             foreach (var cell in matRow)
                                                 innerTable.Cell()
-                                                    .Border(1).BorderColor(Colors.Grey.Lighten2)
-                                                    .Padding(cellPad).Text(cell).FontSize(fontSize);
+                                                    .Border(1).BorderColor(GetReportColor(_reportBorderColor, "#E0E0E0"))
+                                                    .Padding(cellPad).Text(cell).FontSize(fontSize)
+                                                    .FontColor(GetReportColor(_reportBodyTextColor, "#000000"));
                                     };
 
                                     if (isWide)
@@ -905,7 +1050,7 @@ namespace LiveGenFormEngineServer.Services
                                 }
                                 else
                                 {
-                                    // Split wide matrix into column batches — each batch on its own portrait page
+                                    // Split wide matrix into column batches  each batch on its own portrait page
                                     int batchCount = (int)Math.Ceiling(totalCols / (double)batchSize);
                                     for (int b = 0; b < batchCount; b++)
                                     {
@@ -915,7 +1060,7 @@ namespace LiveGenFormEngineServer.Services
 
                                         tblCol.Item()
                                             .PaddingBottom(4)
-                                            .Text($"Part {b + 1} of {batchCount}  (Columns {startCol + 1}–{endCol} of {totalCols})")
+                                            .Text($"Part {b + 1} of {batchCount}  (Columns {startCol + 1}{endCol} of {totalCols})")
                                             .FontSize(9).FontColor(Colors.Grey.Darken2).Italic();
 
                                         tblCol.Item().PaddingBottom(10).Table(innerTable =>
@@ -927,16 +1072,18 @@ namespace LiveGenFormEngineServer.Services
                                             innerTable.Header(hdr =>
                                             {
                                                 foreach (var h in batchHdrs)
-                                                    hdr.Cell().Background(Colors.Blue.Lighten4)
-                                                        .Padding(4).Text(h).FontSize(9).Bold();
+                                                    hdr.Cell().Background(GetReportColor(_reportTableHeaderBackground, "#EEEEEE"))
+                                                        .Padding(4).Text(h).FontSize(9).Bold()
+                                                        .FontColor(GetReportColor(_reportTableHeaderTextColor, "#000000"));
                                             });
                                             foreach (var matRow in matRows)
                                             {
                                                 var slice = matRow.Skip(startCol).Take(endCol - startCol).ToList();
                                                 foreach (var cell in slice)
                                                     innerTable.Cell()
-                                                        .Border(1).BorderColor(Colors.Grey.Lighten2)
-                                                        .Padding(4).Text(cell).FontSize(9);
+                                                        .Border(1).BorderColor(GetReportColor(_reportBorderColor, "#E0E0E0"))
+                                                        .Padding(4).Text(cell).FontSize(9)
+                                                        .FontColor(GetReportColor(_reportBodyTextColor, "#000000"));
                                             }
                                         });
 
@@ -955,7 +1102,7 @@ namespace LiveGenFormEngineServer.Services
                     });
                 }
 
-                // ── Signatures ──────────────────────────────────────────────
+                //  Signatures 
                 foreach (var entry in this.signatureData)
                 {
                     var sectionName = entry["SectionName"]?.ToString() ?? "";
@@ -967,7 +1114,7 @@ namespace LiveGenFormEngineServer.Services
                     {
 
                         col.Item().PaddingTop(3).PaddingBottom(5).AlignCenter()
-                           .Text($"Signature — {label}")
+                           .Text($"Signature  {label}")
                            .FontSize(19).Bold().Underline();
 
                         col.Item().PaddingVertical(15).AlignCenter().BorderColor(Colors.Grey.Lighten1).Border(1).Column(imgCol =>
@@ -993,10 +1140,11 @@ namespace LiveGenFormEngineServer.Services
 
         void ReportTableHeaderContainer(IContainer container)
         {
-            container.Background(Colors.Grey.Lighten1).Padding(5).Column(column =>
+            container.Background(GetReportColor(_reportTitleBackground, "#BDBDBD")).Padding(5).Column(column =>
             {
               //  column.Item().Height(3);
-                column.Item().AlignCenter().Text($"Project {this._tableName} Details").FontSize(16).Bold().FontColor(Colors.Blue.Medium);
+                column.Item().AlignCenter().Text($"Project {this._tableName} Details").FontSize(16).Bold()
+                    .FontColor(GetReportColor(_reportTitleColor, "#2196F3"));
 
                 //column.Item().AlignCenter().Text($"Project {this._tableName} Details").FontSize(16).Bold().FontColor(Colors.Blue.Medium);
                 //column.Item().Text("");
@@ -1016,9 +1164,12 @@ namespace LiveGenFormEngineServer.Services
 
                 table.Header(header =>
                 {
-                    header.Cell().Element(CellStyleHeader).Width(45).PaddingLeft(5).PaddingBottom(5).Text("Sr No.");
-                    header.Cell().Element(CellStyleHeader).PaddingBottom(5).Text("Headers");
-                    header.Cell().Element(CellStyleHeader).PaddingBottom(5).Text("Data");
+                    header.Cell().Element(CellStyleHeader).Width(45).PaddingLeft(5).PaddingBottom(5)
+                        .Text("Sr No.").FontColor(GetReportColor(_reportTableHeaderTextColor, "#000000"));
+                    header.Cell().Element(CellStyleHeader).PaddingBottom(5)
+                        .Text("Headers").FontColor(GetReportColor(_reportTableHeaderTextColor, "#000000"));
+                    header.Cell().Element(CellStyleHeader).PaddingBottom(5)
+                        .Text("Data").FontColor(GetReportColor(_reportTableHeaderTextColor, "#000000"));
                 });
 
                 var tbldata = GetReportData(this._formCode, this._recordId, this._userEmail, "PDF").GetAwaiter().GetResult();
@@ -1072,7 +1223,7 @@ namespace LiveGenFormEngineServer.Services
                                 fieldValue = column.Value ?? "";
                             }
 
-                            // Resolve buttongroup / cardselect raw stored value → display text
+                            // Resolve buttongroup / cardselect raw stored value  display text
                             var ctNorm = (identifyThefileControl ?? "").Replace(" ", "").ToLowerInvariant();
                             if ((ctNorm == "buttongroup" || ctNorm == "cardselect")
                                 && !string.IsNullOrWhiteSpace(fieldValue?.ToString()))
@@ -1082,7 +1233,7 @@ namespace LiveGenFormEngineServer.Services
                                     .GetAwaiter().GetResult();
                             }
 
-                            // ---------- SIGNATURE — link to separate page ----------
+                            // ---------- SIGNATURE  link to separate page ----------
                             if (ctNorm == "signature" && !string.IsNullOrWhiteSpace(fieldValue?.ToString()))
                             {
                                 string sigSection = $"sig_{column.Key}";
@@ -1105,7 +1256,7 @@ namespace LiveGenFormEngineServer.Services
                                         .Underline();
                                 });
                             }
-                            // ---------- MATRIX — link to separate page ----------
+                            // ---------- MATRIX  link to separate page ----------
                             else if (ctNorm == "matrix" && !string.IsNullOrWhiteSpace(fieldValue?.ToString()))
                             {
                                 string matSection = $"mat_{column.Key}";
@@ -1128,7 +1279,7 @@ namespace LiveGenFormEngineServer.Services
                                         .Underline();
                                 });
                             }
-                            // ---------- FILE CONTROLS — link to image detail section ----------
+                            // ---------- FILE CONTROLS  link to image detail section ----------
                             else if ((ctNorm == "photowithcomment" || ctNorm == "documentwithexpiration" ||
                                       ctNorm == "documentwithexpirationandremarknote" || ctNorm == "file" ||
                                       ctNorm == "webcamphoto" || ctNorm == "imageannotation")
@@ -1155,7 +1306,7 @@ namespace LiveGenFormEngineServer.Services
                                         .Underline();
                                 });
                             }
-                            // ---------- TIME — force AM/PM uppercase ----------
+                            // ---------- TIME  force AM/PM uppercase ----------
                             else if (ctNorm == "time")
                             {
                                 var timeDisplay = (fieldValue?.ToString() ?? "")
@@ -1192,14 +1343,18 @@ namespace LiveGenFormEngineServer.Services
                     }
                 }
 
-                static IContainer CellStyleHeader(IContainer container)
+                IContainer CellStyleHeader(IContainer container)
                 {
-                    return container.DefaultTextStyle(x => x.SemiBold()).PaddingVertical(2).BorderBottom(1).BorderColor(Colors.Black);
+                    return container.Background(GetReportColor(_reportTableHeaderBackground, "#EEEEEE"))
+                        .DefaultTextStyle(x => x.SemiBold())
+                        .PaddingVertical(2).BorderBottom(1)
+                        .BorderColor(GetReportColor(_reportBorderColor, "#E0E0E0"));
                 }
 
-                static IContainer CellStyleRow(IContainer container)
+                IContainer CellStyleRow(IContainer container)
                 {
-                    return container.BorderBottom(1).BorderColor(Colors.Grey.Lighten2).PaddingVertical(5);
+                    return container.DefaultTextStyle(x => x.FontColor(GetReportColor(_reportBodyTextColor, "#000000")))
+                        .BorderBottom(1).BorderColor(GetReportColor(_reportBorderColor, "#E0E0E0")).PaddingVertical(5);
                 }
             });
         }
@@ -1214,29 +1369,29 @@ namespace LiveGenFormEngineServer.Services
                                          ).GetAwaiter().GetResult();
 
 
-            container.ExtendHorizontal()   // 👈 Important
-                     .Background(Colors.Grey.Lighten3)
+            container.ExtendHorizontal()
+                     .Background(GetReportColor(_reportContentBackground, "#EEEEEE"))
                      .AlignLeft()
                      .Column(column =>
                      {
                          column.Item().Height(5);
 
                          column.Item()
-                             .ExtendHorizontal()   // 👈 Important
-                             .Background(Colors.Grey.Lighten1)
+                             .ExtendHorizontal()   //  Important
+                             .Background(GetReportColor(_reportTitleBackground, "#BDBDBD"))
                              .Padding(5)
                              .AlignLeft()
                              .Text($"{this._tableName} Description")
                              .FontSize(14)
                              .Bold()
-                             .FontColor(Colors.Grey.Darken4);
+                             .FontColor(GetReportColor(_reportTitleColor, "#2196F3"));
 
                          column.Item()
-                             .ExtendHorizontal()   // 👈 Important
+                             .ExtendHorizontal()   //  Important
                              .PaddingLeft(5).PaddingTop(3)
                              .Text(reportDescription)
                              .FontSize(13)
-                             .FontColor(Colors.Grey.Darken1);
+                             .FontColor(GetReportColor(_reportBodyTextColor, "#000000"));
                      });
 
 
@@ -1367,7 +1522,7 @@ namespace LiveGenFormEngineServer.Services
                     for (var i = 0; i < imageData.Count; i += 3)
                     {
                         column.Spacing(2);
-                        // Image section header — first group gets the section anchor for navigation
+                        // Image section header  first group gets the section anchor for navigation
                         var headerContainer = (isFirstGroup && !string.IsNullOrEmpty(fileSection))
                             ? column.Item().Section(fileSection)
                             : column.Item();
@@ -1741,24 +1896,41 @@ namespace LiveGenFormEngineServer.Services
                 // NEVER accept raw user input here
                 string safeColumns = gridVisibleColumns;
 
+                var result = new List<Dictionary<string, object>>();
+                // long totalRowCount;
+
+                await using var connection = new NpgsqlConnection(_connectionString);
+                await connection.OpenAsync();
+
+                bool hasJsonDataColumn = false;
+                await using (var hasJsonColCmd = new NpgsqlCommand(@"
+                        SELECT EXISTS (
+                            SELECT 1
+                            FROM information_schema.columns
+                            WHERE table_schema = @schema
+                              AND table_name = @table
+                              AND column_name = 'json_data'
+                        );", connection))
+                {
+                    hasJsonColCmd.Parameters.AddWithValue("@schema", userSchema);
+                    hasJsonColCmd.Parameters.AddWithValue("@table", originalTableName.ToLower());
+                    hasJsonDataColumn = Convert.ToBoolean(await hasJsonColCmd.ExecuteScalarAsync());
+                }
+
+                string nestedJsonSelect = hasJsonDataColumn
+                    ? $", {originalTableName}.json_data AS \"__NestedJsonData\""
+                    : string.Empty;
+
                 // ---------- DATA SQL ---------- AND created_at < @toDate + INTERVAL '1 day' , created_at As ""CreatedDate"" {getJoinedTables} {originalTableName}.created_by = @userEmail  AND
                 string dataSql = $@"
                                            SELECT
-                                               {originalTableName}.record_id AS ""RecordId"", 
+                                               {originalTableName}.record_id AS ""RecordId""{nestedJsonSelect}, 
                                                {safeColumns} , {originalTableName}.created_by AS ""Created By"", {originalTableName}.created_date AS ""Created Date"" 
                                            FROM {userSchema}.{originalTableName} 
                                            
                                            WHERE {originalTableName}.is_active = TRUE 
                                              AND {originalTableName}.record_id = @recordId;
                                        ";
-
-
-
-                var result = new List<Dictionary<string, object>>();
-                // long totalRowCount;
-
-                await using var connection = new NpgsqlConnection(_connectionString);
-                await connection.OpenAsync();
 
                 // ================= DATA QUERY =================
                 await using (var dataCmd = new NpgsqlCommand(dataSql, connection))
@@ -1787,12 +1959,19 @@ namespace LiveGenFormEngineServer.Services
                     while (await reader.ReadAsync())
                     {
                         var rowDict = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                        JsonElement? nestedJsonRoot = null;
 
                         for (int i = 0; i < reader.FieldCount; i++)
                         {
                             string fieldName = reader.GetName(i);
                             object fieldValue = reader.IsDBNull(i) ? null : reader.GetValue(i);
                             string controlType = "";
+
+                            if (fieldName == "__NestedJsonData")
+                            {
+                                nestedJsonRoot = ParseNestedJsonRoot(fieldValue?.ToString() ?? string.Empty);
+                                continue;
+                            }
 
                             // ---------- RecordId ----------
                             if (fieldName == "RecordId")
@@ -1809,6 +1988,13 @@ namespace LiveGenFormEngineServer.Services
                                 continue;
 
                             string rawValue = fieldValue?.ToString() ?? "";
+
+                            if (IsMissingRawValue(rawValue) && nestedJsonRoot.HasValue &&
+                                TryGetNestedScalarValue(nestedJsonRoot.Value, fieldName, out var nestedRawValue) &&
+                                !IsMissingRawValue(nestedRawValue))
+                            {
+                                rawValue = nestedRawValue;
+                            }
 
                             // ---------- DATE ----------
                             if (controlType == "date" && DateTime.TryParse(rawValue, out DateTime dateOnly))
@@ -1879,7 +2065,7 @@ namespace LiveGenFormEngineServer.Services
                                 }
                             }
 
-                            // ---------- File / Photo / Document controls — show original file names ----------
+                            // ---------- File / Photo / Document controls  show original file names ----------
                             else if (controlType == "file" || controlType == "photowithcomment" ||
                                      controlType == "documentwithexpiration" || controlType == "documentwithexpirationandremarknote")
                             {
@@ -1895,7 +2081,7 @@ namespace LiveGenFormEngineServer.Services
                                         .ToList();
                                     rowDict[fieldName] = fileNames.Count > 0
                                         ? string.Join(", ", fileNames)
-                                        : "(files attached — see below)";
+                                        : "(files attached  see below)";
                                 }
                                 else
                                 {
@@ -2221,7 +2407,7 @@ namespace LiveGenFormEngineServer.Services
 
         //    await connection.CloseAsync();
 
-        //    // var apiResult = new { apidata = dataList };
+        //    // var apiResult = new { apiData = dataList };
 
         //    return jsonDataOutput;
         //}

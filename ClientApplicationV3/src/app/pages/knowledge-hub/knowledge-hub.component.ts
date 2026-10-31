@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -788,7 +788,7 @@ export class KnowledgeHubComponent implements OnInit, OnDestroy {
         await this.knowledgeHubService.updateArticle(this.selectedArticleId, payload);
       } else {
         const response = await this.knowledgeHubService.addArticle(payload);
-        recordId = String(response?.apidata?.resultGuid ?? response?.resultGuid ?? '');
+        recordId = String(response?.apiData?.resultGuid ?? response?.resultGuid ?? '');
       }
 
       if (recordId && this.uploadedFiles.length > 0) {
@@ -1269,3 +1269,5 @@ export class KnowledgeHubComponent implements OnInit, OnDestroy {
     this.speechRecognition.onend = null;
   }
 }
+
+

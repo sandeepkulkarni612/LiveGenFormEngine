@@ -1,4 +1,4 @@
-
+﻿
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
@@ -218,7 +218,7 @@ namespace LiveGenFormEngineServer.Repositories
 
         //            await connection.CloseAsync();
 
-        //            //var apiResult = new { apidata = dataList };
+        //            //var apiResult = new { apiData = dataList };
 
         //            //return apiResult;
         //        }
@@ -351,7 +351,7 @@ namespace LiveGenFormEngineServer.Repositories
 
                 //if (dataList.Count > 0)
                 //{
-                //    //return apiResult = new { apidata = dataList };
+                //    //return apiResult = new { apiData = dataList };
                 //     dataList;
                 //}
                 //else
@@ -411,7 +411,7 @@ namespace LiveGenFormEngineServer.Repositories
         //                    // Extract the JSON object associated with the key "key" (replace "key" with the actual key)
         //                    var apiResult = new
         //                    {
-        //                        apidata = jsonDataOutput
+        //                        apiData = jsonDataOutput
         //                    };
 
         //                    return Ok(apiResult);
@@ -486,7 +486,7 @@ namespace LiveGenFormEngineServer.Repositories
 
         //            await connection.CloseAsync();
 
-        //            var apiResult = new { apidata = dataList };
+        //            var apiResult = new { apiData = dataList };
 
         //            return Ok(apiResult);
         //        }

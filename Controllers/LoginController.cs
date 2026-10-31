@@ -28,7 +28,7 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 if (login == null || string.IsNullOrWhiteSpace(login.UserEmail) || string.IsNullOrWhiteSpace(login.Password))
                 {
-                    return BadRequest(new { apidata = "Please enter valid user details." });
+                    return BadRequest(new { apiData = "Please enter valid user details." });
                 }
 
                 var rows = await _loginService.LoginAsyncService(login);
@@ -43,12 +43,12 @@ namespace LiveGenFormEngineServer.Controllers
                 }
                 else
                 {
-                    return Unauthorized(new { apidata = "Invalid credentials." });
+                    return Unauthorized(new { apiData = "Invalid credentials." });
                 }
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { apidata = "An unexpected error occurred.", error = ex.Message });
+                return StatusCode(500, new { apiData = "An unexpected error occurred.", error = ex.Message });
             }
         }
 
@@ -71,7 +71,7 @@ namespace LiveGenFormEngineServer.Controllers
                 }
                 else
                 {
-                    return Unauthorized(new { apidata = "Invalid credentials." });
+                    return Unauthorized(new { apiData = "Invalid credentials." });
                 }
             }
             catch (Exception e)
@@ -98,7 +98,7 @@ namespace LiveGenFormEngineServer.Controllers
                 }
                 else
                 {
-                    return Unauthorized(new { apidata = "Invalid credentials." });
+                    return Unauthorized(new { apiData = "Invalid credentials." });
                 }
             }
             catch (Exception e)
@@ -145,7 +145,7 @@ namespace LiveGenFormEngineServer.Controllers
 
         //                    await connection.CloseAsync();
 
-        //                    apiResult = new { apidata = jsonDataOutput };
+        //                    apiResult = new { apiData = jsonDataOutput };
 
         //                    return Ok(apiResult);
 
@@ -244,4 +244,5 @@ namespace LiveGenFormEngineServer.Controllers
 //{
 //    Console.WriteLine($"Key: {kvp.Key}, Value: {kvp.Value}");
 //}
+
 

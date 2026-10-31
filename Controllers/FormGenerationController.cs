@@ -45,7 +45,7 @@ namespace LiveGenFormEngineServer.Controllers
 
         //    var dataList = await _formGenerationService.FormFieldInformation(formCode);
 
-        //    var apiResult = new { apidata = dataList };
+        //    var apiResult = new { apiData = dataList };
 
         //    return Ok(apiResult);
 
@@ -58,7 +58,7 @@ namespace LiveGenFormEngineServer.Controllers
         {
             var dataList = await _formGenerationService.LoadDropDownValues(loadDropdown);
 
-            var apiResult = new { apidata = dataList };
+            var apiResult = new { apiData = dataList };
 
             return Ok(apiResult);
 
@@ -66,3 +66,4 @@ namespace LiveGenFormEngineServer.Controllers
 
     }
 }
+

@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "calloutid", "type": "text", "label": "Callout ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Callout ID", "errorMessage": "Callout ID is required", "regexPattern": "" },
+    { "name": "reportedby", "type": "text", "label": "Reported By", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Contact Name", "errorMessage": "Reporter is required", "regexPattern": "" },
+    { "name": "callbacknumber", "type": "tel", "label": "Callback Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Callback Number", "errorMessage": "Callback number is required", "regexPattern": "" },
+    { "name": "severity", "type": "select", "label": "Severity", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "optionItems": [{ "text": "Urgent", "value": "urgent" }, { "text": "High", "value": "high" }, { "text": "Standard", "value": "standard" }], "placeholder": "Select severity", "errorMessage": "Severity is required", "regexPattern": "" },
+    { "name": "calloutdetails", "type": "section", "label": "Emergency Details", "fields": [
+      { "name": "siteaddress", "type": "textarea", "label": "Site Address", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Emergency site address", "errorMessage": "Site address is required", "regexPattern": "" },
+      { "name": "problemstatement", "type": "textarea", "label": "Problem Statement", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Describe the emergency", "errorMessage": "Problem statement is required", "regexPattern": "" },
+      { "name": "dispatchtime", "type": "time", "label": "Dispatch Time", "dataType": "timestamp", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Dispatch Time", "errorMessage": "Dispatch time is required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Emergency Details", "errorMessage": "Emergency details are required", "regexPattern": "" },
+    { "name": "assignedtechnician", "type": "text", "label": "Assigned Technician", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Technician Name", "errorMessage": "Technician is required", "regexPattern": "" }
+  ]
+}

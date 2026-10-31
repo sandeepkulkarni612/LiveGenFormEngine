@@ -41,7 +41,7 @@ namespace LiveGenFormEngineServer.Repository
                             DataSet ds = new DataSet();
                             da.Fill(ds);
                             var dataList = _dataConversionHelper.ConvertDataTableToList(ds.Tables[0]);
-                            return new { apidata = dataList };
+                            return new { apiData = dataList };
                         }
                     }
                 }
@@ -69,7 +69,7 @@ namespace LiveGenFormEngineServer.Repository
                         command.Parameters.Add(new NpgsqlParameter("@Action", NpgsqlTypes.NpgsqlDbType.Text) { Value = "Insert" });
                         AddCommonParameters(command, notification);
                         await command.ExecuteNonQueryAsync();
-                        return new { apidata = "Inserted" };
+                        return new { apiData = "Inserted" };
                     }
                 }
             }
@@ -101,7 +101,7 @@ namespace LiveGenFormEngineServer.Repository
                         command.Parameters.Add(new NpgsqlParameter("@Id", NpgsqlTypes.NpgsqlDbType.Bigint) { Value = notification.Id });
                         AddCommonParameters(command, notification);
                         await command.ExecuteNonQueryAsync();
-                        return new { apidata = "Updated" };
+                        return new { apiData = "Updated" };
                     }
                 }
             }
@@ -134,7 +134,7 @@ namespace LiveGenFormEngineServer.Repository
 
                         await command.ExecuteNonQueryAsync();
 
-                        return new { apidata = "Notification Deleted Successfully" };
+                        return new { apiData = "Notification Deleted Successfully" };
                      
                     }
                 }
@@ -168,7 +168,7 @@ namespace LiveGenFormEngineServer.Repository
 
                         await command.ExecuteNonQueryAsync();
 
-                        return new { apidata = "Notification Readed Successfully" };
+                        return new { apiData = "Notification Readed Successfully" };
                     }
                 }
             }
@@ -200,3 +200,4 @@ namespace LiveGenFormEngineServer.Repository
         }
     }
 }
+

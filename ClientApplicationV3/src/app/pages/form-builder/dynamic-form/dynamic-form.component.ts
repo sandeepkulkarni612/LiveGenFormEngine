@@ -49,19 +49,19 @@
 //     private toastrNotificationService: ToastrNotificationService,
 //     private utilityHelperService: UtilityHelperService
 //   ) {
-//     console.error('🔴 DynamicFormComponent CONSTRUCTOR CALLED - Component is loading!');
+//     console.error(' DynamicFormComponent CONSTRUCTOR CALLED - Component is loading!');
 //     console.error('This is an error-level log so it appears prominently in console');
 //     console.error('Check this before anything else to confirm component is instantiated');
 //   }
 
 //   ngOnInit() {
 //     console.log('=== DynamicFormComponent INITIALIZED ===');
-//     console.error('🔴 COMPONENT INIT - This proves the new code is running');
+//     console.error(' COMPONENT INIT - This proves the new code is running');
     
 //     // Write to page so we can visually confirm new code is loaded
 //     const indicator = document.createElement('div');
 //     indicator.id = 'form-debug-indicator';
-//     indicator.textContent = '✅ DYNAMIC FORM COMPONENT LOADED - New code is active';
+//     indicator.textContent = ' DYNAMIC FORM COMPONENT LOADED - New code is active';
 //     indicator.style.cssText = 'position: fixed; top: 0; left: 0; background: #22c55e; color: black; padding: 10px 20px; z-index: 99999; font-weight: bold; font-size: 14px;';
 //     document.body.appendChild(indicator);
     
@@ -181,7 +181,7 @@
 
 //     section.fields?.forEach((field: any) => {
 
-//       // Skip section/repeater containers — they get their own nested group below
+//       // Skip section/repeater containers - they get their own nested group below
 //       if (field.type === 'section' || field.type === 'repeater') {
 //         if (field.fields?.length) {
 //           group[field.name || field.id] = this.buildGroup({ fields: field.fields });
@@ -239,31 +239,31 @@
 
 //   async submit() {
 //     console.log('=== SUBMIT METHOD CALLED ===');
-//     console.error('🔴 SUBMIT CALLED - If you see this, the method is definitely executing');
+//     console.error(' SUBMIT CALLED - If you see this, the method is definitely executing');
     
 //     // Log to prove we're here
-//     const submitProof = '%c🛑 SUBMIT METHOD IS EXECUTING - This is definitive proof';
+//     const submitProof = '%c SUBMIT METHOD IS EXECUTING - This is definitive proof';
 //     console.error(submitProof, 'color: red; font-weight: bold; font-size: 16px;');
     
 //
 //     try {
 //       console.log('Checking form validity. Form invalid:', this.form.invalid);
 //       if (this.form.invalid) {
-//         console.error('🔴 FORM INVALID - Marking as touched');
+//         console.error(' FORM INVALID - Marking as touched');
 ////         this.form.markAllAsTouched();
 //         return;
 //       }
 
-//       console.log('✅ Form is valid - collecting form data');
+//       console.log(' Form is valid - collecting form data');
 //       const formData = this.collectFormData();
-//       console.error('🔴 FORM DATA COLLECTED:', formData);
+//       console.error(' FORM DATA COLLECTED:', formData);
 //
-//       console.error('🔴 CALLING InsertData now...');
+//       console.error(' CALLING InsertData now...');
 //       await this.InsertData(formData);
-//       console.error('🔴 InsertData completed');
+//       console.error(' InsertData completed');
 
 //     } catch (error) {
-//       console.error('🔴 ERROR IN SUBMIT:', error);
+//       console.error(' ERROR IN SUBMIT:', error);
 ////       throw error;
 //     }
 

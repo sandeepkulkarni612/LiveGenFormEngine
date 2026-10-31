@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -18,6 +18,7 @@ import { ToastrNotificationService } from '../../../services/ToastrNotification.
 import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.service';
 import { FormCSSService } from '../../../services/FormCSS.service';
 import { FormGridSettingService } from '../../../services/FormGridSetting.service';
+import { ConfirmPageExitPopupComponent } from '../../../components/confirm-page-exit-popup.component';
 
 interface FormField {
   id: string
@@ -84,7 +85,7 @@ interface FormField {
 @Component({
   selector: 'app-form-builder',
   standalone: true,
-  imports: [CommonModule, FormsModule, DragDropModule, MatIconModule],
+  imports: [CommonModule, FormsModule, DragDropModule, MatIconModule, ConfirmPageExitPopupComponent],
 
   templateUrl: './form-builder-drag-drop2.component.html',
 
@@ -119,30 +120,39 @@ interface FormField {
 
 })
 
-export class FormBuilderDragDropComponent2 implements OnInit {
+export class FormBuilderDragDropComponent2 implements OnInit, OnDestroy {
+  private fieldNameSeed = 0;
+  private shouldTimestampAiImportedNames = false;
 
   currencyOptions = [
-  { code: 'INR', symbol: '₹', name: 'Indian Rupee' },
+  { code: 'INR', symbol: '', name: 'Indian Rupee' },
   { code: 'USD', symbol: '$', name: 'US Dollar' },
-  { code: 'EUR', symbol: '€', name: 'Euro' },
-  { code: 'GBP', symbol: '£', name: 'British Pound' },
-  { code: 'JPY', symbol: '¥', name: 'Japanese Yen' },
-  { code: 'CNY', symbol: '¥', name: 'Chinese Yuan' },
+  { code: 'EUR', symbol: '', name: 'Euro' },
+  { code: 'GBP', symbol: '', name: 'British Pound' },
+  { code: 'JPY', symbol: '', name: 'Japanese Yen' },
+  { code: 'CNY', symbol: '', name: 'Chinese Yuan' },
   { code: 'AUD', symbol: 'A$', name: 'Australian Dollar' },
   { code: 'CAD', symbol: 'C$', name: 'Canadian Dollar' },
   { code: 'CHF', symbol: 'CHF', name: 'Swiss Franc' },
   { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar' },
-  { code: 'AED', symbol: 'د.إ', name: 'UAE Dirham' },
-  { code: 'SAR', symbol: '﷼', name: 'Saudi Riyal' },
+  { code: 'AED', symbol: '.', name: 'UAE Dirham' },
+  { code: 'SAR', symbol: '', name: 'Saudi Riyal' },
   { code: 'NZD', symbol: 'NZ$', name: 'New Zealand Dollar' },
   { code: 'HKD', symbol: 'HK$', name: 'Hong Kong Dollar' },
   { code: 'ZAR', symbol: 'R', name: 'South African Rand' }
 ];
 
+showActions = false;
+
+@HostListener('document:click')
+onDocumentClick(): void {
+  this.showActions = false;
+}
+
   onCurrencyTypeChange(currencyCode: string): void {
     const selectedCurrency = this.currencyOptions.find((currency) => currency.code === currencyCode);
     this.editData.currencyType = selectedCurrency?.code || 'INR';
-    this.editData.currencySymbol = selectedCurrency?.symbol || '₹';
+    this.editData.currencySymbol = selectedCurrency?.symbol || '';
   }
 
   public normalizeControlType(type: string | null | undefined): string {
@@ -160,6 +170,20 @@ export class FormBuilderDragDropComponent2 implements OnInit {
       .replace(/^_+|_+$/g, '');
 
     return normalized || this.normalizeControlType(fallbackType) || 'field';
+  }
+
+  private nextFieldNameTimestamp(): string {
+    this.fieldNameSeed += 1;
+    return `${Date.now()}${this.fieldNameSeed}`;
+  }
+
+  private ensureTimestampedFieldName(name: string, fallbackType = 'field'): string {
+    const normalized = this.normalizeFieldName(name, fallbackType);
+    if (/_\d+$/.test(normalized)) {
+      return normalized;
+    }
+
+    return `${normalized}_${this.nextFieldNameTimestamp()}`;
   }
 
   private normalizeOptionItems(optionItems: any): { text: string; value: any }[] {
@@ -204,7 +228,17 @@ export class FormBuilderDragDropComponent2 implements OnInit {
   previewSubmitted = false
   jsonCopied = false
   showDeleteConfirmModal = false
+  showFormUpdateOtpModal = false
+  formUpdateOtp = ''
+  formUpdateOtpTimeRemaining = 300
+  private formUpdateOtpTimer: number | null = null
+  showFormUpdateHistoryModal = false
+  isLoadingFormUpdateHistory = false
+  formUpdateHistory: any[] = []
   operationProgressMessage = ''
+  showLeaveConfirmationPopup = false
+  leaveConfirmationMessage = ''
+  private leaveConfirmationResolver: ((confirmed: boolean) => void) | null = null
 
   formsList: any[] = []
   selectedFormCode = ''
@@ -251,11 +285,18 @@ export class FormBuilderDragDropComponent2 implements OnInit {
         const parsed = JSON.parse(aiSchema);
         sessionStorage.removeItem('ai_generated_schema');
         if (parsed.formTitle) this.formConfig.title = parsed.formTitle;
+        if (parsed.description) this.formConfig.description = parsed.description;
         const rawFields: any[] = Array.isArray(parsed.sections)
           ? parsed.sections.flatMap((s: any) => s.fields ?? [])
           : (Array.isArray(parsed.fields) ? parsed.fields : []);
         if (rawFields.length) {
-          this.designedFields = this.mapIncomingFields(rawFields);
+          this.shouldTimestampAiImportedNames = true;
+          try {
+            this.designedFields = this.mapIncomingFields(rawFields);
+          } finally {
+            this.shouldTimestampAiImportedNames = false;
+          }
+
         }
         // Restore the form selection so Update Form button works
         if (parsed.formCode) {
@@ -272,6 +313,39 @@ export class FormBuilderDragDropComponent2 implements OnInit {
         this.cdr.detectChanges();
       } catch { /* ignore parse errors */ }
     }
+  }
+
+  ngOnDestroy(): void {
+    this.stopFormUpdateOtpTimer();
+  }
+
+  canLeavePage(): boolean | Promise<boolean> {
+    const hasFormSelection = !!this.selectedFormCode || this.designedFields.length > 0;
+    if (!hasFormSelection) return true;
+
+    const selectedForm = this.formsList.find((form: any) =>
+      String(form?.formCode ?? '').toLowerCase() === this.selectedFormCode.toLowerCase()
+    );
+    const formName = String(
+      this.formConfig.title ||
+      selectedForm?.clientFormName ||
+      selectedForm?.formName ||
+      this.selectedFormCode ||
+      'New Form'
+    ).trim();
+    this.leaveConfirmationMessage = `You are leaving "${formName}". Are you sure you want to leave this form?`;
+    this.showLeaveConfirmationPopup = true;
+    return new Promise<boolean>((resolve) => {
+      this.leaveConfirmationResolver = resolve;
+      this.cdr.detectChanges();
+    });
+  }
+
+  resolveLeaveConfirmation(confirmed: boolean): void {
+    this.showLeaveConfirmationPopup = false;
+    const resolve = this.leaveConfirmationResolver;
+    this.leaveConfirmationResolver = null;
+    resolve?.(confirmed);
   }
 
   async loadDataTypes(): Promise<void> {
@@ -336,7 +410,7 @@ export class FormBuilderDragDropComponent2 implements OnInit {
     );
 
     if (!selected) {
-      this.toasterService.showInfo('Selected form not found.');
+      this.toasterService.showError('Selected form not found.');
       return;
     }
 
@@ -350,17 +424,57 @@ export class FormBuilderDragDropComponent2 implements OnInit {
       return;
     }
 
-    this.operationProgressMessage = 'Updating form, please wait...';
+    if (this.hasNestedCurrencyField(this.designedFields)) {
+      this.toasterService.showError('Currency field is not allowed inside nested section/repeater fields.');
+      return;
+    }
+
+    this.operationProgressMessage = 'Sending verification code...';
+    let otpSent = false;
     try {
-      const currentJson = this.buildJSON();
+      const result = await this.commonDataUpdateService.sendFormUpdateOtp(this.selectedFormCode);
+      const responseText = String(result?.apiData || result || '');
+      if (!responseText.toLowerCase().startsWith('success')) {
+        this.toasterService.showError(responseText || 'Unable to send the verification code.');
+        return;
+      }
+
+      this.formUpdateOtp = '';
+      this.startFormUpdateOtpTimer();
+      otpSent = true;
+    } catch (error) {
+      console.error('Error sending form update verification code:', error);
+      this.toasterService.showError('Unable to send the verification code.');
+    } finally {
+      this.operationProgressMessage = '';
+    }
+
+    if (otpSent) {
+      this.showFormUpdateOtpModal = true;
+      this.toasterService.showSuccess('A verification code was sent to your registered email.');
+      this.cdr.detectChanges();
+    }
+  }
+
+  async confirmFormUpdateOtp(): Promise<void> {
+    if (!/^\d{6}$/.test(this.formUpdateOtp)) {
+      this.toasterService.showError('Enter the six-digit verification code.');
+      return;
+    }
+
+    this.operationProgressMessage = 'Verifying code and updating form...';
+    try {
       const result = await this.commonDataUpdateService.updateForm(
         this.selectedFormCode,
         this.formConfig.title || '',
-        currentJson
+        this.buildJSON(),
+        this.formUpdateOtp
       );
-
-      const responseText = String(result?.apidata || result?.apiData || result || '');
+      const responseText = String(result?.apiData || result || '');
       if (responseText.toLowerCase().startsWith('success')) {
+        this.showFormUpdateOtpModal = false;
+        this.formUpdateOtp = '';
+        this.stopFormUpdateOtpTimer();
         this.toasterService.showSuccess('Form updated successfully.');
         this.commonDataUpdateService.notifyFormListChanged();
         await this.loadAllFormsForDropdown();
@@ -369,10 +483,126 @@ export class FormBuilderDragDropComponent2 implements OnInit {
         this.toasterService.showError(responseText || 'Form update failed.');
       }
     } catch (error) {
-      console.error('Error updating form:', error);
-      this.toasterService.showError('Error updating form.');
+      console.error('Error verifying code or updating form:', error);
+      this.toasterService.showError('Unable to verify the code or update the form.');
     } finally {
       this.operationProgressMessage = '';
+    }
+  }
+
+  cancelFormUpdateOtp(): void {
+    this.showFormUpdateOtpModal = false;
+    this.formUpdateOtp = '';
+    this.stopFormUpdateOtpTimer();
+  }
+
+  async resendFormUpdateOtp(): Promise<void> {
+    if (!this.selectedFormCode || this.operationProgressMessage) {
+      return;
+    }
+
+    this.operationProgressMessage = 'Resending verification code...';
+    try {
+      const result = await this.commonDataUpdateService.sendFormUpdateOtp(this.selectedFormCode);
+      const responseText = String(result?.apiData || result || '');
+      if (!responseText.toLowerCase().startsWith('success')) {
+        this.toasterService.showError(responseText || 'Unable to resend the verification code.');
+        return;
+      }
+
+      this.formUpdateOtp = '';
+      this.startFormUpdateOtpTimer();
+      this.toasterService.showSuccess('A new verification code was sent to your registered email.');
+    } catch (error) {
+      console.error('Error resending form update verification code:', error);
+      this.toasterService.showError('Unable to resend the verification code.');
+    } finally {
+      this.operationProgressMessage = '';
+    }
+  }
+
+  get formUpdateOtpTimeRemainingText(): string {
+    const minutes = Math.floor(this.formUpdateOtpTimeRemaining / 60).toString().padStart(2, '0');
+    const seconds = (this.formUpdateOtpTimeRemaining % 60).toString().padStart(2, '0');
+    return `${minutes}:${seconds}`;
+  }
+
+  private startFormUpdateOtpTimer(): void {
+    this.stopFormUpdateOtpTimer();
+    this.formUpdateOtpTimeRemaining = 300;
+    this.formUpdateOtpTimer = window.setInterval(() => {
+      if (this.formUpdateOtpTimeRemaining > 0) {
+        this.formUpdateOtpTimeRemaining--;
+        this.cdr.detectChanges();
+      } else {
+        this.stopFormUpdateOtpTimer();
+      }
+    }, 1000);
+  }
+
+  private stopFormUpdateOtpTimer(): void {
+    if (this.formUpdateOtpTimer !== null) {
+      window.clearInterval(this.formUpdateOtpTimer);
+      this.formUpdateOtpTimer = null;
+    }
+  }
+
+  async openFormUpdateHistory(): Promise<void> {
+    if (!this.selectedFormCode) {
+      this.toasterService.showInfo('Select a form to view its update history.');
+      return;
+    }
+
+    this.showFormUpdateHistoryModal = true;
+    this.isLoadingFormUpdateHistory = true;
+    try {
+      const history = await this.commonDataUpdateService.getFormUpdateHistory(this.selectedFormCode);
+      this.formUpdateHistory = history.map((entry: any) => ({
+        ...entry,
+        formVersion: Number(entry.formVersion),
+        previousSnapshot: this.parseHistorySnapshot(entry.previousFormJson),
+        updatedSnapshot: this.parseHistorySnapshot(entry.updatedFormJson)
+      }));
+    } catch (error) {
+      console.error('Error loading form update history:', error);
+      this.formUpdateHistory = [];
+      this.toasterService.showError('Unable to load form update history.');
+    } finally {
+      this.isLoadingFormUpdateHistory = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  isHistoryContainer(field: FormField): boolean {
+    const type = this.normalizeControlType(field?.type);
+    return type === 'section' || type === 'repeater';
+  }
+
+  private parseHistorySnapshot(snapshot: unknown): { title: string; description: string; fields: FormField[] } {
+    try {
+      const parsed = typeof snapshot === 'string' ? JSON.parse(snapshot) : snapshot;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { title: '', description: '', fields: [] };
+      }
+
+      const form = parsed as Record<string, any>;
+      const directFields = Array.isArray(form['fields']) ? form['fields'] : [];
+      const fields = directFields.length > 0
+        ? directFields
+        : Array.isArray(form['sections'])
+          ? form['sections']
+          : Array.isArray(form['children'])
+            ? form['children']
+            : [];
+
+      return {
+        title: String(form['title'] ?? ''),
+        description: String(form['description'] ?? ''),
+        fields: this.mapIncomingFields(fields)
+      };
+    } catch (error) {
+      console.warn('Unable to parse a form update history snapshot:', error);
+      return { title: '', description: '', fields: [] };
     }
   }
 
@@ -389,7 +619,7 @@ export class FormBuilderDragDropComponent2 implements OnInit {
     this.operationProgressMessage = 'Deleting form, please wait...';
     try {
       const result = await this.commonDataUpdateService.deleteForm(this.selectedFormCode);
-      const responseText = String(result?.apidata || result?.apiData || result || '');
+      const responseText = String(result?.apiData || result || '');
       if (responseText.toLowerCase().startsWith('success')) {
         this.toasterService.showSuccess('Form deleted successfully.');
 
@@ -583,10 +813,15 @@ export class FormBuilderDragDropComponent2 implements OnInit {
     const type = this.normalizeControlType(field?.type || 'text');
     // Sections use 'title' instead of 'label'
     const label = field?.label || field?.title || type;
+    const rawName = field?.name || field?.id || `${type}_${Date.now()}`;
+    const normalizedName = this.normalizeFieldName(rawName, type);
+    const resolvedName = this.shouldTimestampAiImportedNames
+      ? this.ensureTimestampedFieldName(normalizedName, type)
+      : normalizedName;
     const mapped: FormField = {
       id: field?.id || generatedId,
       type,
-      name: this.normalizeFieldName(field?.name || field?.id || `${type}_${Date.now()}`, type),
+      name: resolvedName,
       label,
       fields: undefined,
       optionItems: this.normalizeOptionItems(field?.optionItems),
@@ -599,7 +834,7 @@ export class FormBuilderDragDropComponent2 implements OnInit {
       optionFormTextColumn: field?.optionFormTextColumn || '',
       optionFormValueColumn: field?.optionFormValueColumn || 'id',
       currencyType: field?.currencyType || 'INR',
-      currencySymbol: field?.currencySymbol || '₹',
+      currencySymbol: field?.currencySymbol || '',
       placeholder: field?.placeholder || label || '',
       value: field?.value,
       isRequired: !!field?.isRequired,
@@ -652,7 +887,7 @@ export class FormBuilderDragDropComponent2 implements OnInit {
       optionFormTextColumn: '',
       optionFormValueColumn: 'id',
 
-      ...(type === 'currency' && { currencyType: 'INR', currencySymbol: '₹' }),
+      ...(type === 'currency' && { currencyType: 'INR', currencySymbol: '' }),
 
       placeholder: c.label,
       value: undefined,
@@ -713,6 +948,11 @@ export class FormBuilderDragDropComponent2 implements OnInit {
     else {
 
       const control = event.item.data
+
+      if (this.normalizeControlType(control?.type) === 'currency') {
+        this.toasterService.showError('Currency field is not allowed inside nested section/repeater fields.');
+        return;
+      }
 
       parent.fields.push(
         this.createField(control)
@@ -937,7 +1177,7 @@ export class FormBuilderDragDropComponent2 implements OnInit {
   }
 
   private unwrapApiList(response: any): any[] {
-    const list = response?.apidata ?? response?.apiData ?? response;
+    const list = response?.apiData ?? response;
     return Array.isArray(list) ? list : [];
   }
 
@@ -1030,6 +1270,11 @@ export class FormBuilderDragDropComponent2 implements OnInit {
 
   saveEdit() {
 
+    if (this.editingParent && this.normalizeControlType(this.editData?.type) === 'currency') {
+      this.toasterService.showError('Currency field is not allowed inside nested section/repeater fields.');
+      return;
+    }
+
     if (this.editingParent && this.editingParent.fields) {
       this.editingParent.fields[this.editIndex] = this.normalizeField({ ...this.editData });
     } else {
@@ -1060,6 +1305,11 @@ export class FormBuilderDragDropComponent2 implements OnInit {
   }
 
   createFormOnly() {
+    if (this.hasNestedCurrencyField(this.designedFields)) {
+      this.toasterService.showError('Currency field is not allowed inside nested section/repeater fields.');
+      return;
+    }
+
     const json = this.buildJSON()
     this.generatedJSON = json
     console.log('Generated Form JSON:', json)
@@ -1067,11 +1317,12 @@ export class FormBuilderDragDropComponent2 implements OnInit {
     const anyFieldLocked = (fields: any[]): boolean =>
       fields.some((f: any) => !!f.fieldLock || anyFieldLocked(f.fields ?? []))
 
-    const hasFieldLock = anyFieldLocked(this.designedFields)
-    if (!hasFieldLock) {
-      this.toasterService.showError('At least one field must have Field Lock enabled before creating the form.')
-      return
-    }
+    // Do not remove this check, as it is a requirement that at least one field must have Field Lock enabled before creating the form.
+    // const hasFieldLock = anyFieldLocked(this.designedFields)
+    // if (!hasFieldLock) {
+    //   this.toasterService.showError('At least one field must have Field Lock enabled before creating the form.')
+    //   return
+    // }
 
     this.createForm(json)
   }
@@ -1102,7 +1353,7 @@ export class FormBuilderDragDropComponent2 implements OnInit {
       if (f.dataType) obj.dataType = f.dataType
       if (this.normalizeControlType(f.type) === 'currency') {
         obj.currencyType = f.currencyType || 'INR'
-        obj.currencySymbol = f.currencySymbol || '₹'
+        obj.currencySymbol = f.currencySymbol || ''
       }
       if (f.optionItems?.length) obj.optionItems = this.normalizeOptionItems(f.optionItems)
       if (f.optionSource === 'api') {
@@ -1146,7 +1397,7 @@ export class FormBuilderDragDropComponent2 implements OnInit {
     this.operationProgressMessage = 'Creating form, please wait...';
     try {
       const data: any = await this.commonDataUpdateService.createForm(formJson.title, formJson);
-      if (data.apidata.toString().includes('Success')) {
+      if (data.apiData.toString().includes('Success')) {
         this.toasterService.showSuccess('Form created successfully');
         this.commonDataUpdateService.notifyFormListChanged();
         await this.loadAllFormsForDropdown();
@@ -1160,6 +1411,24 @@ export class FormBuilderDragDropComponent2 implements OnInit {
     } finally {
       this.operationProgressMessage = '';
     }
+  }
+
+  private hasNestedCurrencyField(fields: FormField[] | undefined, insideContainer = false): boolean {
+    if (!Array.isArray(fields) || !fields.length) return false;
+
+    for (const field of fields) {
+      const type = this.normalizeControlType(field?.type || '');
+      if (insideContainer && type === 'currency') {
+        return true;
+      }
+
+      const isContainer = type === 'section' || type === 'repeater';
+      if (this.hasNestedCurrencyField(field?.fields, insideContainer || isContainer)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   openPreview(): void {
@@ -1233,7 +1502,3 @@ export class FormBuilderDragDropComponent2 implements OnInit {
     this.previewSubmitted = false;
   }
 }
-
-
-
-

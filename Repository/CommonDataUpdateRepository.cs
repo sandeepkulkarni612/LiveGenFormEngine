@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.UtilityHelper;
@@ -50,7 +50,9 @@ namespace LiveGenFormEngineServer.Repository
 
                 string columnName = root.TryGetProperty("columnName", out var col) ? col.GetString() : null;
 
-                string updatedData = root.TryGetProperty("UpdatedData", out var ud) ? ud.GetString() : null;
+                string updatedData = root.TryGetProperty("UpdatedData", out var ud) && ud.ValueKind != JsonValueKind.Null
+                    ? ud.ToString()
+                    : null;
 
                 Guid recordId = Guid.Parse(formOperation.RecordId.ToString());
 
@@ -70,7 +72,9 @@ namespace LiveGenFormEngineServer.Repository
 
                         var list = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@table_name", formCode),
                                                                                  new NpgsqlParameter("@column_name", _keyCaseConverter.StringConvertToSnakeCase(columnName)));
-                        fieldDataType = list[0]["DataType"] == null ? null : list[0]["DataType"].ToString();
+                        fieldDataType = list.Count > 0 && list[0].TryGetValue("DataType", out var dataType)
+                            ? dataType?.ToString()
+                            : null;
                     }
                     catch (Exception ex)
                     {
@@ -141,20 +145,101 @@ namespace LiveGenFormEngineServer.Repository
 
                 string orignalColumnName = _keyCaseConverter.StringConvertToSnakeCase(columnName);
                 string tableName = _keyCaseConverter.StringConvertToSnakeCase(formOperation.TableName);
+                if (tableName == "form_css" && orignalColumnName == "group")
+                {
+                    await using var ensureGroupColumn = new NpgsqlCommand(@"
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS ""group"" VARCHAR(120) NULL;
+                    ", conn, tx);
+                    await ensureGroupColumn.ExecuteNonQueryAsync();
+                }
+                else if (tableName == "form_css" &&
+                         orignalColumnName is "ai_suggest_button_css" or "add_new_record_using_qr_button_css")
+                {
+                    await using var ensureActionStyleColumns = new NpgsqlCommand(@"
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS ai_suggest_button_css TEXT NULL;
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS add_new_record_using_qr_button_css TEXT NULL;
+                    ", conn, tx);
+                    await ensureActionStyleColumns.ExecuteNonQueryAsync();
+                }
+                else if (tableName == "form_css" && orignalColumnName.StartsWith("report_", StringComparison.Ordinal))
+                {
+                    await using var ensureReportStyleColumns = new NpgsqlCommand(@"
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_page_orientation VARCHAR(20) NOT NULL DEFAULT 'Portrait';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_header_background VARCHAR(7) NOT NULL DEFAULT '#BDBDBD';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_organization_name_color VARCHAR(7) NOT NULL DEFAULT '#E53935';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_header_text_color VARCHAR(7) NOT NULL DEFAULT '#1976D2';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_header_contact_color VARCHAR(7) NOT NULL DEFAULT '#212121';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_title_color VARCHAR(7) NOT NULL DEFAULT '#2196F3';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_title_background VARCHAR(7) NOT NULL DEFAULT '#BDBDBD';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_content_background VARCHAR(7) NOT NULL DEFAULT '#EEEEEE';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_table_header_background VARCHAR(7) NOT NULL DEFAULT '#EEEEEE';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_table_header_text_color VARCHAR(7) NOT NULL DEFAULT '#000000';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_border_color VARCHAR(7) NOT NULL DEFAULT '#E0E0E0';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_body_text_color VARCHAR(7) NOT NULL DEFAULT '#000000';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_footer_background VARCHAR(7) NOT NULL DEFAULT '#BDBDBD';
+                        ALTER TABLE livegen.form_css
+                        ADD COLUMN IF NOT EXISTS report_footer_text_color VARCHAR(7) NOT NULL DEFAULT '#B71C1C';
+                    ", conn, tx);
+                    await ensureReportStyleColumns.ExecuteNonQueryAsync();
+                }
+
+                string quotedColumnName = tableName == "form_css" && orignalColumnName == "group"
+                    ? "\"group\""
+                    : orignalColumnName;
                 /* ---------------- Dynamic Column Update ---------------- */
                 string dynamicSql = $@"
                           UPDATE livegen.{tableName}
-                          SET {orignalColumnName} = @updatedData
+                          SET {quotedColumnName} = @updatedData
                           WHERE record_id = @recordId";
 
                 await using (var cmd = new NpgsqlCommand(dynamicSql, conn, tx))
                 {
-                    var npgsqlDataType = _postgreSqlDataTypeHelper.GetPgValueDataType(updatedData, fieldDataType);
-
-                    var updatedParam = new NpgsqlParameter("@updatedData", npgsqlDataType.DbType)
+                    NpgsqlParameter updatedParam;
+                    if (tableName == "form_css" && orignalColumnName == "sortorder")
                     {
-                        Value = npgsqlDataType.Value ?? DBNull.Value
-                    };
+                        if (string.IsNullOrWhiteSpace(updatedData))
+                        {
+                            updatedParam = new NpgsqlParameter("@updatedData", NpgsqlTypes.NpgsqlDbType.Integer)
+                            {
+                                Value = DBNull.Value
+                            };
+                        }
+                        else if (int.TryParse(updatedData, out int sortOrder))
+                        {
+                            updatedParam = new NpgsqlParameter("@updatedData", NpgsqlTypes.NpgsqlDbType.Integer)
+                            {
+                                Value = sortOrder
+                            };
+                        }
+                        else
+                        {
+                            throw new ArgumentException("Sort order must be a whole number.");
+                        }
+                    }
+                    else
+                    {
+                        var npgsqlDataType = _postgreSqlDataTypeHelper.GetPgValueDataType(updatedData, fieldDataType);
+                        updatedParam = new NpgsqlParameter("@updatedData", npgsqlDataType.DbType)
+                        {
+                            Value = npgsqlDataType.Value ?? DBNull.Value
+                        };
+                    }
 
                     cmd.Parameters.Add(updatedParam);
                     cmd.Parameters.AddWithValue("@recordId", recordId);
@@ -175,4 +260,3 @@ namespace LiveGenFormEngineServer.Repository
         }
     }
 }
-
