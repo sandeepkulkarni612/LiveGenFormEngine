@@ -8,14 +8,18 @@ import { MobileUsersService } from '../../services/MobileUsers.service';
 import { PageTitleService } from '../../services/PageTitle.service';
 import { AuthService } from '../../services/AuthService';
 import { EnvService } from '../../services/EnvService';
+import { MatIconModule } from '@angular/material/icon';
+import { RoleService } from '../../services/Role.service';
+import { normalizeRoleFormCode } from '../settings/role-management/role-management.models';
 
 
 @Component({
     selector: 'app-dashboard',
     standalone: true,
-    imports: [CommonModule, RouterModule],
+    imports: [CommonModule, RouterModule, MatIconModule],
     template: `
-  <div class="min-h-screen bg-gray-100 p-2">
+  <ng-container *ngIf="!isCheckingRoleAccess; else roleAccessLoading">
+  <div *ngIf="hasAssignedForms; else noAssignedForms" class="min-h-screen bg-gray-100 p-2">
 
     <!-- ================= HERO ================= -->
 
@@ -81,7 +85,7 @@ import { EnvService } from '../../services/EnvService';
                     LiveGen Dashboard
                 </span>
 
-                👋
+                <mat-icon class="align-middle text-amber-500" style="font-size:32px;width:32px;height:32px;line-height:32px;">emoji_people</mat-icon>
 
             </h1>
 
@@ -97,8 +101,17 @@ import { EnvService } from '../../services/EnvService';
 
                 <button
                     type="button"
+                    (click)="goToSampleForms()"
+                    class="px-7 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white font-semibold shadow-lg transition">
+
+                    Sample Forms
+
+                </button>
+
+                <button
+                    type="button"
                     (click)="goToSelectedForm('AI-FORM-BUILDER-001')"
-                    class="px-7 py-3 rounded-xl bg-amber-600 hover:bg-indigo-700 text-white font-semibold shadow-lg transition">
+                    class="px-7 py-3 rounded-xl bg-amber-600 hover:bg-green-700 text-white font-semibold shadow-lg transition">
 
                     + AI Form Builder
 
@@ -107,7 +120,7 @@ import { EnvService } from '../../services/EnvService';
                 <button
                     type="button"
                     (click)="goToSelectedForm('CREATE-FORM-001')"
-                    class="px-7 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-lg transition">
+                    class="px-7 py-3 rounded-xl bg-indigo-600 hover:bg-green-700 text-white font-semibold shadow-lg transition">
 
                     + Create Form
 
@@ -133,7 +146,7 @@ import { EnvService } from '../../services/EnvService';
             <div
                 class="bg-white rounded-2xl shadow-xl p-5 border w-24 h-24 flex items-center justify-center">
 
-                📊
+                <mat-icon class="text-indigo-500" style="font-size:34px;width:34px;height:34px;line-height:34px;">bar_chart</mat-icon>
 
             </div>
 
@@ -178,13 +191,13 @@ import { EnvService } from '../../services/EnvService';
                     </h2>
 
                     <p class="text-green-600 mt-3 text-sm">
-                        ▲ 8% Increase
+                         8% Increase
                     </p>
 
                 </div>
                 <div
                     class="w-16 h-16 rounded-xl bg-blue-100 flex items-center justify-center text-3xl">
-                    🌐
+                    <mat-icon class="text-blue-600" style="font-size:30px;width:30px;height:30px;line-height:30px;">public</mat-icon>
                 </div>
             </div>
         </div>
@@ -201,13 +214,13 @@ import { EnvService } from '../../services/EnvService';
                     </h2>
 
                     <p class="text-green-600 mt-3 text-sm">
-                        ▲ 6%
+                         6%
                     </p>
 
                 </div>
                 <div
                     class="w-16 h-16 rounded-xl bg-green-100 flex items-center justify-center text-3xl">
-                    📱
+                    <mat-icon class="text-green-600" style="font-size:30px;width:30px;height:30px;line-height:30px;">phone_android</mat-icon>
                 </div>
             </div>
         </div>
@@ -229,7 +242,7 @@ import { EnvService } from '../../services/EnvService';
                 </div>
                 <div
                     class="w-16 h-16 rounded-xl bg-purple-100 flex items-center justify-center text-3xl">
-                    📋
+                    <mat-icon class="text-purple-600" style="font-size:30px;width:30px;height:30px;line-height:30px;">description</mat-icon>
                 </div>
             </div>
         </div>
@@ -252,7 +265,7 @@ import { EnvService } from '../../services/EnvService';
                     </p>
                 </div>
                 <div class="w-16 h-16 rounded-xl bg-orange-100 flex items-center justify-center text-3xl">
-                    📝
+                    <mat-icon class="text-orange-600" style="font-size:30px;width:30px;height:30px;line-height:30px;">assignment</mat-icon>
                 </div>
             </div>
         </div>
@@ -275,81 +288,13 @@ import { EnvService } from '../../services/EnvService';
                     </p>
                 </div>
                 <div  class="w-16 h-16 rounded-xl bg-emerald-100 flex items-center justify-center text-3xl">
-                    ✅
+                    <mat-icon class="text-emerald-600" style="font-size:30px;width:30px;height:30px;line-height:30px;">check_circle</mat-icon>
                 </div>
             </div>
         </div>
     </div>
 
 
-
-    <!-- ================= QUICK ACTIONS ================= -->
-
-    <div class="bg-white rounded-2xl shadow p-6 mb-2">
-        <h2 class="text-xl font-bold mb-5">
-            Quick Actions
-        </h2>
-
-        <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-9 gap-4">
-
-            <button type="button" (click)="goToSelectedForm('AI-FORM-BUILDER-001')" class="bg-gray-50 hover:bg-blue-600 hover:text-white rounded-xl p-5 transition">
-                🤖
-                <br>
-                AI Builder
-            </button>
-
-            <button type="button" (click)="goToSelectedForm('CREATE-FORM-001')" class="bg-gray-50 hover:bg-indigo-600 hover:text-white rounded-xl p-5 transition">
-                ➕
-                <br>
-                New Form
-            </button>        
-
-            <button type="button" (click)="goToSelectedForm('PORTAL-USER-CREATION-001')" class="bg-gray-50 hover:bg-green-600 hover:text-white rounded-xl p-5 transition">
-                👥
-                <br>
-                Portal Users
-            </button>
-
-            <button type="button" (click)="goToSelectedForm('MOBILE-USER-CREATION-001')" class="bg-gray-50 hover:bg-green-600 hover:text-white rounded-xl p-5 transition">
-                📱
-                <br>
-                Mobile Users
-            </button>
-
-            <button type="button" (click)="goToSelectedForm('CLOUD-DRIVE-001')" class="bg-gray-50 hover:bg-purple-600 hover:text-white rounded-xl p-5 transition">
-                📊
-                <br>
-                LiveGen Vault
-            </button>
-
-            <button type="button" (click)="goToSelectedForm('BULK-UPLOAD-001')" class="bg-gray-50 hover:bg-orange-500 hover:text-white rounded-xl p-5 transition">
-                📤
-                <br>
-                Bulk Upload
-            </button>
-
-            <button type="button" (click)="goToSelectedForm('CALENDAR-EVENT-001')" class="bg-gray-50 hover:bg-pink-500 hover:text-white rounded-xl p-5 transition">
-                📥
-                <br>
-                Calendar Schedule
-            </button>
-
-            <button type="button" (click)="goToSelectedForm('STICKY-NOTES-001')" class="bg-gray-50 hover:bg-pink-500 hover:text-white rounded-xl p-5 transition">
-                �️
-                <br>
-                Sticky Notes
-            </button>
-
-            <button type="button" (click)="goToSelectedForm('WHITEBOARD-001')" class="bg-gray-50 hover:bg-pink-500 hover:text-white rounded-xl p-5 transition">
-                �️
-                <br>
-                Whiteboard
-            </button>
-            
-            
-       
-          </div>
-    </div>
 
     <!-- ================= CONTENT ================= -->
 
@@ -364,7 +309,10 @@ import { EnvService } from '../../services/EnvService';
                 <div class="flex flex-wrap items-center gap-2">
                     <select class="border rounded-lg px-3 py-2 text-sm" [value]="selectedCurrencyRange" (change)="onCurrencyRangeChange($event)">
                         <option value="7d">Last 7 Days</option>
+                        <option value="15d">Last 15 Days</option>
                         <option value="30d">Last 30 Days</option>
+                        <option value="90d">Last 90 Days</option>
+                        <option value="180d">Last 180 Days</option>
                         <option value="365d">Last 365 Days</option>
                     </select>
 
@@ -427,7 +375,9 @@ import { EnvService } from '../../services/EnvService';
                 <div #currencyChartContainer class="h-full w-full" [class.hidden]="!currencyChartHasData"></div>
                 <div *ngIf="!currencyChartHasData" class="h-full flex items-center justify-center text-center">
                     <div>
-                        <div class="text-5xl mb-3">💹</div>
+                        <div class="mb-3">
+                            <mat-icon class="text-indigo-400" style="font-size:48px;width:48px;height:48px;line-height:48px;">savings</mat-icon>
+                        </div>
                         <p class="text-gray-600 font-medium">No currency fields found in recent forms</p>
                         <p class="text-gray-400 text-sm mt-1">Create a Currency control in form builder to populate this chart.</p>
                     </div>
@@ -486,7 +436,7 @@ import { EnvService } from '../../services/EnvService';
 
             <!-- <button type="button" (click)="goToForms()" class="text-indigo-600 font-semibold">
 
-                View All →
+                View All 
 
             </button> -->
 
@@ -516,7 +466,11 @@ import { EnvService } from '../../services/EnvService';
 
                 <tbody>
 
-                    <tr *ngFor="let form of recentForms" class="border-b hover:bg-gray-50 cursor-pointer" (click)="openForm(form)">
+                    <tr *ngFor="let form of recentForms"
+                        class="border-b"
+                        [ngClass]="form.status === 'Active' ? 'hover:bg-gray-50 cursor-pointer' : 'cursor-not-allowed opacity-70'"
+                        [attr.aria-disabled]="form.status !== 'Active'"
+                        (click)="openForm(form)">
 
                         <td class="py-4">{{ form.formName }}</td>
 
@@ -548,6 +502,28 @@ import { EnvService } from '../../services/EnvService';
     </div>
 
 </div>
+  </ng-container>
+
+  <ng-template #roleAccessLoading>
+    <div class="min-h-[60vh] flex items-center justify-center p-6">
+      <p class="text-slate-600">Checking your form access...</p>
+    </div>
+  </ng-template>
+
+  <ng-template #noAssignedForms>
+    <div class="min-h-[60vh] flex items-center justify-center bg-gray-100 p-6">
+      <div class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <mat-icon class="mb-4 text-amber-500" style="font-size:48px;width:48px;height:48px;line-height:48px;">admin_panel_settings</mat-icon>
+        <h1 class="text-2xl font-semibold text-slate-900">No forms assigned</h1>
+        <p class="mt-3 text-slate-600">
+          {{ roleAccessCheckFailed
+            ? 'We could not verify your form access.'
+            : 'There are no forms assigned to your role yet.' }}
+          Please contact your administrator for assistance.
+        </p>
+      </div>
+    </div>
+  </ng-template>
   `,
     styles: []
 })
@@ -559,7 +535,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     totalPortalUsers: number = 0;
     recentForms: Array<{ recordId: string; formName: string; formCode: string; tableName: string; totalRecords: number; createdBy: string; status: string }> = [];
     currencyChartHasData = false;
-    selectedCurrencyRange: '7d' | '30d' | '365d' = '30d';
+    selectedCurrencyRange: '7d' | '15d' | '30d' | '90d' | '180d' | '365d' = '30d';
     selectedCurrencyFormCode = 'ALL';
     selectedCurrencyChartType: 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'doughnut' | 'radar' = 'bar';
     currencyFormsForFilter: Array<{ formCode: string; formName: string }> = [];
@@ -582,7 +558,11 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     private currencyFormDetailsByCode = new Map<string, Array<{ fieldName: string; fieldLabel: string; initialInvestment: number; finalAmount: number; profit: number; loss: number; net: number }>>();
     private lastChartStateKey = '';
     private chartRenderFrame: number | null = null;
-
+    private quickActionAccessReady = false;
+    private quickActionAllowedCodes = new Set<string>();
+    isCheckingRoleAccess = true;
+    hasAssignedForms = true;
+    roleAccessCheckFailed = false;
     constructor(
         private formCSSService: FormCSSService,
         private mobileUsersService: MobileUsersService,
@@ -590,12 +570,14 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         private http: HttpClient,
         private authService: AuthService,
         private envService: EnvService,
+        private roleService: RoleService,
         private router: Router,
         private cdr: ChangeDetectorRef
     ) { }
 
     async ngOnInit(): Promise<void> {
         this.pageTitleService.setTitle('Dashboard');
+        await this.loadQuickActionPermissions();
         try {
             const forms = await this.formCSSService.GetAllFormList();
             this.allFormsSource = Array.isArray(forms) ? forms : [];
@@ -612,7 +594,8 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
         try {
             const mobileUsers: any = await this.mobileUsersService.getAllMobileUsersList();
-            this.totalMobileUsers = mobileUsers?.apidata?.length ?? 0;
+            this.totalMobileUsers = mobileUsers?.apiData?.length ?? 0;
+            this.cdr.detectChanges();
         } catch (err) {
             console.error('Error loading mobile users count', err);
         }
@@ -629,6 +612,47 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         } catch (err) {
             console.error('Error loading portal users count', err);
         }
+    }
+
+    canShowQuickAction(formCode: string): boolean {
+        if (!this.quickActionAccessReady) return true;
+
+        const normalizedFormCode = this.normalizeCode(formCode);
+        return this.quickActionAllowedCodes.has(normalizeRoleFormCode(normalizedFormCode));
+    }
+
+    private async loadQuickActionPermissions(): Promise<void> {
+        const roleName = (localStorage.getItem('userRoleName') || '').trim().toLowerCase();
+        const roleId = (localStorage.getItem('userRoleId') || '').trim();
+
+        // Keep admin/unassigned behavior unchanged.
+        if (!roleId || roleName === 'admin') {
+            this.quickActionAccessReady = true;
+            this.isCheckingRoleAccess = false;
+            return;
+        }
+
+        try {
+            const accessRows = await this.roleService.getFormAccess(roleId);
+            const allowedCodes = (accessRows || [])
+                .map((row: any) => normalizeRoleFormCode(row?.formCode))
+                .filter((code: string) => !!code);
+            this.quickActionAllowedCodes = new Set(allowedCodes);
+            this.hasAssignedForms = allowedCodes.length > 0;
+        } catch (error) {
+            console.error('Failed to load quick-action permissions:', error);
+            this.quickActionAllowedCodes = new Set<string>();
+            this.hasAssignedForms = false;
+            this.roleAccessCheckFailed = true;
+        } finally {
+            this.quickActionAccessReady = true;
+            this.isCheckingRoleAccess = false;
+            this.cdr.detectChanges();
+        }
+    }
+
+    private normalizeCode(value: any): string {
+        return String(value ?? '').trim().toUpperCase();
     }
 
     ngAfterViewInit(): void {
@@ -651,7 +675,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
     async onCurrencyRangeChange(event: Event): Promise<void> {
         const target = event.target as HTMLSelectElement;
-        this.selectedCurrencyRange = (target.value as '7d' | '30d' | '365d') || '30d';
+        this.selectedCurrencyRange = (target.value as '7d' | '15d' | '30d' | '90d' | '180d' | '365d') || '30d';
         await this.refreshCurrencyAnalytics();
     }
 
@@ -727,6 +751,10 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         this.router.navigate(['/dashboard/form-designer'], { queryParams: { formCode } });
     }
 
+    goToSampleForms(): void {
+        this.router.navigate(['/dashboard/sample-forms']);
+    }
+
 
 
     // goToCreateForm(): void {
@@ -769,8 +797,8 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     //     this.router.navigate(['/dashboard/calendar-event-management']);
     // }
 
-    openForm(form: { recordId: string }): void {
-        if (!form?.recordId) return;
+    openForm(form: { recordId: string; status: string }): void {
+        if (!form?.recordId || form.status !== 'Active') return;
         this.router.navigate(['/dashboard/forms', form.recordId]);
     }
 
@@ -792,7 +820,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         });
 
         return sorted.slice(0, 10).map((f: any) => {
-            const isActiveRaw = f?.isActive ?? f?.is_active ?? true;
+            const isActiveRaw = f?.formActive ?? f?.form_active ?? f?.isActive ?? f?.is_active ?? true;
             const isDeletedRaw = f?.isDelete ?? f?.is_delete ?? false;
             const isActive = this.toBool(isActiveRaw) && !this.toBool(isDeletedRaw);
 
@@ -1011,7 +1039,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
                     recordRows.push({
                         label,
                         amount: this.round2(recordAmount),
-                        symbol: currencyFields[0]?.currencySymbol || '₹',
+                        symbol: currencyFields[0]?.currencySymbol || '',
                         formCode: form.formCode,
                         initialInvestment: this.round2(recordInitialInvestment),
                         profit: this.round2(recordProfit),
@@ -1045,7 +1073,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
             return {
                 label: form.formName || form.formCode,
                 amount: Math.round((total + Number.EPSILON) * 100) / 100,
-                symbol: currencyFields[0]?.currencySymbol || '₹',
+                symbol: currencyFields[0]?.currencySymbol || '',
                 formCode: form.formCode,
                 initialInvestment: Math.round((totalInitialInvestment + Number.EPSILON) * 100) / 100,
                 profit: Math.round((totalProfit + Number.EPSILON) * 100) / 100,
@@ -1062,7 +1090,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
             const key = String(row.formCode || '').toLowerCase();
             if (!key) return;
             this.currencyTotalByFormCode.set(key, {
-                symbol: row.symbol || '₹',
+                symbol: row.symbol || '',
                 amount: row.amount || 0
             });
         });
@@ -1137,7 +1165,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
                     fields.push({
                         name,
                         label: String(field?.label || name),
-                        currencySymbol: String(field?.currencySymbol || '₹')
+                        currencySymbol: String(field?.currencySymbol || '')
                     });
                 }
 
@@ -1284,7 +1312,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
         const labels = this.filteredCurrencyChartRows.map(x => x.label);
         const amounts = this.filteredCurrencyChartRows.map(x => x.amount);
-        const symbols = this.filteredCurrencyChartRows.map(x => x.symbol || '₹');
+        const symbols = this.filteredCurrencyChartRows.map(x => x.symbol || '');
         const pieData = this.filteredCurrencyChartRows.map((x, index) => ({
             name: x.label,
             value: x.amount,
@@ -1299,7 +1327,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         const axisTooltipFormatter = (params: any) => {
             const p = Array.isArray(params) ? params[0] : params;
             const idx = Number(p?.dataIndex ?? 0);
-            const symbol = symbols[idx] || '₹';
+            const symbol = symbols[idx] || '';
             const amount = Number(p?.value ?? 0).toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
@@ -1307,7 +1335,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
             return `${p?.name ?? ''}<br/><b>${symbol} ${amount}</b>`;
         };
         const pieTooltipFormatter = (p: any) => {
-            const symbol = p?.data?.symbol || '₹';
+            const symbol = p?.data?.symbol || '';
             const amount = Number(p?.value ?? 0).toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
@@ -1317,7 +1345,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         const radarTooltipFormatter = (p: any) => {
             const values: number[] = p?.value || [];
             const lines = labels.map((label, idx) => {
-                const symbol = symbols[idx] || '₹';
+                const symbol = symbols[idx] || '';
                 const amount = Number(values[idx] ?? 0).toLocaleString(undefined, {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2
@@ -1329,7 +1357,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         const radarIndicators = labels.map((name, idx) => ({
             name,
             max: Math.max(...amounts, 1) * 1.2,
-            axisLabel: { formatter: () => symbols[idx] || '₹' }
+            axisLabel: { formatter: () => symbols[idx] || '' }
         }));
 
         this.currencyChart.setOption({
@@ -1524,13 +1552,15 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
         const to = this.formatDate(today);
         const fromDate = new Date(today);
 
-        if (this.selectedCurrencyRange === '7d') {
-            fromDate.setDate(fromDate.getDate() - 7);
-        } else if (this.selectedCurrencyRange === '30d') {
-            fromDate.setDate(fromDate.getDate() - 30);
-        } else {
-            fromDate.setDate(fromDate.getDate() - 365);
-        }
+        const rangeDays: Record<typeof this.selectedCurrencyRange, number> = {
+            '7d': 7,
+            '15d': 15,
+            '30d': 30,
+            '90d': 90,
+            '180d': 180,
+            '365d': 365
+        };
+        fromDate.setDate(fromDate.getDate() - rangeDays[this.selectedCurrencyRange]);
 
         return { from: this.formatDate(fromDate), to };
     }
@@ -1589,11 +1619,11 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     getCurrencySummarySymbol(): string {
-        if (!this.filteredCurrencyChartRows.length) return '₹';
+        if (!this.filteredCurrencyChartRows.length) return '';
         if (this.selectedCurrencyFormCode !== 'ALL') {
-            return this.filteredCurrencyChartRows[0]?.symbol || '₹';
+            return this.filteredCurrencyChartRows[0]?.symbol || '';
         }
-        return this.filteredCurrencyChartRows[0]?.symbol || '₹';
+        return this.filteredCurrencyChartRows[0]?.symbol || '';
     }
 
     formatCurrencyValue(value: number): string {
@@ -1622,7 +1652,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
             maximumFractionDigits: 2
         });
 
-        return `${total.symbol || '₹'} ${amount}`;
+        return `${total.symbol || ''} ${amount}`;
     }
 
     private round2(value: number): number {

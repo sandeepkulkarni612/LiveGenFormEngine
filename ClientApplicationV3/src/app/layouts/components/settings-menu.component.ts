@@ -2,10 +2,13 @@ import { Component, EventEmitter, Output, HostListener, ElementRef, OnInit } fro
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { RoleService } from '../../services/Role.service';
+import { normalizeRoleFormCode } from '../../pages/settings/role-management/role-management.models';
+import { MatIconModule } from '@angular/material/icon';
 
 interface SettingItem {
   label: string;
   icon: string;
+  iconColor?: string;
   path?: string;
   action?: string;
   sidebarCode?: string;
@@ -14,7 +17,7 @@ interface SettingItem {
 @Component({
   selector: 'app-settings-menu',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, MatIconModule],
   template: `
     <div class="relative">
       <button 
@@ -36,7 +39,7 @@ interface SettingItem {
           *ngFor="let item of settingsMenu"
           (click)="handleSettingClick(item)"
           class="w-full flex items-center gap-3 px-4 py-2 text-gray-700 hover:bg-blue-50 text-sm transition text-left">
-          <span class="text-lg">{{ item.icon }}</span>
+          <mat-icon [style.color]="item.iconColor || '#475569'" style="font-size:18px;width:18px;height:18px;line-height:18px;">{{ item.icon }}</mat-icon>
           <span>{{ item.label }}</span>
         </button>
       </div>
@@ -49,21 +52,13 @@ export class SettingsMenuComponent implements OnInit {
 
   isOpen = false;
 
-  private staticCodeBySidebarCode: Record<string, string> = {
-    'CREATE-FORM-001': 'STATIC_CREATE_FORM',
-    'FORM-SETTING-001': 'STATIC_FORM_SETTING',
-    'GRID-SETTING-001': 'STATIC_GRID_SETTING',
-    'MOBILE-USER-CREATION-001': 'STATIC_MOBILE_USER_CREATION',
-    'PORTAL-USER-CREATION-001': 'STATIC_PORTAL_USER_CREATION'
-  };
-
   private allSettingsMenu: SettingItem[] = [
-    { label: 'Create Form', icon: '➕', action: 'createForm', sidebarCode: 'CREATE-FORM-001' },
-    { label: 'Form Setting', icon: '⚙️', action: 'formSetting', sidebarCode: 'FORM-SETTING-001' },
-    //{ label: 'Field Setting', icon: '📋', action: 'fieldSetting' },
-    { label: 'Grid Setting', icon: '📊', action: 'gridSetting', sidebarCode: 'GRID-SETTING-001' },
-    { label: 'Mobile User Registration', icon: '📱', action: 'mobileUserRegistration', sidebarCode: 'MOBILE-USER-CREATION-001' },
-    { label: 'Portal User Creation', icon: '🌐', action: 'portalUserCreation', sidebarCode: 'PORTAL-USER-CREATION-001' }
+    { label: 'Create Form', icon: 'post_add', iconColor: '#2563eb', action: 'createForm', sidebarCode: 'CREATE-FORM-001' },
+    { label: 'Form Setting', icon: 'settings', iconColor: '#7c3aed', action: 'formSetting', sidebarCode: 'FORM-SETTING-001' },
+    //{ label: 'Field Setting', icon: '', action: 'fieldSetting' },
+    { label: 'Grid Setting', icon: 'table_chart', iconColor: '#0ea5e9', action: 'gridSetting', sidebarCode: 'GRID-SETTING-001' },
+    { label: 'Mobile User Creation', icon: 'phone_android', iconColor: '#16a34a', action: 'mobileUserRegistration', sidebarCode: 'MOBILE-USER-CREATION-001' },
+    { label: 'Portal User Creation', icon: 'language', iconColor: '#ea580c', action: 'portalUserCreation', sidebarCode: 'PORTAL-USER-CREATION-001' }
   ];
 
   settingsMenu: SettingItem[] = [...this.allSettingsMenu];
@@ -96,14 +91,13 @@ export class SettingsMenuComponent implements OnInit {
       const accessRows = await this.roleService.getFormAccess(roleId);
       const allowedCodes = new Set(
         (accessRows || [])
-          .map((row: any) => this.normalizeCode(row?.formCode))
+          .map((row: any) => normalizeRoleFormCode(row?.formCode))
           .filter((code: string) => !!code)
       );
 
       this.settingsMenu = this.allSettingsMenu.filter((item) => {
         const sidebarCode = this.normalizeCode(item.sidebarCode);
-        const staticCode = this.staticCodeBySidebarCode[sidebarCode];
-        return staticCode ? allowedCodes.has(this.normalizeCode(staticCode)) : true;
+        return allowedCodes.has(normalizeRoleFormCode(sidebarCode));
       });
     } catch (error) {
       console.error('Failed to apply role-based settings menu filtering:', error);

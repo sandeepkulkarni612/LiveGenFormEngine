@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "handoverid", "type": "text", "label": "Handover ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Handover ID", "errorMessage": "Handover ID is required", "regexPattern": "" },
+    { "name": "assetname", "type": "text", "label": "Asset Name", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Asset Name", "errorMessage": "Asset name is required", "regexPattern": "" },
+    { "name": "assetserial", "type": "text", "label": "Asset Serial Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Serial Number", "errorMessage": "Serial number is required", "regexPattern": "" },
+    { "name": "handoverdate", "type": "date", "label": "Handover Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Handover Date", "errorMessage": "Handover date is required", "regexPattern": "" },
+    { "name": "handoverparties", "type": "section", "label": "Handover Parties", "fields": [
+      { "name": "issuedto", "type": "text", "label": "Issued To", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Recipient name", "errorMessage": "Recipient is required", "regexPattern": "" },
+      { "name": "issuedby", "type": "text", "label": "Issued By", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Issuer name", "errorMessage": "Issuer is required", "regexPattern": "" },
+      { "name": "condition", "type": "select", "label": "Asset Condition", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "optionItems": [{ "text": "New", "value": "new" }, { "text": "Good", "value": "good" }, { "text": "Needs attention", "value": "attention" }], "placeholder": "Select condition", "errorMessage": "Condition is required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Handover Parties", "errorMessage": "Handover details are required", "regexPattern": "" },
+    { "name": "acknowledged", "type": "checkbox", "label": "Recipient Acknowledgement", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Acknowledged", "errorMessage": "Acknowledgement is required", "regexPattern": "" }
+  ]
+}

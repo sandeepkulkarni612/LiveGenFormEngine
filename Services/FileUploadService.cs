@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Drawing;
+using DocumentFormat.OpenXml.Drawing;
 using DocumentFormat.OpenXml.Drawing.Charts;
 using DocumentFormat.OpenXml.Office.Word;
 using DocumentFormat.OpenXml.Spreadsheet;
@@ -661,7 +661,7 @@ namespace LiveGenFormEngineServer.Services
 
             }
 
-            //✅ Add file bytes and other metadata to result
+            // Add file bytes and other metadata to result
             if (dataList.Count > 0)
             {
                 dataList[0]["FileBytes"] = fileBytes;
@@ -813,6 +813,7 @@ namespace LiveGenFormEngineServer.Services
                             ["UploadType"] = "Single",
                             ["ResultMessage"] = "File Deleted successfully",
                             ["UploadStatus"] = "Success",
+                            ["ResultStatus"] = "Success",
 
 
                         };
@@ -889,7 +890,7 @@ namespace LiveGenFormEngineServer.Services
 
 
 
-                //        //var apiResult = new { apidata = message };
+                //        //var apiResult = new { apiData = message };
 
                 //        //if (jsonDataOutput != null && jsonDataOutput != "")
                 //        //{
@@ -1154,3 +1155,4 @@ namespace LiveGenFormEngineServer.Services
     }
 
 }
+

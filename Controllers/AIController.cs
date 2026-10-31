@@ -31,7 +31,7 @@ namespace LiveGenFormEngineServer.Controllers
             _tokenService = tokenService;
         }
 
-        // ── GET /api/AI/ping — diagnostic (no OpenAI call, no auth) ──────────────
+        //    GET /api/AI/ping - diagnostic (no OpenAI call, no auth)               
         [HttpGet("ping")]
         [AllowAnonymous]
         public IActionResult Ping()
@@ -44,12 +44,12 @@ namespace LiveGenFormEngineServer.Controllers
                 status        = hasConfig ? "ready" : "missing_api_key",
                 model,
                 keyConfigured = hasConfig,
-                keyPrefix     = hasConfig ? configToken![..10] + "…" : "(not set)",
+                keyPrefix     = hasConfig ? configToken![..10] + "" : "(not set)",
                 note          = "Per-user ai_token from DB overrides this config token when set."
             });
         }
 
-        // ── POST /api/AI/generate-form ────────────────────────────────────────────
+        //    POST /api/AI/generate-form                                             
         [HttpPost("generate-form")]
         public async Task<IActionResult> GenerateForm([FromBody] GenerateFormRequest request)
         {
@@ -62,7 +62,7 @@ Control Type Reference (use EXACTLY these values for the ""type"" field):
 |---------------|---------------------------|----------------------------------------------------------|
 | text          | input[type=text]          | General single-line text                                 |
 | email         | input[type=email]         | Email address                                            |
-| tel           | input[type=tel]           | Phone/mobile — ALWAYS use tel, NEVER ""phone""           |
+| tel           | input[type=tel]           | Phone/mobile - ALWAYS use tel, NEVER ""phone""           |
 | number        | input[type=number]        | Numeric values                                           |
 | password      | input[type=password]      | Password or secret input                                 |
 | url           | input[type=url]           | Website or link fields                                   |
@@ -70,9 +70,9 @@ Control Type Reference (use EXACTLY these values for the ""type"" field):
 | time          | input[type=time]          | Time picker                                              |
 | datetime      | input[type=datetime-local]| Date + time combined                                     |
 | textarea      | textarea                  | Multi-line text                                          |
-| select        | select (single)           | Single-choice dropdown — NEVER use ""dropdown""          |
+| select        | select (single)           | Single-choice dropdown - NEVER use ""dropdown""          |
 | multiselect   | select[multiple]          | Multiple-choice dropdown                                 |
-| radio         | input[type=radio]         | Single choice from a small list (≤6 options)             |
+| radio         | input[type=radio]         | Single choice from a small list (6 options)             |
 | checkbox      | input[type=checkbox]      | Boolean yes/no or multi-check group                      |
 | toggle        | custom toggle switch      | Boolean on/off setting                                   |
 | range         | input[type=range]         | Numeric slider                                           |
@@ -82,14 +82,47 @@ Control Type Reference (use EXACTLY these values for the ""type"" field):
 | repeater      | dynamic row list          | Repeatable group of fields (e.g. list of items)          |
 | gps           | geolocation capture       | GPS / map location capture                               |
 | signature     | signature pad             | Handwritten signature capture                            |
+| photowithcomment | file + comment metadata | Photo upload with associated comment                     |
+| documentwithexpiration | file + date metadata | Document upload with from/to date metadata               |
+| documentwithexpirationandremarknote | file + date + remark | Document upload with expiration and remark note          |
+
+| currency      | numeric + calc fields     | Monetary input with derived pricing fields               |
+
+| tags          | chips/tag entry           | Add one or more free-form tags                           |
+
+| buttongroup   | grouped option buttons    | Single choice displayed as buttons                       |
+| cardselect    | card-style selector       | Select one option from visual cards                      |
+
+
+| statusbadge   | badge/status display      | Display status label with visual emphasis                |
+| matrix        | table/matrix input        | Grid-style row/column data capture                       |
+
+| voiceinput    | microphone capture        | Capture spoken text/input                                |
+| barcodescanner| barcode scanner input     | Scan barcode/QR into a field                             |
+| webcamphoto   | webcam capture            | Take photo directly from device camera                   |
+| imageannotation | drawable image canvas   | Mark up or annotate an image                             |
 ";
+/*
+    | progressbar   | progress indicator        | Visual progress display                                  |
+    | qrcodedisplay | QR output block           | Render QR code from field value                          |
+    | heading       | static heading text       | Section title or display-only heading                    |
+    | colorpicker   | input[type=color]         | Pick a color value                                       |
+    | otp           | segmented numeric input   | One-time passcode entry                                  |
+| duration      | hh:mm:ss input            | Duration capture (hours/minutes/seconds)                 |
+| daterange     | from/to date inputs       | Capture start and end dates                              |
+| rating        | star rating widget        | Collect rating score                                     |
+| autocomplete  | searchable input/select   | Search and select from suggestions                       |
+| cascadeselect | dependent dropdowns       | Hierarchical parent/child option selection               |
+| formula       | computed expression field | Calculated value from other fields                       |
+| counter       | auto-increment display    | Auto-generated serial/counter value                      |
+*/
 
             string systemPrompt;
             string userMessage;
 
             if (request.ExistingSchema.HasValue)
             {
-                // ── MODIFY MODE: apply incremental changes to an existing schema ─
+                //    MODIFY MODE: apply incremental changes to an existing schema  
                 systemPrompt = $@"
 You are an expert form designer AI for the LiveGen Form Engine.
 You will receive an EXISTING form schema (JSON) and a user instruction describing CHANGES to make.
@@ -104,19 +137,19 @@ Your task: Apply ONLY the requested changes. Follow these rules strictly:
 
 {controlTypeRef}
 
-Return ONLY the complete modified schema as valid JSON — no markdown, no explanation.
+Return ONLY the complete modified schema as valid JSON - no markdown, no explanation.
 The output must contain ALL sections and ALL fields (preserved + modified + new).
 ";
                 userMessage = $"Existing schema:\n{request.ExistingSchema.Value}\n\nInstruction: {request.Description}";
             }
             else
             {
-                // ── CREATE MODE: build a new form from a plain-English description ─
+                //    CREATE MODE: build a new form from a plain-English description  
                 systemPrompt = $@"
 You are an expert form designer AI for the LiveGen Form Engine.
 Given a plain-English description, generate a JSON form schema.
 
-Return ONLY valid JSON — no markdown fences, no explanation.
+Return ONLY valid JSON - no markdown fences, no explanation.
 
 Schema shape (sections can contain nested sub-sections using type ""section""):
 {{
@@ -182,12 +215,13 @@ Schema shape (sections can contain nested sub-sections using type ""section""):
 {controlTypeRef}
 
 CRITICAL RULES:
-- NEVER use ""phone"" — use ""tel"".
-- NEVER use ""dropdown"" — use ""select"".
+- NEVER use ""phone"" - use ""tel"".
+- NEVER use ""dropdown"" - use ""select"".
+- NEVER use ""photowithdocexpiration"" - use ""documentwithexpiration"".
 - For optionItems: {{ ""text"": ""..."", ""value"": ""..."" }}.
 - Use meaningful camelCase field names (e.g. customerName, invoiceDate).
 - Group related fields into top-level sections.
-- When a section has sub-topics (e.g. Equipment → Maintenance Schedule, Usage Statistics), create NESTED sub-sections of type ""section"" inside that section's fields array. Nest as deeply as the description implies.
+- When a section has sub-topics (e.g. Equipment  Maintenance Schedule, Usage Statistics), create NESTED sub-sections of type ""section"" inside that section's fields array. Nest as deeply as the description implies.
 - Use type ""repeater"" for lists of repeated items (e.g. repair history entries, line items).
 - Use type ""gps"" for GPS/location capture fields.
 - Use type ""signature"" for signature fields.
@@ -221,7 +255,7 @@ CRITICAL RULES:
             }
         }
 
-        // ── POST /api/AI/suggest-values ───────────────────────────────────────────
+        //    POST /api/AI/suggest-values                                            
         [HttpPost("suggest-values")]
         public async Task<IActionResult> SuggestValues([FromBody] SuggestValuesRequest request)
         {
@@ -232,7 +266,7 @@ CRITICAL RULES:
 You are a smart form-filling assistant.
 Given partial form data (already filled fields) and a list of remaining empty fields,
 suggest the most likely values for each empty field based on context.
-Return ONLY valid JSON — an object where keys are field names and values are the suggested values.
+Return ONLY valid JSON - an object where keys are field names and values are the suggested values.
 Example: { ""city"": ""Mumbai"", ""country"": ""India"" }
 Use null for fields you cannot reasonably suggest.
 Return ONLY the JSON object, no explanation.
@@ -257,7 +291,7 @@ Return ONLY the JSON object, no explanation.
             }
         }
 
-        // ── POST /api/AI/validate-form ────────────────────────────────────────────
+        //    POST /api/AI/validate-form                                             
         [HttpPost("validate-form")]
         public async Task<IActionResult> ValidateForm([FromBody] ValidateFormRequest request)
         {
@@ -292,7 +326,7 @@ Return ONLY the JSON object, no explanation.
             }
         }
 
-        // ── POST /api/AI/grid-command ─────────────────────────────────────────────
+        //    POST /api/AI/grid-command                                              
         [HttpPost("grid-command")]
         public async Task<IActionResult> GridCommand([FromBody] GridCommandRequest request)
         {
@@ -320,11 +354,11 @@ Return ONLY a single JSON object with this exact structure (no markdown, no expl
 }
 
 Intent rules:
-- insert: add a new record — extract field values from the command into fieldValues
-- edit: open a record for editing — use matchCriteria to identify it, set matchedRecordId if found in data
-- delete: delete a record — use matchCriteria, set matchedRecordId if found
-- showDocuments: show uploaded files — set matchedRecordId and fieldName (the document column)
-- search: filter/find records — put the search term in searchQuery
+- insert: add a new record - extract field values from the command into fieldValues
+- edit: open a record for editing - use matchCriteria to identify it, set matchedRecordId if found in data
+- delete: delete a record - use matchCriteria, set matchedRecordId if found
+- showDocuments: show uploaded files - set matchedRecordId and fieldName (the document column)
+- search: filter/find records - put the search term in searchQuery
 - unknown: command cannot be understood
 
 When searching data rows, match matchCriteria values case-insensitively.
@@ -363,7 +397,7 @@ User command: {request.Command}";
             }
         }
 
-        // ── POST /api/AI/chat ─────────────────────────────────────────────────────
+        //    POST /api/AI/chat                                                      
         [HttpPost("chat")]
         public async Task<IActionResult> Chat([FromBody] ChatRequest request)
         {
@@ -387,7 +421,7 @@ Keep responses under 3 sentences.
             return Ok(new { reply = content });
         }
 
-        // ── POST /api/AI/generate-document ─────────────────────────────────────
+        //    POST /api/AI/generate-document                                      
         [HttpPost("generate-document")]
         public async Task<IActionResult> GenerateDocument([FromBody] GenerateDocumentRequest request)
         {
@@ -480,7 +514,7 @@ Output format: {format}
             }
         }
 
-        // ── POST /api/AI/edit-document ─────────────────────────────────────────
+        //    POST /api/AI/edit-document                                          
         [HttpPost("edit-document")]
         public async Task<IActionResult> EditDocument([FromBody] EditDocumentRequest request)
         {
@@ -574,9 +608,6 @@ Current document content:
             }
         }
 
-        // ── Helpers ───────────────────────────────────────────────────────────────
-
-        // ── GET /api/AI/my-credentials ────────────────────────────────────────────
         [HttpGet("my-credentials")]
         public async Task<IActionResult> GetMyCredentials()
         {
@@ -589,11 +620,11 @@ Current document content:
             {
                 aiAccount,
                 aiTokenConfigured = !string.IsNullOrWhiteSpace(aiToken),
-                aiTokenPrefix     = !string.IsNullOrWhiteSpace(aiToken) ? aiToken[..Math.Min(10, aiToken.Length)] + "…" : null
+                aiTokenPrefix     = !string.IsNullOrWhiteSpace(aiToken) ? aiToken[..Math.Min(10, aiToken.Length)] + "" : null
             });
         }
 
-        // ── PUT /api/AI/my-credentials ────────────────────────────────────────────
+        // PUT /api/AI/my-credentials 
         [HttpPut("my-credentials")]
         public async Task<IActionResult> UpdateMyCredentials([FromBody] UpdateAiCredentialsRequest request)
         {
@@ -615,7 +646,7 @@ Current document content:
         private async Task<(string? content, string? error)> CallOpenAIWithHistory(
             string systemPrompt, List<object> messages, int maxTokens = 2048)
         {
-            // ── 1. Resolve token: DB user setting → config fallback ───────────────
+            //    1. Resolve token: DB user setting  config fallback                
             string? token   = null;
             string? account = null;
             var userEmail   = _tokenService.GetUserEmail();
@@ -709,7 +740,7 @@ Current document content:
         }
     }
 
-    // ── Request DTOs ─────────────────────────────────────────────────────────────
+    //    Request DTOs                                                              
 
     public record GenerateFormRequest
     {
@@ -789,3 +820,4 @@ Current document content:
         public string Type { get; set; } = "";
     }
 }
+

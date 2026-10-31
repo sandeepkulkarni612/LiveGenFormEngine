@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+﻿import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './AuthService';
 import { EnvService } from './EnvService';
@@ -64,7 +64,24 @@ export class RoleService {
       });
     });
   }
-  getMyFormPermissions(formCode: string): Promise<{ canInsert: boolean; canUpdate: boolean; canDelete: boolean }> {
+  getMyFormPermissions(formCode: string): Promise<{
+    canInsert: boolean;
+    canUpdate: boolean;
+    canDelete: boolean;
+    canShowActionMenu: boolean;
+    canViewMenu: boolean;
+    canEditMenu: boolean;
+    canShareMenu: boolean;
+    canGenerateQrMenu: boolean;
+    canEmailMenu: boolean;
+    canCopyMenu: boolean;
+    canGeneratePdfMenu: boolean;
+    canExportExcelMenu: boolean;
+    canExportWordMenu: boolean;
+    canExportImageMenu: boolean;
+    canExportRtfMenu: boolean;
+    canSendToMobileMenu: boolean;
+  }> {
     return new Promise((resolve, reject) => {
       this.http.get<any>(`${this.base()}/GetMyFormPermissions/${encodeURIComponent(formCode)}`, { headers: this.headers }).subscribe({
         next: (res: any) => {
@@ -72,7 +89,20 @@ export class RoleService {
           resolve({
             canInsert: permissions.canInsert === true,
             canUpdate: permissions.canUpdate === true,
-            canDelete: permissions.canDelete === true
+            canDelete: permissions.canDelete === true,
+            canShowActionMenu: permissions.canShowActionMenu === true,
+            canViewMenu: permissions.canViewMenu === true,
+            canEditMenu: permissions.canEditMenu === true,
+            canShareMenu: permissions.canShareMenu === true,
+            canGenerateQrMenu: permissions.canGenerateQrMenu === true,
+            canEmailMenu: permissions.canEmailMenu === true,
+            canCopyMenu: permissions.canCopyMenu === true,
+            canGeneratePdfMenu: permissions.canGeneratePdfMenu === true,
+            canExportExcelMenu: permissions.canExportExcelMenu === true,
+            canExportWordMenu: permissions.canExportWordMenu === true,
+            canExportImageMenu: permissions.canExportImageMenu === true,
+            canExportRtfMenu: permissions.canExportRtfMenu === true,
+            canSendToMobileMenu: permissions.canSendToMobileMenu === true
           });
         },
         error: reject
@@ -80,7 +110,25 @@ export class RoleService {
     });
   }
 
-  saveFormAccess(roleId: string, formCodes: string[], accessEntries?: Array<{ formCode: string; canInsert: boolean; canUpdate: boolean; canDelete: boolean }>): Promise<any> {
+  saveFormAccess(roleId: string, formCodes: string[], accessEntries?: Array<{
+    formCode: string;
+    canInsert: boolean;
+    canUpdate: boolean;
+    canDelete: boolean;
+    canShowActionMenu: boolean;
+    canViewMenu: boolean;
+    canEditMenu: boolean;
+    canShareMenu: boolean;
+    canGenerateQrMenu: boolean;
+    canEmailMenu: boolean;
+    canCopyMenu: boolean;
+    canGeneratePdfMenu: boolean;
+    canExportExcelMenu: boolean;
+    canExportWordMenu: boolean;
+    canExportImageMenu: boolean;
+    canExportRtfMenu: boolean;
+    canSendToMobileMenu: boolean;
+  }>): Promise<any> {
     return new Promise((resolve, reject) => {
       this.http.post<any>(
         `${this.base()}/SaveFormAccess`,
@@ -102,7 +150,7 @@ export class RoleService {
     });
   }
 
-  // Returns ["ALL"] for admin/no-role, or specific ["STATIC_DASHBOARD", ...] for non-admin.
+  // Returns ["ALL"] for admin/no-role, or the allowed sidebar/form codes for non-admin.
   getMyStaticFormCodes(): Promise<string[]> {
     return new Promise((resolve, reject) => {
       this.http.get<any>(`${this.base()}/GetMyStaticFormCodes`, { headers: this.headers }).subscribe({
@@ -125,3 +173,5 @@ export class RoleService {
     });
   }
 }
+
+

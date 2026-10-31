@@ -101,7 +101,7 @@ import { MatIconModule } from '@angular/material/icon';
           <section>
             <h3 class="text-base font-semibold text-gray-800 mb-2">9. Contact Us</h3>
             <p>If you have questions about our use of cookies, please contact us at:</p>
-            <p class="mt-1"><strong>Email:</strong> support&#64;livegentechnologies.com , support&#64;livegenformengine.com</p>
+            <p class="mt-1"><strong>Email:</strong> support&#64;livegentechnologies.com</p>
             <p><strong>Phone:</strong> +91 99752 63368</p>
           </section>
         </div>

@@ -1,4 +1,4 @@
-using LiveGenFormEngineServer.Models;
+﻿using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Repositories;
 
 namespace LiveGenFormEngineServer.Services
@@ -22,7 +22,7 @@ namespace LiveGenFormEngineServer.Services
             }
             catch (Exception ex)
             {
-                return new { apidata = $"Internal server error: {ex.Message}" };
+                return new { apiData = $"Internal server error: {ex.Message}" };
             }
 
         }
@@ -37,7 +37,7 @@ namespace LiveGenFormEngineServer.Services
             }
             catch (Exception ex)
             {
-                return new { apidata = $"Internal server error: {ex.Message}" };
+                return new { apiData = $"Internal server error: {ex.Message}" };
             }
         }
 
@@ -50,8 +50,9 @@ namespace LiveGenFormEngineServer.Services
             }
             catch (Exception ex)
             {
-                return new { apidata = $"Internal server error: {ex.Message}" };
+                return new { apiData = $"Internal server error: {ex.Message}" };
             }
         }
     }
 }
+

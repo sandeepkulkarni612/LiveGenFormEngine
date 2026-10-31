@@ -1,4 +1,4 @@
-﻿namespace LiveGenFormEngineServer.NginxConfigUpdate
+namespace LiveGenFormEngineServer.NginxConfigUpdate
 {
     public class NginxConfig1
     {
@@ -9,15 +9,15 @@
 # -------------------------
 worker_processes auto;   # Automatically set the number of worker processes
                          # Nginx will match the number of available CPU cores
-                         # Example: 8-core CPU → 8 worker processes
+                         # Example: 8-core CPU  8 worker processes
 
 # -------------------------
 # Events Block
 # -------------------------
 events {
     worker_connections 1024;   # Max simultaneous connections per worker process
-                               # Total max = worker_processes × worker_connections
-                               # Example: 8 workers × 1024 = 8192 concurrent connections
+                               # Total max = worker_processes  worker_connections
+                               # Example: 8 workers  1024 = 8192 concurrent connections
 }
 
 # -------------------------

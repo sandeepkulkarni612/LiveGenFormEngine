@@ -51,7 +51,7 @@ export class RegexPatternPipe implements PipeTransform {
 
 }
 
-// ✅ PhoneMaskPipe
+//  PhoneMaskPipe
 @Pipe({ name: 'phoneMask' })
 export class PhoneMaskPipe implements PipeTransform {
   transform(value: string): string {
@@ -64,7 +64,7 @@ export class PhoneMaskPipe implements PipeTransform {
   }
 }
 
-// ✅ CreditCardMaskPipe
+//  CreditCardMaskPipe
 @Pipe({ name: 'creditCardMask' })
 export class CreditCardMaskPipe implements PipeTransform {
   transform(value: string): string {
@@ -72,7 +72,7 @@ export class CreditCardMaskPipe implements PipeTransform {
   }
 }
 
-// ✅ SlugifyPipe
+//  SlugifyPipe
 @Pipe({ name: 'slugify' })
 export class SlugifyPipe implements PipeTransform {
   transform(value: string): string {
@@ -81,7 +81,7 @@ export class SlugifyPipe implements PipeTransform {
   }
 }
 
-// ✅ TitleCasePipe
+//  TitleCasePipe
 @Pipe({ name: 'titleCaseCustom' })
 export class TitleCaseCustomPipe implements PipeTransform {
   transform(value: string): string {
@@ -89,7 +89,7 @@ export class TitleCaseCustomPipe implements PipeTransform {
   }
 }
 
-// ✅ StripHtmlPipe
+//  StripHtmlPipe
 @Pipe({ name: 'stripHtml' })
 export class StripHtmlPipe implements PipeTransform {
   transform(value: string): string {
@@ -97,7 +97,7 @@ export class StripHtmlPipe implements PipeTransform {
   }
 }
 
-// ✅ JsonPrettyPipe
+//  JsonPrettyPipe
 @Pipe({ name: 'jsonPretty' })
 export class JsonPrettyPipe implements PipeTransform {
   transform(value: any): string {
@@ -105,7 +105,7 @@ export class JsonPrettyPipe implements PipeTransform {
   }
 }
 
-// ✅ FileSizePipe
+//  FileSizePipe
 @Pipe({ name: 'fileSize' })
 export class FileSizePipe implements PipeTransform {
   transform(bytes: number): string {
@@ -117,7 +117,7 @@ export class FileSizePipe implements PipeTransform {
   }
 }
 
-// ✅ DurationPipe
+//  DurationPipe
 @Pipe({ name: 'duration' })
 export class DurationPipe implements PipeTransform {
   transform(value: number): string {
@@ -128,7 +128,7 @@ export class DurationPipe implements PipeTransform {
   }
 }
 
-// ✅ TruncateMiddlePipe
+//  TruncateMiddlePipe
 @Pipe({ name: 'truncateMiddle' })
 export class TruncateMiddlePipe implements PipeTransform {
   transform(value: string, visibleStart = 3, visibleEnd = 3): string {
@@ -137,7 +137,7 @@ export class TruncateMiddlePipe implements PipeTransform {
   }
 }
 
-// ✅ UppercaseFirstPipe
+//  UppercaseFirstPipe
 @Pipe({ name: 'uppercaseFirst' })
 export class UppercaseFirstPipe implements PipeTransform {
   transform(value: string): string {
@@ -145,7 +145,7 @@ export class UppercaseFirstPipe implements PipeTransform {
   }
 }
 
-// ✅ LowercaseFirstPipe
+//  LowercaseFirstPipe
 @Pipe({ name: 'lowercaseFirst' })
 export class LowercaseFirstPipe implements PipeTransform {
   transform(value: string): string {
@@ -153,7 +153,7 @@ export class LowercaseFirstPipe implements PipeTransform {
   }
 }
 
-// ✅ SafeHtmlPipe
+//  SafeHtmlPipe
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 @Pipe({ name: 'safeHtml' })
 export class SafeHtmlPipe implements PipeTransform {
@@ -163,7 +163,7 @@ export class SafeHtmlPipe implements PipeTransform {
   }
 }
 
-// ✅ MaskIpAddressPipe
+//  MaskIpAddressPipe
 @Pipe({ name: 'maskIp' })
 export class MaskIpAddressPipe implements PipeTransform {
   transform(value: string): string {
@@ -171,7 +171,7 @@ export class MaskIpAddressPipe implements PipeTransform {
   }
 }
 
-// ✅ CreditCardTypePipe
+//  CreditCardTypePipe
 @Pipe({ name: 'cardType' })
 export class CreditCardTypePipe implements PipeTransform {
   transform(cardNumber: string): string {
@@ -182,16 +182,16 @@ export class CreditCardTypePipe implements PipeTransform {
   }
 }
 
-// ✅ CurrencySymbolPipe
+//  CurrencySymbolPipe
 @Pipe({ name: 'currencySymbol' })
 export class CurrencySymbolPipe implements PipeTransform {
   transform(code: string): string {
-    const symbols: any = { USD: '$', EUR: '€', GBP: '£', INR: '₹' };
+    const symbols: any = { USD: '$', EUR: '', GBP: '', INR: '' };
     return symbols[code.toUpperCase()] || code;
   }
 }
 
-// ✅ EscapeSpecialCharsPipe
+//  EscapeSpecialCharsPipe
 @Pipe({ name: 'escapeRegex' })
 export class EscapeSpecialCharsPipe implements PipeTransform {
   transform(value: string): string {
@@ -199,7 +199,7 @@ export class EscapeSpecialCharsPipe implements PipeTransform {
   }
 }
 
-// ✅ HexToRgbPipe
+//  HexToRgbPipe
 @Pipe({ name: 'hexToRgb' })
 export class HexToRgbPipe implements PipeTransform {
   transform(hex: string): string {
@@ -208,7 +208,7 @@ export class HexToRgbPipe implements PipeTransform {
   }
 }
 
-// ✅ RgbToHexPipe
+//  RgbToHexPipe
 @Pipe({ name: 'rgbToHex' })
 export class RgbToHexPipe implements PipeTransform {
   transform(rgb: string): string {
@@ -217,7 +217,7 @@ export class RgbToHexPipe implements PipeTransform {
   }
 }
 
-// ✅ RemoveWhitespacePipe
+//  RemoveWhitespacePipe
 @Pipe({ name: 'removeWhitespace' })
 export class RemoveWhitespacePipe implements PipeTransform {
   transform(value: string): string {
@@ -225,7 +225,7 @@ export class RemoveWhitespacePipe implements PipeTransform {
   }
 }
 
-// ✅ MaskDatePipe
+//  MaskDatePipe
 @Pipe({ name: 'maskDate' })
 export class MaskDatePipe implements PipeTransform {
   transform(value: string): string {
@@ -249,7 +249,7 @@ export class MaskDatePipe implements PipeTransform {
 <p>{{ '1234567890' | mask:'#####-#####' }}</p>
 <!-- Output: 12345-67890 -->
 
-<!-- More characters than mask → ignored -->
+<!-- More characters than mask  ignored -->
 <p>{{ 'ABCDEFG123456789' | mask:'AA-##-AA' }}</p>
 <!-- Output: AB-12-CD -->
 
@@ -315,7 +315,7 @@ export class MaskDatePipe implements PipeTransform {
 <!-- Output: Visa -->
 
 {{ 'inr' | currencySymbol }}
-<!-- Output: ₹ -->
+<!-- Output:  -->
 
 {{ 'abc.*?' | escapeRegex }}
 <!-- Output: abc\\.\\*\\? -->

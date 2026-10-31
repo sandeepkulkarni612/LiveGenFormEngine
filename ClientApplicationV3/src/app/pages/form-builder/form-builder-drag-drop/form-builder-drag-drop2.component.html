@@ -1,6 +1,6 @@
-﻿<div class="flex flex-col h-full bg-gray-50 overflow-hidden">
+<div class="flex flex-col h-full bg-gray-50 overflow-hidden">
 
-  <!-- ── Operation Progress Overlay ───────────────────────────────── -->
+  <!--  Operation Progress Overlay  -->
   <div *ngIf="operationProgressMessage"
     class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50">
     <div class="bg-white rounded-2xl shadow-2xl px-12 py-9 flex flex-col items-center gap-5 min-w-80">
@@ -13,12 +13,12 @@
     </div>
   </div>
 
-  <!-- ══════════════════ TOP HEADER BAR ══════════════════ -->
+  <!--  TOP HEADER BAR  -->
   <div class="bg-white border-b border-gray-200 px-4 py-2.5 shadow-sm shrink-0">
     <div class="flex items-center gap-3">
 
       <!-- Load Existing Form -->
-      <div class="w-64 shrink-0">
+      <div class="w-48 shrink-0">
         <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Load Form</label>
         <select [(ngModel)]="selectedFormCode" (ngModelChange)="onSelectedFormChange()"
           class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none bg-white"
@@ -31,7 +31,7 @@
       </div>
 
       <!-- Form Title -->
-      <div class="w-52 shrink-0">
+      <div class="w-48 shrink-0">
         <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Form Title</label>
         <input type="text" [(ngModel)]="formConfig.title" placeholder="Enter form title..."
           class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" />
@@ -44,14 +44,7 @@
           class="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none" />
       </div>
 
-      <!-- Generate JSON -->
-      <button (click)="generateJSON()"
-        class="flex items-center gap-1.5 px-3.5 py-1.5 mt-4 bg-gray-700 hover:bg-gray-800 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors shrink-0">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-        </svg>
-        Generate JSON
-      </button>
+    
 
       <!-- Open in AI Editor -->
       <button (click)="openInAIEditor()"
@@ -110,24 +103,119 @@
         Delete Form
       </button>
 
-      <!-- Preview Form -->
-      <button (click)="openPreview()"
-        class="flex items-center gap-1.5 px-3.5 py-1.5 mt-4 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors shrink-0">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-        </svg>
-        Preview Form
-      </button>
+<!-- Actions Dropdown -->
+<div
+  class="relative inline-block mt-4"
+  (click)="$event.stopPropagation()">
 
+  <!-- Dropdown Button -->
+  <button
+    type="button"
+    (click)="showActions = !showActions"
+    class="flex items-center gap-2 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700
+           text-white text-sm font-semibold rounded-lg shadow-sm transition-colors">
+
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        d="M12 6v12m6-6H6" />
+    </svg>
+
+    Actions
+
+    <svg
+      class="w-4 h-4 transition-transform"
+      [class.rotate-180]="showActions"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24">
+      <path
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        stroke-width="2"
+        d="M19 9l-7 7-7-7" />
+    </svg>
+  </button>
+
+  <!-- Dropdown Menu -->
+  <div
+    *ngIf="showActions"
+    class="absolute right-0 z-50 mt-2 w-48 bg-white border border-gray-200
+           rounded-lg shadow-lg py-1">
+
+    <!-- Preview Form -->
+    <button
+      type="button"
+      (click)="openPreview(); showActions = false"
+      class="w-full flex items-center gap-2 px-4 py-2 text-sm text-gray-700
+             hover:bg-gray-100 transition-colors">
+
+      <svg
+        class="w-4 h-4 text-emerald-600"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24">
+
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7z" />
+      </svg>
+
+      Preview Form
+    </button>
+
+    <button
+      type="button"
+      [disabled]="!selectedFormCode"
+      (click)="openFormUpdateHistory(); showActions = false"
+      class="w-full flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors disabled:cursor-not-allowed disabled:opacity-50">
+      <mat-icon class="text-base text-slate-600">history</mat-icon>
+      Update History
+    </button>
+
+    <!-- Generate JSON -->
+    <button
+      type="button"
+      (click)="generateJSON(); showActions = false"
+      class="w-full flex items-center gap-2 px-4 py-2 text-sm text-gray-700
+             hover:bg-gray-100 transition-colors">
+
+      <svg
+        class="w-4 h-4 text-gray-600"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24">
+
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+      </svg>
+
+      Generate JSON
+    </button>
+
+  </div>
+</div>
     </div>
   </div>
 
-  <!-- ══════════════════ MAIN CONTENT ══════════════════ -->
+  <!--  MAIN CONTENT  -->
   <div class="flex flex-1 overflow-hidden">
 
-    <!-- ─── CENTER : Form Designer Canvas ─── -->
-    <div class="flex-1 overflow-y-auto p-6 bg-gray-50">
+    <!--  CENTER : Form Designer Canvas  -->
+    <div class="flex-1 overflow-y-auto p-4 bg-gray-50">
 
       <h2 class="text-base font-semibold text-gray-700 mb-3 flex items-center gap-2">
         <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -135,7 +223,7 @@
             d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0121 9.414V19a2 2 0 01-2 2z" />
         </svg>
         Form Designer
-      </h2>
+      </h2>     
 
       <!-- Drop Zone -->
       <div cdkDropList id="formList"
@@ -197,7 +285,7 @@
               class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
 
             <!-- PASSWORD -->
-            <input *ngIf="field.type==='password'" type="password" placeholder="••••••••"
+            <input *ngIf="field.type==='password'" type="password" placeholder=""
               class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none" readonly />
 
             <!-- URL -->
@@ -229,7 +317,7 @@
             <!-- PHOTO WITH COMMENT -->
             <div *ngIf="field.type==='photowithcomment'" class="space-y-2">
               <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center bg-gray-50">
-                <p class="text-3xl mb-1">📸</p>
+                <p class="text-3xl mb-1"></p>
                 <p class="text-xs text-gray-500">Click to upload photo</p>
               </div>
               <textarea placeholder="Add comment..." rows="2" class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 outline-none resize-none" readonly></textarea>
@@ -238,7 +326,7 @@
             <!-- PHOTO WITH DOCUMENT EXPIRATION -->
             <div *ngIf="field.type==='documentwithexpiration'" class="space-y-2">
               <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center bg-gray-50">
-                <p class="text-3xl mb-1">📸</p>
+                <p class="text-3xl mb-1"></p>
                 <p class="text-xs text-gray-500">Click to upload photo</p>
               </div>
               <div class="grid grid-cols-2 gap-2">
@@ -256,7 +344,7 @@
             <!-- DOCUMENT WITH EXPIRATION AND REMARK -->
             <div *ngIf="field.type==='documentwithexpirationandremarknote'" class="space-y-2">
               <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center bg-gray-50">
-                <p class="text-3xl mb-1">📄</p>
+                <p class="text-3xl mb-1"></p>
                 <p class="text-xs text-gray-500">Click to upload document</p>
               </div>
               <div class="grid grid-cols-2 gap-2">
@@ -333,7 +421,7 @@
             <div *ngIf="field.type==='gps'" class="flex items-center gap-2">
               <button type="button"
                 class="px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700 hover:bg-blue-100 transition-colors">
-                📍 Get Location
+                 Get Location
               </button>
               <span class="text-xs text-gray-400">Lat / Lng will appear here</span>
             </div>
@@ -341,10 +429,10 @@
             <!-- HIDDEN FIELD -->
             <div *ngIf="field.type==='hidden'"
               class="bg-yellow-50 border border-dashed border-yellow-300 px-3 py-2 rounded-lg text-xs text-yellow-700">
-              👁️ Hidden field — not visible to end users
+               Hidden field  not visible to end users
             </div>
 
-            <!-- ─── INPUT CONTROLS ─── -->
+            <!--  INPUT CONTROLS  -->
 
             <!-- COLOR PICKER -->
             <div *ngIf="field.type==='colorpicker'" class="flex items-center gap-3">
@@ -357,7 +445,7 @@
               <label class="block">
                 <span class="block text-[11px] text-gray-600 mb-1">Initial Price</span>
                 <div class="flex rounded-md border border-gray-300 bg-white overflow-hidden">
-                  <span class="px-2 py-1.5 bg-gray-100 text-gray-600 border-r border-gray-300 text-xs">{{ field.currencySymbol || '₹' }}</span>
+                  <span class="px-2 py-1.5 bg-gray-100 text-gray-600 border-r border-gray-300 text-xs">{{ field.currencySymbol || '' }}</span>
                   <input type="number" placeholder="0.00" class="w-full min-w-0 px-2 py-1.5 text-sm outline-none" readonly />
                 </div>
               </label>
@@ -368,7 +456,7 @@
               <label class="block">
                 <span class="block text-[11px] text-gray-600 mb-1">Selling Price</span>
                 <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
-                  <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ field.currencySymbol || '₹' }}</span>
+                  <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ field.currencySymbol || '' }}</span>
                   <input type="number" placeholder="0.00" class="w-full min-w-0 px-2 py-1.5 bg-gray-100 text-sm text-gray-700 outline-none" readonly />
                 </div>
               </label>
@@ -379,7 +467,7 @@
               <label class="block">
                 <span class="block text-[11px] text-gray-600 mb-1">Total</span>
                 <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
-                  <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ field.currencySymbol || '₹' }}</span>
+                  <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ field.currencySymbol || '' }}</span>
                   <input type="number" placeholder="0.00" class="w-full min-w-0 px-2 py-1.5 bg-gray-100 text-sm text-gray-700 outline-none" readonly />
                 </div>
               </label>
@@ -390,7 +478,7 @@
               <label class="block sm:col-span-2">
                 <span class="block text-[11px] font-semibold text-blue-700 mb-1">Final Price</span>
                 <div class="flex rounded-md border border-blue-300 bg-blue-50 overflow-hidden">
-                  <span class="px-2 py-1.5 bg-blue-100 text-blue-700 border-r border-blue-300 text-xs font-semibold">{{ field.currencySymbol || '₹' }} {{ field.currencyType || 'INR' }}</span>
+                  <span class="px-2 py-1.5 bg-blue-100 text-blue-700 border-r border-blue-300 text-xs font-semibold">{{ field.currencySymbol || '' }} {{ field.currencyType || 'INR' }}</span>
                   <input type="number" placeholder="0.00" class="w-full min-w-0 px-2 py-1.5 bg-blue-50 text-sm font-semibold text-blue-900 outline-none" readonly />
                 </div>
               </label>
@@ -400,7 +488,7 @@
             <div *ngIf="field.type==='otp'" class="flex gap-2">
               <div *ngFor="let _ of [].constructor(field.otpLength || 6)"
                 class="w-10 h-11 border-2 border-gray-300 rounded-lg bg-gray-50 flex items-center justify-center text-gray-300 text-lg font-bold">
-                ×
+                
               </div>
             </div>
 
@@ -439,7 +527,7 @@
               </div>
             </div>
 
-            <!-- ─── SELECTION CONTROLS ─── -->
+            <!--  SELECTION CONTROLS  -->
 
             <!-- STAR RATING -->
             <div *ngIf="field.type==='rating'" class="flex items-center gap-1">
@@ -516,7 +604,7 @@
               </div>
             </div>
 
-            <!-- ─── SMART / COMPUTED CONTROLS ─── -->
+            <!--  SMART / COMPUTED CONTROLS  -->
 
             <!-- FORMULA -->
             <div *ngIf="field.type==='formula'"
@@ -540,7 +628,7 @@
               </div>
             </div>
 
-            <!-- ─── LAYOUT / DISPLAY CONTROLS ─── -->
+            <!--  LAYOUT / DISPLAY CONTROLS  -->
 
             <!-- HEADING -->
             <div *ngIf="field.type==='heading'" class="py-1">
@@ -580,7 +668,7 @@
                     <td class="px-2 py-1 border border-gray-200 bg-gray-100 text-gray-500 font-medium">Row {{ ri + 1 }}</td>
                     <td *ngFor="let c of [].constructor(field.matrixCols || 3)"
                       class="px-2 py-1 border border-gray-200">
-                      <input type="text" class="w-14 text-center text-xs outline-none bg-transparent" placeholder="—" readonly />
+                      <input type="text" class="w-14 text-center text-xs outline-none bg-transparent" placeholder="" readonly />
                     </td>
                   </tr>
                 </tbody>
@@ -598,7 +686,7 @@
               </div>
             </div>
 
-            <!-- ─── MEDIA CONTROLS ─── -->
+            <!--  MEDIA CONTROLS  -->
 
             <!-- VOICE INPUT -->
             <div *ngIf="field.type==='voiceinput'" class="flex gap-2">
@@ -639,7 +727,7 @@
             <!-- SECTION / REPEATER : NESTED DROP ZONE -->
             <div *ngIf="field.type==='section' || field.type==='repeater'" class="mt-3 border-t pt-3">
               <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">
-                {{ field.type === 'repeater' ? '🔁 Repeater Fields' : '📦 Section Fields' }}
+                {{ field.type === 'repeater' ? ' Repeater Fields' : ' Section Fields' }}
               </p>
               <div [id]="'section_' + field.id" cdkDropList
                 [cdkDropListData]="field.fields"
@@ -647,14 +735,14 @@
                 (cdkDropListDropped)="dropInside($event, field)"
                 class="border-2 border-dashed border-purple-300 bg-purple-50 p-3 rounded-lg min-h-20 space-y-2 transition-all duration-200 hover:border-purple-400 hover:bg-purple-100/50">
                 <div *ngIf="!field.fields?.length" class="text-xs text-gray-400 text-center py-2 select-none">
-                  💾 Drop child fields here
+                   Drop child fields here
                 </div>
                 <div *ngFor="let f of field.fields" cdkDrag [cdkDragData]="f">
 
-                  <!-- ── L2 regular field ── -->
+                  <!--  L2 regular field  -->
                   <div *ngIf="f.type !== 'section' && f.type !== 'repeater'"
                     class="bg-white border border-gray-200 px-3 py-2 rounded-lg text-sm text-gray-700 flex items-center gap-2 cursor-grab">
-                    <span class="text-gray-400 text-xs">⠿</span>
+                    <span class="text-gray-400 text-xs"></span>
                     <span>{{ f.label }}</span>
                     <span class="ml-auto text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded">{{ f.type }}</span>
                     <div class="flex items-center gap-1 shrink-0">
@@ -666,11 +754,11 @@
                     </div>
                   </div>
 
-                  <!-- ── L2 sub-section / sub-repeater ── -->
+                  <!--  L2 sub-section / sub-repeater  -->
                   <div *ngIf="f.type === 'section' || f.type === 'repeater'"
                     class="bg-white border border-purple-300 rounded-lg overflow-hidden cursor-grab">
                     <div class="flex items-center gap-2 px-3 py-2 bg-purple-50 border-b border-purple-200">
-                      <span class="text-gray-400 text-xs">⠿</span>
+                      <span class="text-gray-400 text-xs"></span>
                       <span class="font-medium text-purple-800 text-sm">{{ f.label }}</span>
                       <span class="ml-auto text-xs text-purple-600 bg-purple-100 px-1.5 py-0.5 rounded">{{ f.type }}</span>
                       <div class="flex items-center gap-1 shrink-0">
@@ -684,10 +772,10 @@
                     <div *ngIf="f.fields?.length" class="px-3 py-2 space-y-1">
                       <ng-container *ngFor="let ff of f.fields">
 
-                        <!-- ── L3 regular field ── -->
+                        <!--  L3 regular field  -->
                         <div *ngIf="ff.type !== 'section' && ff.type !== 'repeater'"
                           class="flex items-center gap-2 px-2 py-1.5 bg-gray-50 border border-gray-100 rounded text-xs text-gray-700">
-                          <span class="text-gray-300 text-xs">⠿</span>
+                          <span class="text-gray-300 text-xs"></span>
                           <span>{{ ff.label }}</span>
                           <span class="ml-auto text-xs text-gray-400 bg-white px-1 py-0.5 rounded border">{{ ff.type }}</span>
                           <div class="flex items-center gap-1 shrink-0">
@@ -699,11 +787,11 @@
                           </div>
                         </div>
 
-                        <!-- ── L3 sub-section / sub-repeater ── -->
+                        <!--  L3 sub-section / sub-repeater  -->
                         <div *ngIf="ff.type === 'section' || ff.type === 'repeater'"
                           class="border border-indigo-200 rounded-lg overflow-hidden">
                           <div class="flex items-center gap-2 px-2 py-1.5 bg-indigo-50 border-b border-indigo-100">
-                            <span class="text-gray-400 text-xs">⠿</span>
+                            <span class="text-gray-400 text-xs"></span>
                             <span class="font-medium text-indigo-800 text-xs">{{ ff.label }}</span>
                             <span class="ml-auto text-xs text-indigo-600 bg-indigo-100 px-1 py-0.5 rounded">{{ ff.type }}</span>
                             <div class="flex items-center gap-1 shrink-0">
@@ -717,10 +805,10 @@
                           <div *ngIf="ff.fields?.length" class="px-2 py-1.5 space-y-1">
                             <ng-container *ngFor="let fff of ff.fields">
 
-                              <!-- ── L4 regular field ── -->
+                              <!--  L4 regular field  -->
                               <div *ngIf="fff.type !== 'section' && fff.type !== 'repeater'"
                                 class="flex items-center gap-2 px-2 py-1 bg-gray-50 border border-gray-100 rounded text-xs text-gray-600">
-                                <span class="text-gray-300 text-xs">⠿</span>
+                                <span class="text-gray-300 text-xs"></span>
                                 <span>{{ fff.label }}</span>
                                 <span class="ml-auto text-xs text-gray-400 bg-white px-1 py-0.5 rounded border">{{ fff.type }}</span>
                                 <div class="flex items-center gap-1 shrink-0">
@@ -732,11 +820,11 @@
                                 </div>
                               </div>
 
-                              <!-- ── L4 sub-section / sub-repeater ── -->
+                              <!--  L4 sub-section / sub-repeater  -->
                               <div *ngIf="fff.type === 'section' || fff.type === 'repeater'"
                                 class="border border-teal-200 rounded overflow-hidden">
                                 <div class="flex items-center gap-2 px-2 py-1 bg-teal-50 border-b border-teal-100">
-                                  <span class="text-gray-400 text-xs">⠿</span>
+                                  <span class="text-gray-400 text-xs"></span>
                                   <span class="font-medium text-teal-800 text-xs">{{ fff.label }}</span>
                                   <span class="ml-auto text-xs text-teal-600 bg-teal-100 px-1 py-0.5 rounded">{{ fff.type }}</span>
                                   <div class="flex items-center gap-1 shrink-0">
@@ -750,7 +838,7 @@
                                 <div *ngIf="fff.fields?.length" class="px-2 py-1 space-y-1">
                                   <div *ngFor="let ffff of fff.fields"
                                     class="flex items-center gap-2 px-2 py-1 bg-gray-50 border border-gray-100 rounded text-xs text-gray-500">
-                                    <span class="text-gray-300 text-xs">⠿</span>
+                                    <span class="text-gray-300 text-xs"></span>
                                     <span>{{ ffff.label }}</span>
                                     <span class="ml-auto text-xs text-gray-400 bg-white px-1 py-0.5 rounded border">{{ ffff.type }}</span>
                                     <div class="flex items-center gap-1 shrink-0">
@@ -782,7 +870,7 @@
       </div>
     </div>
 
-    <!-- ─── RIGHT SIDEBAR : Controls Panel ─── -->
+    <!--  RIGHT SIDEBAR : Controls Panel  -->
     <div class="w-2/9 bg-white border-l border-gray-200 flex flex-col shrink-0 overflow-hidden shadow-inner">
 
       <!-- Sidebar Header -->
@@ -821,7 +909,7 @@
 </div>
 
 
-<!-- ══════════════════ DELETE CONFIRMATION MODAL ══════════════════ -->
+<!--  DELETE CONFIRMATION MODAL  -->
 <div *ngIf="showDeleteConfirmModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50" (click)="cancelDeleteForm()">
   <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4" (click)="$event.stopPropagation()">
     <div class="flex flex-col items-center text-center gap-4">
@@ -857,8 +945,202 @@
   </div>
 </div>
 
+<app-confirm-page-exit-popup
+  *ngIf="showLeaveConfirmationPopup"
+  [message]="leaveConfirmationMessage"
+  (stay)="resolveLeaveConfirmation(false)"
+  (leave)="resolveLeaveConfirmation(true)">
+</app-confirm-page-exit-popup>
 
-<!-- ══════════════════ JSON POPUP MODAL ══════════════════ -->
+<!--  FORM UPDATE OTP MODAL  -->
+<div *ngIf="showFormUpdateOtpModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+  <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl" (click)="$event.stopPropagation()">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h3 class="text-lg font-bold text-slate-900">Verify form update</h3>
+        <p class="mt-2 text-sm text-slate-600">
+          Enter the six-digit code sent to the email registered for your account. The code expires in five minutes.
+        </p>
+        <div class="mt-3 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2">
+          <span class="text-sm text-slate-600">
+            Session time:
+            <strong [class.text-rose-600]="formUpdateOtpTimeRemaining === 0">
+              {{ formUpdateOtpTimeRemainingText }}
+            </strong>
+          </span>
+          <button type="button" (click)="resendFormUpdateOtp()"
+            [disabled]="!!operationProgressMessage || formUpdateOtpTimeRemaining > 0"
+            class="text-sm font-semibold text-indigo-600 hover:text-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">
+            {{ operationProgressMessage.includes('Resending') ? 'Resending...' : 'Resend code' }}
+          </button>
+        </div>
+      </div>
+      <button type="button" (click)="cancelFormUpdateOtp()" aria-label="Close verification"
+        class="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <label for="formUpdateOtp" class="mt-5 block text-sm font-medium text-slate-700">Verification code</label>
+    <input id="formUpdateOtp" name="formUpdateOtp" type="text" inputmode="numeric" autocomplete="one-time-code"
+      maxlength="6" pattern="[0-9]{6}" [(ngModel)]="formUpdateOtp"
+      class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-center text-xl tracking-[0.4em] focus:border-indigo-500 focus:outline-none"
+      placeholder="000000" />
+    <div class="mt-5 flex justify-end gap-3">
+      <button type="button" (click)="cancelFormUpdateOtp()" [disabled]="!!operationProgressMessage"
+        class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+        Cancel
+      </button>
+      <button type="button" (click)="confirmFormUpdateOtp()" [disabled]="!!operationProgressMessage"
+        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
+        {{ operationProgressMessage.includes('Verifying') ? 'Updating...' : 'Verify and Update' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!--  FORM UPDATE HISTORY MODAL  -->
+<div *ngIf="showFormUpdateHistoryModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+  (click)="showFormUpdateHistoryModal = false">
+  <div class="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+    (click)="$event.stopPropagation()">
+    <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+      <div>
+        <h3 class="text-lg font-bold text-slate-900">Form update history</h3>
+        <p class="mt-1 text-sm text-slate-500">{{ formConfig.title || selectedFormCode }}</p>
+      </div>
+      <button type="button" (click)="showFormUpdateHistoryModal = false" aria-label="Close update history"
+        class="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <div class="overflow-y-auto p-6">
+      <p *ngIf="isLoadingFormUpdateHistory" class="py-8 text-center text-sm text-slate-500">Loading update history...</p>
+      <p *ngIf="!isLoadingFormUpdateHistory && formUpdateHistory.length === 0"
+        class="py-8 text-center text-sm text-slate-500">No updates have been tracked for this form yet.</p>
+      <div *ngIf="!isLoadingFormUpdateHistory" class="space-y-4">
+        <article *ngFor="let entry of formUpdateHistory" class="rounded-xl border border-slate-200 p-4">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p class="font-semibold text-slate-800">{{ entry.updatedFormName || selectedFormCode }}</p>
+              <p class="mt-1 text-xs text-slate-500">
+                Updated by {{ entry.updatedBy || 'Unknown user' }} · {{ entry.updatedDate | date:'medium' }}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+                v{{ entry.formVersion }}
+              </span>
+              <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">OTP verified</span>
+            </div>
+          </div>
+          <details class="mt-3">
+            <summary class="cursor-pointer text-sm font-medium text-indigo-700">View before and after forms</summary>
+            <ng-template #historyFormTree let-fields>
+              <ng-container *ngFor="let field of fields">
+                <ng-container *ngIf="field.isVisible !== false">
+                  <section *ngIf="isHistoryContainer(field)"
+                    class="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3">
+                    <h5 class="text-sm font-semibold text-indigo-800">
+                      {{ field.label || field.name || (field.type === 'section' ? 'Section' : 'Repeater') }}
+                    </h5>
+                    <ng-container *ngTemplateOutlet="historyFormTree; context: { $implicit: field.fields || [] }"></ng-container>
+                  </section>
+
+                  <div *ngIf="!isHistoryContainer(field)" class="space-y-1">
+                    <label class="block text-xs font-medium text-slate-700">
+                      {{ field.label || field.name }}
+                      <span *ngIf="field.isRequired" class="text-rose-500">*</span>
+                    </label>
+
+                    <input *ngIf="['text','email','password','url','tel','number','date','time','datetime-local'].includes(field.type)"
+                      [type]="field.type" [value]="field.value ?? ''" [placeholder]="field.placeholder || ''"
+                      disabled class="w-full rounded border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700 disabled:opacity-100" />
+
+                    <textarea *ngIf="field.type === 'textarea'"
+                      [value]="field.value ?? ''" [placeholder]="field.placeholder || ''" rows="2" disabled
+                      class="w-full resize-none rounded border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700 disabled:opacity-100"></textarea>
+
+                    <select *ngIf="field.type === 'select'" [value]="field.value ?? ''" disabled
+                      class="w-full rounded border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700 disabled:opacity-100">
+                      <option value="">-- Select --</option>
+                      <option *ngFor="let option of field.optionItems" [value]="option.value">{{ option.text }}</option>
+                    </select>
+
+                    <select *ngIf="field.type === 'multiselect'" multiple disabled
+                      class="w-full rounded border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700 disabled:opacity-100">
+                      <option *ngFor="let option of field.optionItems" [value]="option.value">{{ option.text }}</option>
+                    </select>
+
+                    <div *ngIf="field.type === 'radio' || field.type === 'checkbox' || field.type === 'toggle'"
+                      class="flex flex-wrap gap-x-4 gap-y-2 rounded border border-slate-200 bg-slate-50 p-3">
+                      <label *ngFor="let option of (field.type === 'radio' ? field.optionItems : [{ text: field.label, value: true }])"
+                        class="inline-flex items-center gap-2 text-sm text-slate-700">
+                        <input [type]="field.type === 'radio' ? 'radio' : 'checkbox'"
+                          [checked]="field.type === 'radio' ? option.value === field.value : field.value === true"
+                          disabled />
+                        {{ option.text }}
+                      </label>
+                    </div>
+
+                    <div *ngIf="!['text','email','password','url','tel','number','date','time','datetime-local','textarea','select','multiselect','radio','checkbox','toggle'].includes(field.type)"
+                      class="flex min-h-10 items-center rounded border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                      <span *ngIf="field.value !== undefined && field.value !== null && field.value !== ''; else controlPlaceholder">
+                        {{ field.value }}
+                      </span>
+                      <ng-template #controlPlaceholder>{{ field.placeholder || field.type }}</ng-template>
+                    </div>
+                  </div>
+                </ng-container>
+              </ng-container>
+            </ng-template>
+            <div class="mt-3 grid gap-4 md:grid-cols-2">
+              <div>
+                <div class="mb-2 border-b border-slate-200 pb-2">
+                  <p class="text-xs font-semibold uppercase text-slate-500">Before</p>
+                  <p class="mt-1 text-sm font-semibold text-slate-800">
+                    {{ entry.previousSnapshot.title || entry.previousFormName || selectedFormCode }}
+                  </p>
+                  <p *ngIf="entry.previousSnapshot.description" class="mt-1 text-xs text-slate-500">
+                    {{ entry.previousSnapshot.description }}
+                  </p>
+                </div>
+                <div class="max-h-[28rem] space-y-3 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">
+                  <ng-container *ngIf="entry.previousSnapshot.fields.length; else noPreviousForm">
+                    <ng-container *ngTemplateOutlet="historyFormTree; context: { $implicit: entry.previousSnapshot.fields }"></ng-container>
+                  </ng-container>
+                  <ng-template #noPreviousForm>
+                    <p class="py-5 text-center text-xs text-slate-500">No form fields in this snapshot.</p>
+                  </ng-template>
+                </div>
+              </div>
+              <div>
+                <div class="mb-2 border-b border-slate-200 pb-2">
+                  <p class="text-xs font-semibold uppercase text-slate-500">After</p>
+                  <p class="mt-1 text-sm font-semibold text-slate-800">
+                    {{ entry.updatedSnapshot.title || entry.updatedFormName || selectedFormCode }}
+                  </p>
+                  <p *ngIf="entry.updatedSnapshot.description" class="mt-1 text-xs text-slate-500">
+                    {{ entry.updatedSnapshot.description }}
+                  </p>
+                </div>
+                <div class="max-h-[28rem] space-y-3 overflow-y-auto rounded-lg border border-slate-200 bg-white p-3">
+                  <ng-container *ngIf="entry.updatedSnapshot.fields.length; else noUpdatedForm">
+                    <ng-container *ngTemplateOutlet="historyFormTree; context: { $implicit: entry.updatedSnapshot.fields }"></ng-container>
+                  </ng-container>
+                  <ng-template #noUpdatedForm>
+                    <p class="py-5 text-center text-xs text-slate-500">No form fields in this snapshot.</p>
+                  </ng-template>
+                </div>
+              </div>
+            </div>
+          </details>
+        </article>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!--  JSON POPUP MODAL  -->
 <div *ngIf="showJsonModal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
   <div class="bg-gray-900 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[85vh]">
 
@@ -895,7 +1177,7 @@
 </div>
 
 
-<!-- ══════════════════ PREVIEW FORM MODAL ══════════════════ -->
+<!--  PREVIEW FORM MODAL  -->
 <div *ngIf="showPreview" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
   <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
 
@@ -1051,7 +1333,7 @@
           <!-- GPS -->
           <div *ngIf="field.type==='gps'" class="flex items-center gap-2">
             <button type="button" class="px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
-              📍 Get Location
+               Get Location
             </button>
             <span class="text-xs text-gray-400">Lat / Lng will appear here</span>
           </div>
@@ -1072,7 +1354,7 @@
             <label class="block">
               <span class="block text-[11px] text-gray-600 mb-1">Initial Price</span>
               <div class="flex rounded-md border border-gray-300 bg-white overflow-hidden">
-                <span class="px-2 py-1.5 bg-gray-100 text-gray-600 border-r border-gray-300 text-xs">{{ field.currencySymbol || '₹' }}</span>
+                <span class="px-2 py-1.5 bg-gray-100 text-gray-600 border-r border-gray-300 text-xs">{{ field.currencySymbol || '' }}</span>
                 <input type="number" placeholder="0.00" class="w-full min-w-0 px-2 py-1.5 text-sm outline-none" readonly />
               </div>
             </label>
@@ -1083,7 +1365,7 @@
             <label class="block">
               <span class="block text-[11px] text-gray-600 mb-1">Selling Price</span>
               <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
-                <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ field.currencySymbol || '₹' }}</span>
+                <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ field.currencySymbol || '' }}</span>
                 <input type="number" placeholder="0.00" class="w-full min-w-0 px-2 py-1.5 bg-gray-100 text-sm text-gray-700 outline-none" readonly />
               </div>
             </label>
@@ -1094,7 +1376,7 @@
             <label class="block">
               <span class="block text-[11px] text-gray-600 mb-1">Total</span>
               <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
-                <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ field.currencySymbol || '₹' }}</span>
+                <span class="px-2 py-1.5 text-gray-500 border-r border-gray-200 text-xs">{{ field.currencySymbol || '' }}</span>
                 <input type="number" placeholder="0.00" class="w-full min-w-0 px-2 py-1.5 bg-gray-100 text-sm text-gray-700 outline-none" readonly />
               </div>
             </label>
@@ -1105,7 +1387,7 @@
             <label class="block sm:col-span-2">
               <span class="block text-[11px] font-semibold text-blue-700 mb-1">Final Price</span>
               <div class="flex rounded-md border border-blue-300 bg-blue-50 overflow-hidden">
-                <span class="px-2 py-1.5 bg-blue-100 text-blue-700 border-r border-blue-300 text-xs font-semibold">{{ field.currencySymbol || '₹' }} {{ field.currencyType || 'INR' }}</span>
+                <span class="px-2 py-1.5 bg-blue-100 text-blue-700 border-r border-blue-300 text-xs font-semibold">{{ field.currencySymbol || '' }} {{ field.currencyType || 'INR' }}</span>
                 <input type="number" placeholder="0.00" class="w-full min-w-0 px-2 py-1.5 bg-blue-50 text-sm font-semibold text-blue-900 outline-none" readonly />
               </div>
             </label>
@@ -1144,7 +1426,7 @@
 
           <!-- RATING -->
           <div *ngIf="field.type==='rating'" class="flex items-center gap-1 text-yellow-500 text-xl">
-            <span *ngFor="let s of [1,2,3,4,5]">★</span>
+            <span *ngFor="let s of [1,2,3,4,5]"></span>
           </div>
 
           <!-- BUTTON GROUP -->
@@ -1312,7 +1594,7 @@
 </div>
 
 
-<!-- ══════════════════ EDIT FIELD MODAL ══════════════════ -->
+<!--  EDIT FIELD MODAL  -->
 <div *ngIf="editing" class="edit-field-modal-boundary fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
   <div cdkDrag cdkDragBoundary=".edit-field-modal-boundary"
     class="bg-white w-full max-w-md rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
@@ -1488,7 +1770,7 @@
               class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none font-mono" />
             <button type="button" (click)="removeOption(i)"
               class="w-7 h-7 flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-colors font-bold text-base leading-none">
-              ×
+              
             </button>
           </div>
           <div *ngIf="!editData.optionItems?.length"
@@ -1595,7 +1877,7 @@
             <input [(ngModel)]="opt.icon" placeholder="e.g. star"
                    class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none font-mono" />
             <button type="button" (click)="removeOption(i)"
-                    class="w-7 h-7 flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-colors font-bold text-base leading-none">×</button>
+                    class="w-7 h-7 flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-colors font-bold text-base leading-none"></button>
           </div>
           <div *ngIf="!editData.optionItems?.length"
                class="text-xs text-gray-400 italic text-center py-2">No cards yet</div>
@@ -1673,10 +1955,10 @@
             <input [(ngModel)]="item.value" placeholder="Child value..."
                    class="px-2 py-1.5 border border-gray-200 rounded-lg text-xs focus:ring-1 focus:ring-blue-400 outline-none font-mono" />
             <button type="button" (click)="removeCascadeItem(i)"
-                    class="w-7 h-7 flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-colors font-bold text-base leading-none">×</button>
+                    class="w-7 h-7 flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-500 rounded-lg transition-colors font-bold text-base leading-none"></button>
           </div>
           <div *ngIf="!editData.cascadeItems?.length"
-               class="text-xs text-gray-400 italic text-center py-2">No items yet. Add parent → child mappings below.</div>
+               class="text-xs text-gray-400 italic text-center py-2">No items yet. Add parent  child mappings below.</div>
           <button type="button" (click)="addCascadeItem()"
                   class="w-full py-1.5 text-xs font-semibold text-blue-600 border border-dashed border-blue-300 rounded-lg hover:bg-blue-50 transition-colors">
             + Add Item

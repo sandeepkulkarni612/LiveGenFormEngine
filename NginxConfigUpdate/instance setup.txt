@@ -1,7 +1,7 @@
-﻿Then update the service file to use your actual directory:
+Then update the service file to use your actual directory:
 
 /var/www/html
-STEP 1 — Create Service
+STEP 1  Create Service
 sudo nano /etc/systemd/system/livegen7257.service
 
 Paste this:
@@ -28,25 +28,25 @@ Environment=ASPNETCORE_ENVIRONMENT=Production
 
 [Install]
 WantedBy=multi-user.target
-STEP 2 — Reload systemd
+STEP 2  Reload systemd
 sudo systemctl daemon-reload
-STEP 3 — Enable Service
+STEP 3  Enable Service
 sudo systemctl enable livegen7257
-STEP 4 — Start Service
+STEP 4  Start Service
 sudo systemctl start livegen7257
-STEP 5 — Check Status
+STEP 5  Check Status
 sudo systemctl status livegen7257
 
 You should see:
 
 Active: active (running)
-STEP 6 — Verify Port
+STEP 6  Verify Port
 sudo ss -tulpn | grep 7257
 
 Expected:
 
 127.0.0.1:7257
-STEP 7 — Create Remaining Services
+STEP 7  Create Remaining Services
 
 Copy:
 
@@ -62,15 +62,15 @@ for port in {7258..7267}
 do
 sudo sed -i "s/7257/$port/g" /etc/systemd/system/livegen$port.service
 done
-STEP 8 — Reload Again
+STEP 8  Reload Again
 sudo systemctl daemon-reload
-STEP 9 — Start All Services
+STEP 9  Start All Services
 for port in {7257..7267}
 do
 sudo systemctl enable livegen$port
 sudo systemctl start livegen$port
 done
-STEP 10 — Verify All Ports
+STEP 10  Verify All Ports
 sudo ss -tulpn | grep dotnet
 
 Expected:
@@ -80,7 +80,7 @@ Expected:
 127.0.0.1:7259
 ...
 127.0.0.1:7267
-STEP 11 — Restart Nginx
+STEP 11  Restart Nginx
 sudo nginx -t
 sudo systemctl restart nginx
 

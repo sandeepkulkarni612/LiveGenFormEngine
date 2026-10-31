@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.UtilityHelper;
@@ -234,6 +234,50 @@ namespace LiveGenFormEngineServer.Repository
             return newRoleId?.ToString() ?? string.Empty;
         }
 
+        private async Task<string> EnsureUserRoleForSchemaAsync(string userSchemaName, string createdBy)
+        {
+            if (string.IsNullOrWhiteSpace(userSchemaName))
+                return string.Empty;
+
+            const string ensureRoleSchemaColumnSql = @"
+                ALTER TABLE livegen.roles
+                ADD COLUMN IF NOT EXISTS user_schema_name TEXT;";
+
+            await _pgSqlQueryExecutor.ExecuteAsync(ensureRoleSchemaColumnSql);
+
+            const string existingRoleSql = @"
+                SELECT record_id
+                FROM livegen.roles
+                WHERE is_delete = false
+                  AND user_schema_name = @userSchemaName
+                  AND lower(name) = 'user'
+                ORDER BY id ASC
+                LIMIT 1;";
+
+            object existingRoleId = await _pgSqlQueryExecutor.ScalarAsync(
+                existingRoleSql,
+                new NpgsqlParameter("@userSchemaName", userSchemaName));
+
+            if (existingRoleId != null)
+                return existingRoleId.ToString() ?? string.Empty;
+
+            const string insertRoleSql = @"
+                INSERT INTO livegen.roles
+                    (record_id, name, description, is_active, is_delete, created_by, created_date, user_schema_name)
+                VALUES
+                    (gen_random_uuid(), @name, @description, true, false, @createdBy, CURRENT_TIMESTAMP, @userSchemaName)
+                RETURNING record_id;";
+
+            object newRoleId = await _pgSqlQueryExecutor.ScalarAsync(
+                insertRoleSql,
+                new NpgsqlParameter("@name", "User"),
+                new NpgsqlParameter("@description", "Default portal user role"),
+                new NpgsqlParameter("@createdBy", string.IsNullOrWhiteSpace(createdBy) ? "system" : createdBy),
+                new NpgsqlParameter("@userSchemaName", userSchemaName));
+
+            return newRoleId?.ToString() ?? string.Empty;
+        }
+
         public async Task<Dictionary<string, object>> InsertPortalUserAsync(Dictionary<string, object> data)
         {
             if (data == null || data.Count == 0)
@@ -321,13 +365,19 @@ namespace LiveGenFormEngineServer.Repository
             _pgSqlQueryExecutor.ApplyPasswordRule(data);
             _pgSqlQueryExecutor.ApplyCommonDefaults(data, true);
 
-            
             // Force sub-users to use the logged-in main user's schema.
             data["UserSchemaName"] = currentUserSchema;
             data["created_by"] = string.IsNullOrWhiteSpace(currentUserEmail) ? email : currentUserEmail;
             data["IsDelete"] = false;
             data["WebLogin"] = webLogin;
 
+            string createdBy = string.IsNullOrWhiteSpace(currentUserEmail) ? email : currentUserEmail;
+            string userRoleId = await EnsureUserRoleForSchemaAsync(currentUserSchema, createdBy);
+            if (!Guid.TryParse(userRoleId, out var userRoleRecordId))
+            {
+                throw new InvalidOperationException("Unable to resolve the default User role for the portal user's schema.");
+            }
+            data["RoleId"] = userRoleRecordId;
 
             string insertResult = await _pgSqlQueryExecutor.DynamicInsertAsync("livegen", "user_registration", data);
 
@@ -400,12 +450,27 @@ namespace LiveGenFormEngineServer.Repository
                 };
             }
 
+            string GetStr(string key) => data.TryGetValue(key, out var value) ? value?.ToString() ?? string.Empty : string.Empty;
+            if (!string.IsNullOrWhiteSpace(GetStr("Password")))
+            {
+                _pgSqlQueryExecutor.ApplyPasswordRule(data);
+            }
+
+            object passwordHash = data.TryGetValue("password_hash", out var hashValue)
+                ? hashValue
+                : DBNull.Value;
+            object passwordSalt = data.TryGetValue("salt", out var saltValue)
+                ? saltValue
+                : DBNull.Value;
+
             string sql = @"
                 UPDATE livegen.user_registration
                 SET
                     first_name = @firstName,
                     last_name = @lastName,
                     mobile_number = @mobileNumber,
+                    password_hash = COALESCE(@passwordHash, password_hash),
+                    salt = COALESCE(@passwordSalt, salt),
                     status = @status,
                     is_active = @isActive,
                     web_login = @webLogin,
@@ -416,7 +481,6 @@ namespace LiveGenFormEngineServer.Repository
                                     AND lower(coalesce(role, '')) = 'portaluser'
                   AND user_schema_name = @currentSchema;";
 
-            string GetStr(string key) => data.TryGetValue(key, out var value) ? value?.ToString() ?? string.Empty : string.Empty;
             bool isActive = GetBoolFromAny(data, "IsActive", true);
             bool webLogin = GetBoolFromAny(data, "WebLogin", true);
             string status = isActive ? "Active" : "Inactive";
@@ -426,6 +490,8 @@ namespace LiveGenFormEngineServer.Repository
                 new NpgsqlParameter("@firstName", GetStr("FirstName")),
                 new NpgsqlParameter("@lastName", GetStr("LastName")),
                 new NpgsqlParameter("@mobileNumber", GetStr("MobileNumber")),
+                new NpgsqlParameter("@passwordHash", NpgsqlTypes.NpgsqlDbType.Text) { Value = passwordHash },
+                new NpgsqlParameter("@passwordSalt", NpgsqlTypes.NpgsqlDbType.Text) { Value = passwordSalt },
                 new NpgsqlParameter("@status", status),
                 new NpgsqlParameter("@isActive", isActive),
                 new NpgsqlParameter("@webLogin", webLogin),
@@ -479,6 +545,7 @@ namespace LiveGenFormEngineServer.Repository
                 SET
                     is_delete = true,
                     is_active = false,
+                    role_id = NULL,
                     updated_date = CURRENT_TIMESTAMP,
                     updated_by = @updatedBy
                 WHERE record_id = @recordId
@@ -661,7 +728,7 @@ namespace LiveGenFormEngineServer.Repository
             }
         }
 
-        // REGISTER WITH OTP — verifies OTP from email_jobs, then creates the user
+        // REGISTER WITH OTP  verifies OTP from email_jobs, then creates the user
         public async Task<Dictionary<string, object>> RegisterWithOTPAsync(Dictionary<string, object> data)
         {
             string email = data.ContainsKey("Email") ? data["Email"]?.ToString() ?? "" : "";
@@ -941,7 +1008,7 @@ Please sign in and change this password from your profile settings immediately f
             }
         }
 
-        // GET AI CREDENTIALS — returns ai_account and ai_token for a given user
+        // GET AI CREDENTIALS  returns ai_account and ai_token for a given user
         public async Task<(string? AiAccount, string? AiToken)> GetAiCredentialsAsync(string email)
         {
             string sql = @"
@@ -961,7 +1028,7 @@ Please sign in and change this password from your profile settings immediately f
                     string.IsNullOrWhiteSpace(aiToken)   ? null : aiToken);
         }
 
-        // UPDATE AI CREDENTIALS — lets a user save their own ai_account and ai_token
+        // UPDATE AI CREDENTIALS  lets a user save their own ai_account and ai_token
         public async Task<bool> UpdateAiCredentialsAsync(string email, string? aiAccount, string? aiToken)
         {
             string sql = @"
@@ -981,7 +1048,7 @@ Please sign in and change this password from your profile settings immediately f
             return rows > 0;
         }
 
-        // CHANGE PASSWORD — verifies current password, then updates hash + salt
+        // CHANGE PASSWORD  verifies current password, then updates hash + salt
         public async Task<Dictionary<string, object>> ChangePasswordAsync(string email, string currentPassword, string newPassword)
         {
             try
@@ -1089,5 +1156,3 @@ Please sign in and change this password from your profile settings immediately f
 //      "Role": "Admin",
 //        "Password": "9975263368"
 //    }
-
-

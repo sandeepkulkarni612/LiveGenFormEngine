@@ -1,4 +1,4 @@
-using LiveGenFormEngineServer.Models;
+﻿using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +24,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Note payload is required.");
 
             Dictionary<string, object> result = await _stickyNotesService.AddNoteAsync(note);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPut("UpdateNote/{recordId}")]
@@ -37,7 +37,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Note payload is required.");
 
             Dictionary<string, object> result = await _stickyNotesService.UpdateNoteAsync(parsedRecordId, note);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpDelete("DeleteNote/{recordId}")]
@@ -47,14 +47,14 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid recordId format.");
 
             Dictionary<string, object> result = await _stickyNotesService.DeleteNoteAsync(parsedRecordId);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("ListNotes")]
         public async Task<IActionResult> ListNotes()
         {
             List<Dictionary<string, object>> result = await _stickyNotesService.ListNotesAsync();
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("ExportBackup")]
@@ -75,7 +75,7 @@ namespace LiveGenFormEngineServer.Controllers
 
             await using Stream stream = file.OpenReadStream();
             Dictionary<string, object> result = await _stickyNotesService.ImportBackupAsync(stream);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPost("SendBackupToMyEmail")]
@@ -85,7 +85,8 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("ToEmail is required.");
 
             Dictionary<string, object> result = await _stickyNotesService.SendBackupToEmailAsync(request.ToEmail.Trim());
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
     }
 }
+

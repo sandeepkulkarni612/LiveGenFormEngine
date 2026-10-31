@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { AuthGuard } from './services/auth.guard';
+import { confirmFormPageExitGuard } from './services/confirm-form-page-exit.guard';
 
 export const routes: Routes = [
   {
@@ -38,6 +39,17 @@ export const routes: Routes = [
       import('./pages/public-article-view/public-article-view.component').then(m => m.PublicArticleViewComponent)
   },
   {
+    path: 'developer-tools',
+    loadComponent: () =>
+      import('./pages/livegen-developer-tools/livegen-developer-tools.component').then(m => m.LivegenDeveloperToolsComponent)
+  },
+  {
+    path: 'form-grid-popup/:id',
+    canActivate: [AuthGuard],
+    loadComponent: () =>
+      import('./pages/form-builder/dynamic-grid/dynamic-grid.component').then(m => m.DynamicGridComponent)
+  },
+  {
     path: 'dashboard',
     canActivate: [AuthGuard],
     loadComponent: () =>
@@ -55,6 +67,7 @@ export const routes: Routes = [
       },
       {
         path: 'form-designer',
+        canDeactivate: [confirmFormPageExitGuard],
         loadComponent: () =>
           import('./pages/form-builder/form-builder-drag-drop/form-builder-drag-drop2.component').then(m => m.FormBuilderDragDropComponent2)
       },
@@ -70,9 +83,30 @@ export const routes: Routes = [
       },
       {
         path: 'create-form',
+        canDeactivate: [confirmFormPageExitGuard],
         loadComponent: () =>
           //import('./pages/settings/create-form/create-form.component').then(m => m.CreateFormComponent)
           import('./pages/form-builder/form-builder-drag-drop/form-builder-drag-drop2.component').then(m => m.FormBuilderDragDropComponent2)
+      },
+      {
+        path: 'sample-forms',
+        loadComponent: () =>
+          import('./pages/sample-forms/sample-forms.component').then(m => m.SampleFormsComponent)
+      },
+      {
+        path: 'form-css-designer',
+        loadComponent: () =>
+          import('./pages/form-theams/form-theams.component').then(m => m.FormTheamsComponent)
+      },
+      {
+        path: 'grid-theams',
+        loadComponent: () =>
+          import('./pages/grid-theams/grid-theams.component').then(m => m.GridTheamsComponent)
+      },
+      {
+        path: 'report-theams',
+        loadComponent: () =>
+          import('./pages/report-theams/report-theams.component').then(m => m.ReportTheamsComponent)
       },
       {
         path: 'form-setting',
@@ -88,6 +122,11 @@ export const routes: Routes = [
         path: 'grid-setting',
         loadComponent: () =>
           import('./pages/settings/grid-setting/grid-setting.component').then(m => m.GridSettingComponent)
+      },
+      {
+        path: 'form-group-management',
+        loadComponent: () =>
+          import('./pages/settings/dynamic-form-group-management/dynamic-form-group-management.component').then(m => m.DynamicFormGroupManagementComponent)
       },
       {
         path: 'mobile-user-registration',
@@ -161,11 +200,13 @@ export const routes: Routes = [
       },
       {
         path: 'bulk-upload',
+        canDeactivate: [confirmFormPageExitGuard],
         loadComponent: () =>
           import('./pages/bulk-upload/bulk-upload.component').then(m => m.BulkUploadComponent)
       },
       {
         path: 'ai-form-builder',
+        canDeactivate: [confirmFormPageExitGuard],
         loadComponent: () =>
           import('./pages/ai-form-builder/ai-form-builder.component').then(m => m.AIFormBuilderComponent)
       },
@@ -191,4 +232,3 @@ export const routes: Routes = [
     redirectTo: '/login'
   }
 ];
-

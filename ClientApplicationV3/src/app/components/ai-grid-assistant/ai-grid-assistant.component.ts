@@ -99,12 +99,12 @@ export class AiGridAssistantComponent implements AfterViewChecked {
 
   intentIcon(intent: string): string {
     switch (intent) {
-      case 'insert': return '➕';
-      case 'edit':   return '✏️';
-      case 'delete': return '🗑️';
-      case 'showDocuments': return '📄';
-      case 'search': return '🔍';
-      default:       return '💡';
+      case 'insert': return '';
+      case 'edit':   return '';
+      case 'delete': return '';
+      case 'showDocuments': return '';
+      case 'search': return '';
+      default:       return '';
     }
   }
 

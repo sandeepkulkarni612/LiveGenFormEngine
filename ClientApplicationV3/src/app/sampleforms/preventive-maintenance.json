@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "workorderid", "type": "text", "label": "Work Order ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Work Order ID", "errorMessage": "Work Order ID is required", "regexPattern": "" },
+    { "name": "assetid", "type": "text", "label": "Asset ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Asset ID", "errorMessage": "Asset ID is required", "regexPattern": "" },
+    { "name": "maintenancecategory", "type": "select", "label": "Maintenance Category", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "optionItems": [{ "text": "Routine", "value": "routine" }, { "text": "Seasonal", "value": "seasonal" }, { "text": "Condition based", "value": "condition-based" }], "placeholder": "Select category", "errorMessage": "Category is required", "regexPattern": "" },
+    { "name": "scheduleddate", "type": "date", "label": "Scheduled Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Scheduled Date", "errorMessage": "Scheduled Date is required", "regexPattern": "" },
+    { "name": "checklist", "type": "section", "label": "Maintenance Checklist", "fields": [
+      { "name": "inspectionnotes", "type": "textarea", "label": "Inspection Notes", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Record inspection findings", "errorMessage": "Inspection notes are required", "regexPattern": "" },
+      { "name": "partsreplaced", "type": "textarea", "label": "Parts Replaced", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "List parts replaced", "errorMessage": "Parts replaced are required", "regexPattern": "" },
+      { "name": "nextduedate", "type": "date", "label": "Next Due Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Next Due Date", "errorMessage": "Next due date is required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Maintenance Checklist", "errorMessage": "Checklist is required", "regexPattern": "" },
+    { "name": "technician", "type": "text", "label": "Technician", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Technician name", "errorMessage": "Technician is required", "regexPattern": "" }
+  ]
+}
