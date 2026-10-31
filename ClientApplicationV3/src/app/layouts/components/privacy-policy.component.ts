@@ -99,9 +99,9 @@ import { MatIconModule } from '@angular/material/icon';
           <section>
             <h3 class="text-base font-semibold text-gray-800 mb-2">10. Contact Us</h3>
             <p>If you have questions about this Privacy Policy, please contact us at:</p>
-            <p class="mt-1"><strong>Email:</strong>  support&#64;livegentechnologies.com , support&#64;livegenformengine.com </p>
+            <p class="mt-1"><strong>Email:</strong>  support&#64;livegentechnologies.com </p>
             <p><strong>Phone:</strong> +91 99752 63368</p>
-            <p><strong>Address:</strong> 104, Vasant Vihar Street, Puna Naka, Solapur, India</p>
+            <p><strong>Address:</strong> 104, Aryanandi Nagar, Vasant Vihar Street, Puna Naka, Solapur, India</p>
           </section>
         </div>
 

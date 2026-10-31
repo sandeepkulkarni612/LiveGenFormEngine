@@ -60,6 +60,8 @@ namespace LiveGenFormEngineServer.Models
 
         public string? JobAssignedUser { get; set; }
 
+        public string? ProjectName { get; set; }
+
         public string? JobLink { get; set; }
 
         public string? FromDate { get; set; }

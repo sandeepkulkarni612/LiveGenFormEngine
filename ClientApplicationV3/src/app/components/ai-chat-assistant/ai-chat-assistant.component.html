@@ -46,7 +46,7 @@
 
       <!-- Welcome -->
       <div *ngIf="messages.length === 0" class="text-center py-6">
-        <p class="text-gray-400 text-sm">👋 Hi! I'm your AI form assistant.</p>
+        <p class="text-gray-400 text-sm"> Hi! I'm your AI form assistant.</p>
         <p class="text-gray-400 text-xs mt-1">Ask me to help fill fields or explain anything.</p>
         <div class="flex flex-col gap-2 mt-4">
           <button *ngFor="let s of starterPrompts"
@@ -85,11 +85,11 @@
       <div [ngClass]="validationResult.isValid ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'"
         class="border rounded-xl p-3 text-xs">
         <p class="font-semibold" [ngClass]="validationResult.isValid ? 'text-green-700' : 'text-red-700'">
-          {{ validationResult.isValid ? '✅ Form looks good!' : '⚠️ Issues found' }}
+          {{ validationResult.isValid ? ' Form looks good!' : ' Issues found' }}
         </p>
         <ul *ngIf="validationResult.issues.length" class="mt-1 space-y-0.5">
           <li *ngFor="let issue of validationResult.issues" class="text-red-600">
-            • <strong>{{ issue.field }}</strong>: {{ issue.message }}
+             <strong>{{ issue.field }}</strong>: {{ issue.message }}
           </li>
         </ul>
         <p *ngIf="validationResult.suggestions" class="mt-1 text-gray-600">
@@ -104,7 +104,7 @@
         [(ngModel)]="inputText"
         (keyup.enter)="sendMessage()"
         [disabled]="isTyping"
-        placeholder="Ask me anything…"
+        placeholder="Ask me anything"
         class="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent"
       />
       <button (click)="sendMessage()"

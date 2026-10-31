@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Models;
+using LiveGenFormEngineServer.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -23,7 +23,7 @@ namespace LiveGenFormEngineServer.Controllers
         }
 
         /// <summary>
-        /// Public endpoint for mobile form fill – no authentication required.
+        /// Public endpoint for mobile form fill  no authentication required.
         /// Only INSERT, UPDATE and GETBYRECORDID actions are permitted.
         /// </summary>
         [AllowAnonymous]
@@ -253,5 +253,6 @@ namespace LiveGenFormEngineServer.Controllers
 //  "formOperation": "Update",  // Added formOperation field
 //  "jsonData": "{\"name\": \"Dnyanada\", \"age\": 5, \"department\": \"CEO\"}"  // jsonData as a string
 //}
+
 
 

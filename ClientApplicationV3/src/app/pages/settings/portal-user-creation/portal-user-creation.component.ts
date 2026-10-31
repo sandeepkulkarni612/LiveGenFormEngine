@@ -1,14 +1,16 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+﻿import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
 import { EnvService } from '../../../services/EnvService';
 import { AuthService } from '../../../services/AuthService';
 import { ToastrNotificationService } from '../../../services/ToastrNotification.service';
 import { PageTitleService } from '../../../services/PageTitle.service';
 import { UtilityHelperService } from '../../../utils/UtilityHelper.service';
+import { RoleService } from '../../../services/Role.service';
 
 interface PortalUserRow {
   recordId: string;
@@ -49,7 +51,7 @@ interface PortalUserRow {
           <button (click)="loadPortalUsers()" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-full">
             Refresh
           </button>
-          <button (click)="openPopup('New')" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
+          <button *ngIf="canInsertPermission" (click)="openPopup('New')" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
             Portal User Creation
           </button>
         </div>
@@ -103,9 +105,9 @@ interface PortalUserRow {
                 <td class="px-4 py-2 border-b border-gray-300">{{ user.createdBy || '-' }}</td>
                 <td class="px-4 py-2 border-b border-gray-300">{{ user.createdDate ? (user.createdDate | date:'MM/dd/yyyy hh:mm a') : '-' }}</td>
                 <td class="px-4 py-2 border-b border-gray-300 nowrap w-72">
-                  <button (click)="openPopup('Edit', user)" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">Edit</button>
+                  <button *ngIf="canUpdatePermission" (click)="openPopup('Edit', user)" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">Edit</button>
                   &nbsp;&nbsp;
-                  <button (click)="openPopup('Delete', user)" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full">Delete</button>
+                  <button *ngIf="canDeletePermission" (click)="openPopup('Delete', user)" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full">Delete</button>
                 </td>
               </tr>
 
@@ -153,19 +155,29 @@ interface PortalUserRow {
             <div>
               <label class="block text-md font-medium text-gray-700 mb-1">Password</label>
               <div class="relative">
-                <input [type]="showPassword ? 'text' : 'password'" formControlName="Password" [placeholder]="isEditMode ? 'Leave empty to keep existing password' : ''" class="block w-full px-3 py-2 pr-11 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
-                <button type="button" (click)="showPassword = !showPassword" class="absolute inset-y-0 right-2 inline-flex items-center text-slate-500 hover:text-slate-700" aria-label="Toggle password visibility">
-                  <mat-icon>{{ showPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
-                </button>
+                <input [type]="showPassword ? 'text' : 'password'" formControlName="Password" [placeholder]="isEditMode ? 'Leave empty to keep existing password' : ''" class="block w-full px-3 py-2 pr-20 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                <div class="absolute inset-y-0 right-2 flex items-center gap-1">
+                  <button type="button" (click)="generatePassword()" class="inline-flex items-center text-slate-500 hover:text-indigo-700" aria-label="Generate password" title="Generate password">
+                    <mat-icon>key</mat-icon>
+                  </button>
+                  <button type="button" (click)="showPassword = !showPassword" class="inline-flex items-center text-slate-500 hover:text-slate-700" aria-label="Toggle password visibility">
+                    <mat-icon>{{ showPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+                  </button>
+                </div>
               </div>
             </div>
             <div>
               <label class="block text-md font-medium text-gray-700 mb-1">Confirm Password</label>
               <div class="relative">
-                <input [type]="showConfirmPassword ? 'text' : 'password'" formControlName="ConfirmPassword" [placeholder]="isEditMode ? 'Leave empty to keep existing password' : ''" class="block w-full px-3 py-2 pr-11 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
-                <button type="button" (click)="showConfirmPassword = !showConfirmPassword" class="absolute inset-y-0 right-2 inline-flex items-center text-slate-500 hover:text-slate-700" aria-label="Toggle confirm password visibility">
-                  <mat-icon>{{ showConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
-                </button>
+                <input [type]="showConfirmPassword ? 'text' : 'password'" formControlName="ConfirmPassword" [placeholder]="isEditMode ? 'Leave empty to keep existing password' : ''" class="block w-full px-3 py-2 pr-20 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
+                <div class="absolute inset-y-0 right-2 flex items-center gap-1">
+                  <button type="button" (click)="generatePassword()" class="inline-flex items-center text-slate-500 hover:text-indigo-700" aria-label="Generate password" title="Generate password">
+                    <mat-icon>key</mat-icon>
+                  </button>
+                  <button type="button" (click)="showConfirmPassword = !showConfirmPassword" class="inline-flex items-center text-slate-500 hover:text-slate-700" aria-label="Toggle confirm password visibility">
+                    <mat-icon>{{ showConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+                  </button>
+                </div>
               </div>
             </div>
             <div>
@@ -178,21 +190,25 @@ interface PortalUserRow {
             <div>
               <label class="block text-md font-medium text-gray-700 mb-1">Web Login</label>
               <select formControlName="WebLogin" class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
-                <option [ngValue]="true">Enabled</option>
-                <option [ngValue]="false">Disabled</option>
+                <option [ngValue]="true">Yes</option>
+                <option [ngValue]="false">No</option>
               </select>
             </div>
           </div>
 
           <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600">
-            Role is fixed as <span class="font-semibold">User</span>. Schema is inherited from logged-in main user.
+            Default Role is fixed as <span class="font-semibold">User</span>. Schema is inherited from logged-in main user.
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-600">
+            Passwords are stored as secure hashes. Password emails are sent after saving, except to addresses at livegentechnologies.com.
           </div>
 
           <div class="flex justify-end space-x-4 mb-4 mr-2">
-            <button *ngIf="isCreateMode" type="button" (click)="savePortalUser()" [disabled]="isSaving || portalUserForm.invalid" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
+            <button *ngIf="isCreateMode && canInsertPermission" type="button" (click)="savePortalUser()" [disabled]="isSaving || portalUserForm.invalid" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
               {{ isSaving ? 'Creating...' : 'Create User' }}
             </button>
-            <button *ngIf="isEditMode" type="button" (click)="savePortalUser()" [disabled]="isSaving" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
+            <button *ngIf="isEditMode && canUpdatePermission" type="button" (click)="savePortalUser()" [disabled]="isSaving" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
               {{ isSaving ? 'Updating...' : 'Update User' }}
             </button>
           </div>
@@ -204,7 +220,7 @@ interface PortalUserRow {
           </p>
           <div class="flex justify-end space-x-4">
             <button type="button" (click)="closePopup()" class="bg-gray-400 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-full">Cancel</button>
-            <button type="button" (click)="confirmDelete()" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full">Delete User</button>
+            <button *ngIf="canDeletePermission" type="button" (click)="confirmDelete()" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full">Delete User</button>
           </div>
         </div>
       </div>
@@ -227,6 +243,9 @@ export class PortalUserCreationComponent implements OnInit {
   portalUsers: PortalUserRow[] = [];
   filteredPortalUsers: PortalUserRow[] = [];
   emailFilter = '';
+  canInsertPermission = false;
+  canUpdatePermission = false;
+  canDeletePermission = false;
 
   constructor(
     private fb: FormBuilder,
@@ -236,11 +255,13 @@ export class PortalUserCreationComponent implements OnInit {
     private toastr: ToastrNotificationService,
     private pageTitleService: PageTitleService,
     private utilityHelper: UtilityHelperService,
+    private roleService: RoleService,
     private cdr: ChangeDetectorRef
   ) {}
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
     this.pageTitleService.setTitle('Portal User Creation');
+    await this.loadPermissions();
 
     this.portalUserForm = this.fb.group({
       FirstName: ['', [Validators.required]],
@@ -256,7 +277,28 @@ export class PortalUserCreationComponent implements OnInit {
     this.loadPortalUsers();
   }
 
+  private async loadPermissions(): Promise<void> {
+    try {
+      const permissions = await this.roleService.getMyFormPermissions('PORTAL-USER-CREATION-001');
+      this.canInsertPermission = permissions.canInsert;
+      this.canUpdatePermission = permissions.canUpdate;
+      this.canDeletePermission = permissions.canDelete;
+    } catch {
+      this.canInsertPermission = false;
+      this.canUpdatePermission = false;
+      this.canDeletePermission = false;
+    }
+    this.cdr.detectChanges();
+  }
+
   openPopup(mode: 'New' | 'Edit' | 'Delete', user?: PortalUserRow): void {
+    if ((mode === 'New' && !this.canInsertPermission)
+      || (mode === 'Edit' && !this.canUpdatePermission)
+      || (mode === 'Delete' && !this.canDeletePermission)) {
+      this.toastr.showError('You do not have permission to perform this action.');
+      return;
+    }
+
     this.showModal = true;
     this.isCreateMode = mode === 'New';
     this.isEditMode = mode === 'Edit';
@@ -289,7 +331,54 @@ export class PortalUserCreationComponent implements OnInit {
     this.cdr.detectChanges();
   }
 
+  generatePassword(): void {
+    if (!globalThis.crypto?.getRandomValues) {
+      this.toastr.showError('Secure password generation is not available in this browser.');
+      return;
+    }
+
+    const characterSets = [
+      'ABCDEFGHJKLMNPQRSTUVWXYZ',
+      'abcdefghijkmnopqrstuvwxyz',
+      '23456789',
+      '!@#$%^&*()-_=+'
+    ];
+    const allCharacters = characterSets.join('');
+    const secureIndex = (max: number): number => {
+      const range = 0x100000000;
+      const limit = Math.floor(range / max) * max;
+      const randomValue = new Uint32Array(1);
+      do {
+        globalThis.crypto.getRandomValues(randomValue);
+      } while (randomValue[0] >= limit);
+      return randomValue[0] % max;
+    };
+
+    const characters = characterSets.map(set => set[secureIndex(set.length)]);
+    while (characters.length < 16) {
+      characters.push(allCharacters[secureIndex(allCharacters.length)]);
+    }
+
+    for (let i = characters.length - 1; i > 0; i--) {
+      const swapIndex = secureIndex(i + 1);
+      [characters[i], characters[swapIndex]] = [characters[swapIndex], characters[i]];
+    }
+
+    const password = characters.join('');
+    this.portalUserForm.patchValue({
+      Password: password,
+      ConfirmPassword: password
+    });
+    this.portalUserForm.get('Password')?.markAsDirty();
+    this.portalUserForm.get('ConfirmPassword')?.markAsDirty();
+  }
+
   savePortalUser(): void {
+    if ((this.isCreateMode && !this.canInsertPermission) || (this.isEditMode && !this.canUpdatePermission)) {
+      this.toastr.showError('You do not have permission to save this portal user.');
+      return;
+    }
+
     if (this.portalUserForm.invalid) {
       this.portalUserForm.markAllAsTouched();
       this.toastr.showError('Please fill all required fields', 'Validation Error');
@@ -315,6 +404,8 @@ export class PortalUserCreationComponent implements OnInit {
     const rawForm = this.portalUserForm.getRawValue();
     const isActive = this.toBoolean(rawForm?.IsActive);
     const webLogin = this.toBoolean(rawForm?.WebLogin);
+    const recipientEmail = String(rawForm?.Email ?? '').trim();
+    const recipientName = `${rawForm?.FirstName ?? ''} ${rawForm?.LastName ?? ''}`.trim();
 
     const payload = {
       ...rawForm,
@@ -341,17 +432,21 @@ export class PortalUserCreationComponent implements OnInit {
         });
 
     request$.subscribe({
-      next: (res: any) => {
-        this.isSaving = false;
+      next: async (res: any) => {
         const status = String(res?.apiData?.ResultStatus || res?.apiData?.resultStatus || '').toLowerCase();
 
         if (status === 'success') {
+          if (password && !this.isInternalCompanyEmail(recipientEmail)) {
+            await this.sendPortalPasswordEmail(recipientEmail, recipientName, password);
+          }
+          this.isSaving = false;
           this.toastr.showSuccess(this.isEditMode ? 'Portal user updated successfully' : 'Portal user created successfully', 'Success');
           this.closePopup();
           this.loadPortalUsers();
           return;
         }
 
+        this.isSaving = false;
         this.toastr.showError(res?.apiData?.ResultMessage || res?.apiData?.resultMessage || 'Unable to create portal user', 'Error');
         this.cdr.detectChanges();
       },
@@ -361,6 +456,50 @@ export class PortalUserCreationComponent implements OnInit {
         this.cdr.detectChanges();
       }
     });
+  }
+
+  private isInternalCompanyEmail(email: string): boolean {
+    return email.trim().toLowerCase().endsWith('livegentechnologies.com');
+  }
+
+  private async sendPortalPasswordEmail(recipientEmail: string, recipientName: string, password: string): Promise<void> {
+    const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, character => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[character] ?? character);
+    const emailPayload = {
+      ToEmail: recipientEmail,
+      Subject: 'Your portal account password',
+      Body: `<p>Hello ${escapeHtml(recipientName || recipientEmail)},</p>
+        <p>Your portal account password is:</p>
+        <p><strong>${escapeHtml(password)}</strong></p>
+        <p>Please keep this password secure.</p>`,
+      FormName: 'Portal User Creation',
+      FormCode: 'PORTAL-USER-CREATION-001',
+      EmailType: 'Portal User Credentials',
+      UserEmail: localStorage.getItem('userEmail') || ''
+    };
+
+    try {
+      const result: any = await firstValueFrom(this.http.post<any>(
+        `${this.envService.siteUrl}/api/Email/CreateEmail`,
+        emailPayload,
+        { headers: this.authService.getJwtToken() }
+      ));
+      const message = String(result?.apiData ?? result?.ApiData ?? '').trim();
+      if (/success/i.test(message)) {
+        this.toastr.showSuccess('Password email queued successfully.', 'Email queued');
+      } else {
+        console.error('Password email was not queued:', result);
+        this.toastr.showError('The portal user was saved, but the password email could not be queued.', 'Email failed');
+      }
+    } catch (error) {
+      console.error('Failed to queue portal password email:', error);
+      this.toastr.showError('The portal user was saved, but the password email could not be queued.', 'Email failed');
+    }
   }
 
   loadPortalUsers(): void {
@@ -421,6 +560,11 @@ export class PortalUserCreationComponent implements OnInit {
   }
 
   deletePortalUser(user: PortalUserRow): void {
+    if (!this.canDeletePermission) {
+      this.toastr.showError('You do not have permission to delete portal users.');
+      return;
+    }
+
     if (!user?.recordId) {
       return;
     }

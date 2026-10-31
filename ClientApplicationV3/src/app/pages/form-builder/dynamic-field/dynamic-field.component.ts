@@ -50,48 +50,48 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   formJsonSchema: any[] = [];
   private destroy$ = new Subject<void>();
 
-  // ─── OTP ───────────────────────────────────────────────────
+  //     OTP                                                    
   otpValues: { [fieldName: string]: string[] } = {};
 
-  // ─── Currency pricing calculator ───────────────────────────
+  //     Currency pricing calculator                            
   private currencyPricingSubscriptions = new Set<string>();
 
-  // ─── Duration ──────────────────────────────────────────────
+  //     Duration                                               
   durationValues: { [fieldName: string]: { h: string; m: string; s: string } } = {};
   durationSeconds: { [fieldName: string]: number } = {};
   durationRunning: { [fieldName: string]: boolean } = {};
   private durationTimers: { [fieldName: string]: any } = {};
 
-  // ─── Tags ───────────────────────────────────────────────────
+  //     Tags                                                    
   tagInputValues: { [fieldName: string]: string } = {};
   tagLists: { [fieldName: string]: string[] } = {};
 
-  // ─── Rating ─────────────────────────────────────────────────
+  //     Rating                                                  
   ratingHover: { [fieldName: string]: number } = {};
 
-  // ─── Autocomplete ───────────────────────────────────────────
+  //     Autocomplete                                            
   autocompleteInput: { [fieldName: string]: string } = {};
   autocompleteFiltered: { [fieldName: string]: any[] } = {};
   autocompleteOpen: { [fieldName: string]: boolean } = {};
 
-  // ─── CascadeSelect ──────────────────────────────────────────
+  //     CascadeSelect                                           
   cascadeChildOptions: { [fieldName: string]: any[] } = {};
 
-  // ─── Matrix ─────────────────────────────────────────────────
+  //     Matrix                                                  
   matrixData: { [fieldName: string]: string[][] } = {};
   matrixColHeadersData: { [fieldName: string]: string[] } = {};
   matrixSelectedRows: { [fieldName: string]: Set<number> } = {};
   matrixSelectedCols: { [fieldName: string]: Set<number> } = {};
 
-  // ─── Voice Input ─────────────────────────────────────────────
+  //     Voice Input                                              
   voiceListening: { [fieldName: string]: boolean } = {};
   private voiceRecognitions: { [fieldName: string]: any } = {};
 
-  // ─── Webcam Photo ────────────────────────────────────────────
+  //     Webcam Photo                                             
   webcamStreams: { [fieldName: string]: MediaStream | null } = {};
   webcamCaptured: { [fieldName: string]: string } = {};
 
-  // ─── Image Annotation ────────────────────────────────────────
+  //     Image Annotation                                         
   annotationImages: { [fieldName: string]: string } = {};
   annotationDrawing: { [fieldName: string]: boolean } = {};
   annotationCtx: { [fieldName: string]: CanvasRenderingContext2D | null } = {};
@@ -106,13 +106,13 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   private annotationSnapshot: { [fieldName: string]: ImageData | null } = {};
   annotationTextInput: { [fieldName: string]: string } = {};
 
-  // ─── Signature ────────────────────────────────────────────────
+  //     Signature                                                 
   signatureDrawing: { [fieldName: string]: boolean } = {};
   signatureCtx: { [fieldName: string]: CanvasRenderingContext2D | null } = {};
   signatureEmpty: { [fieldName: string]: boolean } = {};
   private signatureLastPos: { [fieldName: string]: { x: number; y: number } | null } = {};
 
-  // ─── Status Badge ─────────────────────────────────────────────
+  //     Status Badge                                              
   readonly defaultStatusOptions = [
     { text: 'Pending', value: 'pending' },
     { text: 'Approved', value: 'approved' },
@@ -731,12 +731,12 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
    * Call this from parent component after loading the record data
    */
   refreshFileList(): void {
-    // UUID regex — record_id_for_table_join is always a UUID in the backend
+    // UUID regex - record_id_for_table_join is always a UUID in the backend
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
     // Priority 1: operationRecordId if it is a valid UUID (edit mode with UUID key)
-    // Priority 2: field control value — patched by patchFormValues() with the stored UUID
-    // Priority 3: operationRecordIdOnEdit — set after the first upload on a new record
+    // Priority 2: field control value - patched by patchFormValues() with the stored UUID
+    // Priority 3: operationRecordIdOnEdit - set after the first upload on a new record
     const fromControl = this.group?.get(this.field?.name)?.value ?? '';
 
     const effectiveRecordId =
@@ -787,8 +787,8 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
 
       this.http.get<any[]>(url, { headers }).subscribe({
         next: async (data: any) => {
-          console.log('[DynamicField] API Response:', data);          if (data && data.apidata && data.apidata.length > 0) {            this.photoCommentForm = new FormGroup({});
-            const camelCaseData = this.convertToCamelCase(data.apidata);
+          console.log('[DynamicField] API Response:', data);          if (data && data.apiData && data.apiData.length > 0) {            this.photoCommentForm = new FormGroup({});
+            const camelCaseData = this.convertToCamelCase(data.apiData);
             this.allFileList = camelCaseData;
 
             // Initialize photo comment form controls for each file
@@ -876,7 +876,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       }
 
       // Remark/note control (used by documentWithExpirationAndRemarkNote)
-      // Key pattern: fieldName_recordId_remark — we store it as remark_{recordId} for simplicity
+      // Key pattern: fieldName_recordId_remark - we store it as remark_{recordId} for simplicity
       const remarkKey = 'remark_' + file.recordId;
       if (!this.photoCommentForm.get(remarkKey)) {
         this.photoCommentForm.addControl(remarkKey, new FormControl(file.remarkNote || file.remark_note || ''));
@@ -885,7 +885,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       }
     });
 
-    // Remove stale controls — strip known prefixes to recover the base recordId
+    // Remove stale controls - strip known prefixes to recover the base recordId
     Object.keys(this.photoCommentForm.controls).forEach(k => {
       const baseId = k.replace(/^from_|^to_|^remark_/, '');
       if (!fileList.some((f: any) => f.recordId === baseId)) {
@@ -1128,7 +1128,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
           // Download button
           const downloadBtn = document.createElement('button');
           downloadBtn.className = 'px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors font-medium';
-          downloadBtn.innerHTML = '⬇️ Download';
+          downloadBtn.innerHTML = ' Download';
           downloadBtn.onclick = () => {
             const link = document.createElement('a');
             link.href = imgUrl;
@@ -1391,7 +1391,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
               const downloadBtn = document.createElement('a');
               downloadBtn.href = fileItem.url!;
               downloadBtn.download = fileItem.name;
-              downloadBtn.innerText = '⬇️ Download';
+              downloadBtn.innerText = ' Download';
               downloadBtn.className = 'ml-2 px-3 py-1 text-sm text-white bg-blue-500 hover:bg-blue-600 rounded whitespace-nowrap font-medium transition-colors cursor-pointer';
               downloadBtn.style.cursor = 'pointer';
 
@@ -1474,11 +1474,11 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {          console.log('[DynamicField] copyDocumentLink response:', data);
           
-          if (!data?.apidata?.length) {
+          if (!data?.apiData?.length) {
             this.toastrNotificationService.showError('File link not found.');
             return;
           }          // Extract and validate fileLink - ensure it's a string
-          let fileLink = data.apidata[0]?.DownloadLink;
+          let fileLink = data.apiData[0]?.DownloadLink;
           if (!fileLink) {
             this.toastrNotificationService.showError('File link not found.');
             return;
@@ -1606,7 +1606,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       const url = `${this.envService.siteUrl}/api/FileUpload/DeleteDataByRecordId/${file.recordId}/${this.formCode}`;
 
       this.http.get<any>(url, { headers }).subscribe({
-        next: async (data: any) => {
+        next: async (data: any) => { data = data[0];
           try {
             // Remove from local UI list
             if (this.filteredFileList[columnName]) {
@@ -1615,14 +1615,14 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
                 this.filteredFileList[columnName].splice(index, 1);
               }
             }
-
+            debugger;
             // Show success message based on API response
             if (data?.resultStatus?.toString().toLowerCase().includes('success')) {
               this.toastrNotificationService.showSuccess(data.resultMessage || 'File deleted successfully');
             } else {
               this.toastrNotificationService.showSuccess('File deleted successfully');
             }
-
+             this.cdr.detectChanges();
             // Refresh file list if record has a GUID (existing record)
             if (file.RecordGuid && file.RecordGuid !== 'New') {
               const fileTypes = ['file', 'photoWithComment', 'documentWithExpiration', 'documentWithExpirationAndRemarkNote'];
@@ -1631,6 +1631,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
               );
 
               if (field) {
+                 
                 await this.getFileData(this.operationRecordId);
               }
             }
@@ -1648,6 +1649,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       console.error('[DynamicField] Error in deleteFileFromServer:', error);
       this.toastrNotificationService.showError('Error deleting file');
     }
+  
   }
 
   /**
@@ -1771,9 +1773,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // OTP Control
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getOtpDigits(fieldName: string, length: number): string[] {
     if (!this.otpValues[fieldName] || this.otpValues[fieldName].length !== length) {
@@ -1819,9 +1821,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Duration Control
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getDurationParts(fieldName: string): { h: string; m: string; s: string } {
     if (!this.durationValues[fieldName]) {
@@ -1914,9 +1916,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     return String(safe).padStart(2, '0');
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Date Range Control
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   onDateRangeChange(fieldName: string): void {
     const from = this.group.get(fieldName + '_from')?.value || '';
@@ -1929,9 +1931,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.group.get(fieldName)?.markAsTouched();
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Tags Control
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getTagList(fieldName: string): string[] {
     if (!this.tagLists[fieldName]) {
@@ -1965,9 +1967,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Rating Control
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getRatingValue(fieldName: string): number {
     return Number(this.group.get(fieldName)?.value) || 0;
@@ -1978,9 +1980,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.group.get(fieldName)?.markAsTouched();
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Autocomplete Control
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   onAutocompleteInput(fieldName: string, options: any[]): void {
     const query = (this.autocompleteInput[fieldName] || '').toLowerCase();
@@ -1996,9 +1998,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.autocompleteOpen[fieldName] = false;
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Cascade Select Control
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getCascadeParentOptions(field: any): { value: string; text: string }[] {
     const parents = new Map<string, string>();
@@ -2014,12 +2016,12 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       .map((item: any) => ({ text: item.text, value: item.value }));
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Formula Control
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getFormulaValue(field: any): string {
-    if (!field.formulaExpression) return '—';
+    if (!field.formulaExpression) return '-';
     try {
       let expr = String(field.formulaExpression);
       (field.formulaFields || []).forEach((f: string) => {
@@ -2031,22 +2033,22 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       this.group.get(field.name)?.setValue(String(result), { emitEvent: false });
       return String(result);
     } catch {
-      return '—';
+      return '-';
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // QR Code Display
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getQrCodeUrl(value: string): string {
     if (!value) return '';
     return 'https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=' + encodeURIComponent(String(value));
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Status Badge
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getStatusBadgeClass(value: string, isSelected: boolean): string {
     const base = 'inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-sm font-medium border transition-all ';
@@ -2070,9 +2072,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     return map[(value || '').toLowerCase()] ?? 'circle';
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Matrix Control
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getMatrixData(field: any): string[][] {
     const rows = field.matrixRows || 3;
@@ -2239,9 +2241,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.matrixSelectedCols[fieldName]?.clear();
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Progress Bar
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   getProgressValue(field: any): number {
     const sourceVal = this.group.get(field.sourceField || field.name)?.value;
@@ -2255,9 +2257,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     return total > 0 ? Math.min(100, Math.max(0, (current / total) * 100)) : 0;
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Voice Input
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   toggleVoiceInput(fieldName: string): void {
     if (this.voiceListening[fieldName]) {
@@ -2290,9 +2292,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Barcode Scanner
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   async onBarcodeFileSelected(event: any, fieldName: string): Promise<void> {
     const file: File = event.target?.files?.[0];
@@ -2335,9 +2337,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Webcam Photo
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   async startWebcam(fieldName: string): Promise<void> {
     const videoEl = document.getElementById(`${fieldName}_webcam`) as HTMLVideoElement;
@@ -2406,9 +2408,9 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     setTimeout(() => this.startWebcam(fieldName), 50);
   }
 
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
   // Image Annotation
-  // ═══════════════════════════════════════════════════════════════
+  //                                                               
 
   onAnnotationFileSelect(event: any, fieldName: string): void {
     const file: File = event.target?.files?.[0];
@@ -2612,7 +2614,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.cdr.markForCheck();
   }
 
-  // ─── Signature ────────────────────────────────────────────────────────────
+  //     Signature                                                             
 
   private restoreSignatureCanvas(fieldName: string, dataUrl: string): void {
     const canvas = document.getElementById(fieldName + '_sig_canvas') as HTMLCanvasElement;
@@ -2728,3 +2730,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.group.get(fieldName)?.markAsTouched();
   }
 }
+
+
+
+

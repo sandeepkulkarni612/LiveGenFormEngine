@@ -4,6 +4,7 @@
     {
         public string? TableName { get; set; }
         public string? FormName { get; set; }
+        public string? FormDescription { get; set; }
         public string? ColumnNames { get; set; }
         public string? FormControls { get; set; }
         public string? RefrenceColumns { get; set; }

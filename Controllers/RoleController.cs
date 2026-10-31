@@ -1,4 +1,4 @@
-using LiveGenFormEngineServer.Services;
+﻿using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LiveGenFormEngineServer.Controllers
@@ -227,6 +227,19 @@ namespace LiveGenFormEngineServer.Controllers
         public bool CanInsert { get; set; } = true;
         public bool CanUpdate { get; set; } = true;
         public bool CanDelete { get; set; } = true;
+        public bool CanShowActionMenu { get; set; } = true;
+        public bool CanViewMenu { get; set; } = true;
+        public bool CanEditMenu { get; set; } = true;
+        public bool CanShareMenu { get; set; } = true;
+        public bool CanGenerateQrMenu { get; set; } = true;
+        public bool CanEmailMenu { get; set; } = true;
+        public bool CanCopyMenu { get; set; } = true;
+        public bool CanGeneratePdfMenu { get; set; } = true;
+        public bool CanExportExcelMenu { get; set; } = true;
+        public bool CanExportWordMenu { get; set; } = true;
+        public bool CanExportImageMenu { get; set; } = true;
+        public bool CanExportRtfMenu { get; set; } = true;
+        public bool CanSendToMobileMenu { get; set; } = true;
     }
 
     public class AssignRoleRequest
@@ -235,3 +248,4 @@ namespace LiveGenFormEngineServer.Controllers
         public string? RoleId { get; set; }   // empty/null = unassign
     }
 }
+

@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "inspectionnumber", "type": "text", "label": "Inspection Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Inspection Number", "errorMessage": "Inspection number is required", "regexPattern": "" },
+    { "name": "facility", "type": "text", "label": "Facility", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Facility", "errorMessage": "Facility is required", "regexPattern": "" },
+    { "name": "panelid", "type": "text", "label": "Electrical Panel ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Panel ID", "errorMessage": "Panel ID is required", "regexPattern": "" },
+    { "name": "inspectiondate", "type": "date", "label": "Inspection Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Inspection Date", "errorMessage": "Inspection date is required", "regexPattern": "" },
+    { "name": "electricalchecks", "type": "section", "label": "Electrical Safety Checks", "fields": [
+      { "name": "voltage", "type": "number", "label": "Measured Voltage", "dataType": "decimal", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Measured Voltage", "errorMessage": "Voltage is required", "regexPattern": "" },
+      { "name": "groundingverified", "type": "checkbox", "label": "Grounding Verified", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Grounding Verified", "errorMessage": "Grounding status is required", "regexPattern": "" },
+      { "name": "defects", "type": "textarea", "label": "Defects / Corrective Work", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Describe any defects", "errorMessage": "Defect details are required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Safety Checks", "errorMessage": "Safety checks are required", "regexPattern": "" },
+    { "name": "result", "type": "select", "label": "Inspection Result", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "optionItems": [{ "text": "Pass", "value": "pass" }, { "text": "Pass with actions", "value": "actions" }, { "text": "Fail", "value": "fail" }], "placeholder": "Select result", "errorMessage": "Result is required", "regexPattern": "" }
+  ]
+}

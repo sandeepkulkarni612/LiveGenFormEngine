@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS :schema_name.calendar_events
     event_title       TEXT NOT NULL,
     event_description TEXT NULL,
     event_location    TEXT NULL,
+    event_email       VARCHAR(320) NULL,
+    event_mobile_number VARCHAR(50) NULL,
     event_date        DATE NOT NULL,
     start_time        TIME NULL,
     end_time          TIME NULL,

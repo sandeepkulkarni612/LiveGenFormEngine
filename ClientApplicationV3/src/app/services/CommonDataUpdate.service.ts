@@ -26,11 +26,13 @@ export class CommonDataUpdateService {
   ) { }
 
   async createForm(formName: string, formControlJson: any) {
-    return new Promise((resolve, reject) => {      var formfieldList: any = '{"fields":' + JSON.stringify(formControlJson.fields || []) + '}';
+    return new Promise((resolve, reject) => {
       const payload = {
         FormName: formName,
+        FormDescription: formControlJson.description || '',
         UserEmail: localStorage.getItem("userEmail") || '',
-        FormControlsJson: formfieldList,
+        FormControlsJson: JSON.stringify(formControlJson),
+  
       };
 
       console.log(payload);
@@ -113,12 +115,47 @@ export class CommonDataUpdateService {
     });
   }
 
-  async updateForm(formCode: string, formName: string, formControlJson: any): Promise<any> {
+  async sendFormUpdateOtp(formCode: string): Promise<any> {
+    const headers = this.authService.getJwtToken();
+    const url = `${this.envService.siteUrl}/api/Database/SendFormUpdateOtp`;
+    return new Promise((resolve, reject) => {
+      this.http.post<any>(url, { FormCode: formCode }, { headers }).subscribe({
+        next: resolve,
+        error: reject
+      });
+    });
+  }
+
+  async getFormUpdateHistory(formCode: string): Promise<any[]> {
+    const headers = this.authService.getJwtToken();
+    const url = `${this.envService.siteUrl}/api/Database/GetFormUpdateHistory/${encodeURIComponent(formCode)}`;
+    return new Promise((resolve, reject) => {
+      this.http.get<any>(url, { headers }).subscribe({
+        next: (data: any) => {
+          const rows = Array.isArray(data?.apiData) ? data.apiData : [];
+          resolve(rows.map((row: any) => ({
+            recordId: row.recordId ?? row.RecordId,
+            formVersion: row.formVersion ?? row.FormVersion,
+            updatedBy: row.updatedByEmail ?? row.UpdatedByEmail ?? row.updatedBy ?? row.UpdatedBy,
+            updatedDate: row.formUpdatedAt ?? row.FormUpdatedAt ?? row.updatedDate ?? row.UpdatedDate,
+            previousFormName: row.previousFormName ?? row.PreviousFormName,
+            previousFormJson: row.previousFormJson ?? row.PreviousFormJson,
+            updatedFormName: row.updatedFormName ?? row.UpdatedFormName,
+            updatedFormJson: row.updatedFormJson ?? row.UpdatedFormJson
+          })));
+        },
+        error: reject
+      });
+    });
+  }
+
+  async updateForm(formCode: string, formName: string, formControlJson: any, otp: string): Promise<any> {
     return new Promise((resolve, reject) => {
       const payload = {
         FormCode: formCode,
         FormName: formName,
         UserEmail: localStorage.getItem('userEmail') || '',
+        Otp: otp,
         FormControlsJson: typeof formControlJson === 'string'
           ? formControlJson
           : JSON.stringify(formControlJson)
@@ -200,5 +237,3 @@ export class CommonDataUpdateService {
     });
   }
 }
-
-

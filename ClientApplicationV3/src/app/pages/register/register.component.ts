@@ -181,9 +181,8 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
     <!-- Footer -->
     <div class="mt-10 pt-6 border-t border-white/10">
       <p class="text-xs text-slate-500">
-       © 2026 <strong>LiveGen Technologies</strong> 
-          Designed & Developed by <strong>Sandeep Kulkarni</strong>.
-          All Rights Reserved
+        &copy; 2026 <strong> LiveGen </strong> All Rights Reserved
+          Developed by <strong>Sandeep Kulkarni</strong> | <strong> https://livegentechnologies.com</strong>
       </p>
     </div>
 
@@ -769,3 +768,5 @@ export class RegisterComponent {
     }, 1000);
   }
 }
+
+

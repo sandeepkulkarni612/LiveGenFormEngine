@@ -42,9 +42,9 @@ namespace LiveGenFormEngineServer.Repository
 
             string sql = $@"
                 INSERT INTO {schemaName}.calendar_events
-                    (event_title, event_description, event_location, event_date, start_time, end_time, event_color, is_all_day, is_recurring_yearly, recurrence_type, recurring_month, recurring_day, created_by, updated_by)
+                    (event_title, event_description, event_location, event_email, event_mobile_number, event_date, start_time, end_time, event_color, is_all_day, is_recurring_yearly, recurrence_type, recurring_month, recurring_day, created_by, updated_by)
                 VALUES
-                    (@eventTitle, @eventDescription, @eventLocation, @eventDate, @startTime, @endTime, @eventColor, @isAllDay, @isRecurringYearly, @recurrenceType, @recurringMonth, @recurringDay, @createdBy, @updatedBy)
+                    (@eventTitle, @eventDescription, @eventLocation, @eventEmail, @eventMobileNumber, @eventDate, @startTime, @endTime, @eventColor, @isAllDay, @isRecurringYearly, @recurrenceType, @recurringMonth, @recurringDay, @createdBy, @updatedBy)
                 RETURNING record_id;";
 
             object result = await _pgSqlQueryExecutor.ScalarAsync(
@@ -52,6 +52,8 @@ namespace LiveGenFormEngineServer.Repository
                 new NpgsqlParameter("@eventTitle", eventTitle),
                 new NpgsqlParameter("@eventDescription", (object?)model.EventDescription ?? DBNull.Value),
                 new NpgsqlParameter("@eventLocation", (object?)model.EventLocation ?? DBNull.Value),
+                new NpgsqlParameter("@eventEmail", (object?)model.EventEmail?.Trim() ?? DBNull.Value),
+                new NpgsqlParameter("@eventMobileNumber", (object?)model.EventMobileNumber?.Trim() ?? DBNull.Value),
                 new NpgsqlParameter("@eventDate", NpgsqlDbType.Date) { Value = eventDate },
                 new NpgsqlParameter("@startTime", NpgsqlDbType.Time) { Value = (object?)startTime ?? DBNull.Value },
                 new NpgsqlParameter("@endTime", NpgsqlDbType.Time) { Value = (object?)endTime ?? DBNull.Value },
@@ -80,13 +82,14 @@ namespace LiveGenFormEngineServer.Repository
             TimeSpan? startTime = ParseOptionalTime(request.SelectedSlotStartTime);
             TimeSpan? endTime = ParseOptionalTime(request.SelectedSlotEndTime);
             string eventTitle = $"Booking - {request.GuestName}";
-            string eventDescription = $"Guest Email: {request.GuestEmail}\nNotes: {request.GuestNotes}";
+            //string eventDescription = $"Guest Email: {request.GuestEmail}\nGuest Mobile: {request.GuestMobileNumber}\nNotes: {request.GuestNotes}";
+            string eventDescription = $"{request.GuestNotes}";
 
             string sql = $@"
                 INSERT INTO {schemaName}.calendar_events
-                    (event_title, event_description, event_location, event_date, start_time, end_time, event_color, is_all_day, is_recurring_yearly, recurrence_type, recurring_month, recurring_day, created_by, updated_by)
+                    (event_title, event_description, event_location, event_date, start_time, end_time, event_color, is_all_day, is_recurring_yearly, recurrence_type, recurring_month, recurring_day, created_by, updated_by, event_email, event_mobile_number)
                 VALUES
-                    (@eventTitle, @eventDescription, @eventLocation, @eventDate, @startTime, @endTime, @eventColor, @isAllDay, @isRecurringYearly, @recurrenceType, @recurringMonth, @recurringDay, @createdBy, @updatedBy)
+                    (@eventTitle, @eventDescription, @eventLocation, @eventDate, @startTime, @endTime, @eventColor, @isAllDay, @isRecurringYearly, @recurrenceType, @recurringMonth, @recurringDay, @createdBy, @updatedBy, @eventEmail, @eventMobileNumber)
                 RETURNING record_id;";
 
             object result = await _pgSqlQueryExecutor.ScalarAsync(
@@ -104,12 +107,15 @@ namespace LiveGenFormEngineServer.Repository
                 new NpgsqlParameter("@recurringMonth", NpgsqlDbType.Smallint) { Value = DBNull.Value },
                 new NpgsqlParameter("@recurringDay", NpgsqlDbType.Smallint) { Value = DBNull.Value },
                 new NpgsqlParameter("@createdBy", request.GuestEmail),
-                new NpgsqlParameter("@updatedBy", request.GuestEmail));
+                new NpgsqlParameter("@updatedBy", request.GuestEmail),
+                new NpgsqlParameter("@eventEmail", (object?)request.GuestEmail?.Trim() ?? DBNull.Value),
+                new NpgsqlParameter("@eventMobileNumber", (object?)request.GuestMobileNumber?.Trim() ?? DBNull.Value)
+                );
 
             return new Dictionary<string, object>
             {
                 { ApiResultKeys.ResultStatus, ResultStatus.Success.ToString() },
-                { ApiResultKeys.ResultMessage, "Booking added successfully" },
+                { ApiResultKeys.ResultMessage, "Booking confirmed successfully" },
                 { ApiResultKeys.ResultGuid, result?.ToString() ?? string.Empty }
             };
         }
@@ -137,6 +143,8 @@ namespace LiveGenFormEngineServer.Repository
                 SET event_title = @eventTitle,
                     event_description = @eventDescription,
                     event_location = @eventLocation,
+                    event_email = @eventEmail,
+                    event_mobile_number = @eventMobileNumber,
                     event_date = @eventDate,
                     start_time = @startTime,
                     end_time = @endTime,
@@ -156,6 +164,8 @@ namespace LiveGenFormEngineServer.Repository
                 new NpgsqlParameter("@eventTitle", eventTitle),
                 new NpgsqlParameter("@eventDescription", (object?)model.EventDescription ?? DBNull.Value),
                 new NpgsqlParameter("@eventLocation", (object?)model.EventLocation ?? DBNull.Value),
+                new NpgsqlParameter("@eventEmail", (object?)model.EventEmail?.Trim() ?? DBNull.Value),
+                new NpgsqlParameter("@eventMobileNumber", (object?)model.EventMobileNumber?.Trim() ?? DBNull.Value),
                 new NpgsqlParameter("@eventDate", NpgsqlDbType.Date) { Value = eventDate },
                 new NpgsqlParameter("@startTime", NpgsqlDbType.Time) { Value = (object?)startTime ?? DBNull.Value },
                 new NpgsqlParameter("@endTime", NpgsqlDbType.Time) { Value = (object?)endTime ?? DBNull.Value },
@@ -213,6 +223,8 @@ namespace LiveGenFormEngineServer.Repository
                     event_title,
                     event_description,
                     event_location,
+                    event_email,
+                    event_mobile_number,
                     event_date,
                     start_time,
                     end_time,
@@ -243,6 +255,8 @@ namespace LiveGenFormEngineServer.Repository
                         event_title,
                         event_description,
                         event_location,
+                        event_email,
+                        event_mobile_number,
                         event_date,
                         start_time,
                         end_time,
@@ -265,6 +279,8 @@ namespace LiveGenFormEngineServer.Repository
                         e.event_title,
                         e.event_description,
                         e.event_location,
+                        e.event_email,
+                        e.event_mobile_number,
                         make_date(y.y, e.recurring_month, e.recurring_day) AS event_date,
                         e.start_time,
                         e.end_time,

@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.NginxConfigUpdate;
+using LiveGenFormEngineServer.NginxConfigUpdate;
 using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -28,7 +28,7 @@ const string LiveGenCorsPolicy = "LiveGenFrontend";
 // 1. Add Core Services
 // -------------------------
 
-// Allow large file uploads (video files etc.) — 500 MB
+// Allow large file uploads (video files etc.)  500 MB
 builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o =>
 {
     o.MultipartBodyLengthLimit = 500L * 1024 * 1024; // 500 MB
@@ -58,8 +58,8 @@ builder.Services.AddCors(options =>
     options.AddPolicy(LiveGenCorsPolicy, policy =>
     {
         policy.WithOrigins(
-                "https://livegenformengine.com",
-                "https://www.livegenformengine.com",
+                // "https://livegenformengine.com",
+                // "https://www.livegenformengine.com",
                 "https://livegentechnologies.com",
                 "https://www.livegentechnologies.com",
                 "http://localhost:4200",
@@ -69,24 +69,6 @@ builder.Services.AddCors(options =>
               .AllowCredentials();
     });
 });
-
-//builder.Services.AddCors(options =>
-
-//options.AddPolicy("SecurePolicy", policy =>
-//{
-
-//    policy.WithOrigins(
-//    "https://codingsonata.com",
-//    "https://admin.codingsonata.com"
-
-//    .WithMethods("GET", "POST", "PUT", "DELETE")
-//    .WithHeaders("Content-Type", "Authorization");
-
-//});
-
-//});
-
-
 
 // -------------------------
 // 3. Configure Swagger / OpenAPI
@@ -184,8 +166,6 @@ builder.Services.Configure<GzipCompressionProviderOptions>(options =>
 //builder.Services.AddHostedService<CronJobBackgroundService>();
 
 builder.Services.AddSingleton<WebSocketService>();
-
-
 
 
 // -------------------------
@@ -288,7 +268,7 @@ app.MapGet("/api/instance-info", () =>
 
 app.UseWebSockets();
 
-// ── Generic WebSocket endpoint (echo / broadcast) ──────────────────────────
+//  Generic WebSocket endpoint (echo / broadcast) 
 app.Map("/ws", async (HttpContext context, WebSocketService wsService) =>
 {
     if (context.WebSockets.IsWebSocketRequest)
@@ -303,7 +283,7 @@ app.Map("/ws", async (HttpContext context, WebSocketService wsService) =>
     }
 });
 
-// ── Notifications WebSocket endpoint ──────────────────────────────────────
+//  Notifications WebSocket endpoint 
 // Client connects: ws://host/ws/notifications?token=<JWT>
 // On connect the server immediately pushes the current unread count.
 // The background service (NotificationSyncBackgroundService) pushes updates
@@ -316,7 +296,7 @@ app.Map("/ws/notifications", async (HttpContext context, WebSocketService wsServ
         return;
     }
 
-    // ── Resolve user email from the query-string JWT token ────────────────
+    //  Resolve user email from the query-string JWT token 
     string? userEmail = null;
     var rawToken = ResolveWebSocketJwtToken(context);
 
@@ -510,152 +490,9 @@ if (app.Environment.IsDevelopment())
         options.Path = "/swagger";
         options.DocumentPath = "/swagger/v1/swagger.json";
     });
-
-    //// Run 3 server instances on port 7257
-    //var ports = new[] { 7257, 7257, 7257 };
-    //builder.WebHost.UseUrls(string.Join(';', ports.Select(p => $"http://localhost:{p}")));
 }
 else
-{
-    //int instanceCount = 21;
-    //int startPort = 7257;
-
-    //var ports = Enumerable.Range(startPort, instanceCount).ToArray();
-
-    //// Use multiple internal HTTP ports for API (TLS terminates at nginx)
-    //builder.WebHost.UseUrls(
-    //    string.Join(';', ports.Select(p => $"http://127.0.0.1:{p}"))
-    //);
-
-    //// Build Nginx upstream block
-    //string upstreamConfig =
-    //    NginxConfig1.firstPart +
-    //    string.Join(Environment.NewLine,
-    //        ports.Select((p, i) =>
-    //            $"\t\tserver localhost:{p}; # Backend API server instance {i + 1}"
-    //        )
-    //    ) +
-    //    NginxConfig2.secondPart;
-
-    //// Path to nginx.conf (Windows local setup vs Ubuntu production)
-    //string nginxConfPath = OperatingSystem.IsWindows()
-    //    ? @"F:\LiveGenFormEngineServer\nginx-1.29.1\conf\nginx.conf"
-    //    : "/etc/nginx/nginx.conf";
-
-    //bool autoWriteNginxConfig = OperatingSystem.IsWindows() ||
-    //    string.Equals(
-    //        Environment.GetEnvironmentVariable("LIVEGEN_WRITE_NGINX_CONFIG"),
-    //        "true",
-    //        StringComparison.OrdinalIgnoreCase);
-
-    //if (autoWriteNginxConfig)
-    //{
-    //    try
-    //    {
-    //        // Write new config - WriteAllText automatically closes file after writing
-    //        File.WriteAllText(nginxConfPath, upstreamConfig);
-    //        Console.WriteLine("nginx.conf file updated successfully.");
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        Console.WriteLine("Failed to write nginx.conf: " + ex.Message);
-    //    }
-    //}
-    //else
-    //{
-    //    Console.WriteLine("Skipping nginx.conf auto-write. Set LIVEGEN_WRITE_NGINX_CONFIG=true to enable.");
-    //}
-
-    //if (!OperatingSystem.IsWindows())
-    //{
-    //    Console.WriteLine("Skipping Windows-specific nginx process management on Linux. Manage nginx with systemctl.");
-    //}
-    //else
-    //{
-    //    // Nginx paths
-    //    string nginxExe = @"F:\LiveGenFormEngineServer\nginx-1.29.1\nginx.exe";
-    //    string nginxRoot = @"F:\LiveGenFormEngineServer\nginx-1.29.1";
-
-    //    bool nginxRunning = Process.GetProcessesByName("nginx").Any();
-
-    //    if (!nginxRunning)
-    //    {
-    //        Console.WriteLine("Nginx is not running. Starting nginx...");
-
-    //        try
-    //        {
-    //            var psi = new ProcessStartInfo
-    //            {
-    //                FileName = "cmd.exe",
-    //                Arguments = $"/c \"\"{nginxExe}\" -p \"{nginxRoot}\"\"",
-    //                WorkingDirectory = nginxRoot,
-    //                UseShellExecute = true,       // must be true when redirect = false
-    //                CreateNoWindow = true
-    //            };
-
-    //            _ = Process.Start(psi);
-    //            Console.WriteLine("Nginx start command executed.");
-    //        }
-    //        catch (Exception ex)
-    //        {
-    //            Console.WriteLine("Failed to start nginx: " + ex.Message);
-    //        }
-
-    //    }
-    //    else
-    //    {
-    //        Console.WriteLine("Nginx already running. Reloading...");
-
-    //        try
-    //        {
-    //            var psi = new ProcessStartInfo
-    //            {
-    //                FileName = "cmd.exe",
-    //                Arguments = $"/c \"{nginxExe}\" -s reload -p \"{nginxRoot}\"",
-    //                WorkingDirectory = nginxRoot,
-    //                UseShellExecute = true,       // must be true when redirect = false
-    //                CreateNoWindow = true
-    //            };
-
-    //            _ = Process.Start(psi);
-    //            Console.WriteLine("Nginx start command executed.");
-    //        }
-    //        catch (Exception ex)
-    //        {
-    //            Console.WriteLine("Failed to start nginx: " + ex.Message);
-    //        }
-    //    }
-    //}
-
-    //// OPEN BROWSER (Windows interactive sessions only)
-    //if (OperatingSystem.IsWindows() && Environment.UserInteractive)
-    //{
-    //    try
-    //    {
-    //        Process.Start(new ProcessStartInfo
-    //        {
-    //            FileName = "https://livegenformEngine.com/login/",
-    //            UseShellExecute = true
-    //        });
-
-    //        Process.Start(new ProcessStartInfo
-    //        {
-    //            FileName = "https://livegenformEngine.com/server-details/",
-    //            UseShellExecute = true
-    //        });
-
-    //        Console.WriteLine("Browser opened successfully.");
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        Console.WriteLine("Failed to open browser: " + ex.Message);
-    //    }
-    //}
-    //else
-    //{
-    //    Console.WriteLine("Skipping browser launch on non-interactive or non-Windows environment.");
-    //}
-
+{  
     // MVC & Angular Setup
     app.UseExceptionHandler("/Error");
     app.UseHsts();

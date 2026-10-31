@@ -132,7 +132,7 @@ export class ApplicationHelpComponent implements OnInit {
     {
       id: 'mobile-user',
       title: 'How to Add a Mobile User',
-      icon: 'smartphone',
+      icon: 'phone_android',
       category: 'Mobile Users',
       summary: 'Register users for mobile app access and assign relevant permissions.',
       steps: [

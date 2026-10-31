@@ -55,7 +55,7 @@ interface QuickActionGroup {
                     class="flex gap-3 rounded-lg p-2 bg-slate-900 border border-slate-700">
                     <span
                         class="h-9 w-9 flex items-center justify-center rounded-lg bg-slate-700">
-                        {{ item.icon }}
+                    <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">{{ item.icon }}</mat-icon>
                     </span>
                     <div>
                         <div class="font-semibold">{{ item.label }}</div>
@@ -81,7 +81,7 @@ export class QuickLinksComponent {
         {
           label: 'Dashboard',
           description: 'Open the main overview page',
-          icon: '🏠',
+          icon: 'dashboard',
           route: '/dashboard'
         }
       ]
@@ -94,31 +94,37 @@ export class QuickLinksComponent {
         {
           label: 'Create Form',
           description: 'Build a new form design',
-          icon: '➕',
+          icon: 'post_add',
           route: '/dashboard/create-form'
         },
         {
           label: 'AI Form Builder',
           description: 'Generate forms from prompts',
-          icon: '✨',
+          icon: 'auto_awesome',
           route: '/dashboard/ai-form-builder'
         },
         {
           label: 'Form Setting',
           description: 'Configure form behavior',
-          icon: '⚙️',
+          icon: 'settings',
           route: '/dashboard/form-setting'
         },
         {
           label: 'Grid Setting',
           description: 'Adjust grid layouts',
-          icon: '▦',
+          icon: 'table_chart',
           route: '/dashboard/grid-setting'
+        },
+        {
+          label: 'Sample Forms',
+          description: 'Browse 25 field service form templates',
+          icon: 'inventory_2',
+          route: '/dashboard/sample-forms'
         },
         {
           label: 'Bulk Upload',
           description: 'Import spreadsheet data',
-          icon: '📤',
+          icon: 'upload_file',
           route: '/dashboard/bulk-upload'
         }
       ]
@@ -131,19 +137,19 @@ export class QuickLinksComponent {
         {
           label: 'LiveGen Vault',
           description: 'Secure file storage',
-          icon: '🔐',
+          icon: 'lock',
           route: '/dashboard/cloud-drive'
         },
         {
           label: 'Sticky Notes',
           description: 'Capture quick notes',
-          icon: '📌',
+          icon: 'sticky_note_2',
           route: '/dashboard/sticky-notes'
         },
         {
           label: 'Whiteboard',
           description: 'Collaborate visually',
-          icon: '🧠',
+          icon: 'brush',
           route: '/dashboard/whiteboard'
         }
       ]
@@ -156,31 +162,31 @@ export class QuickLinksComponent {
         {
           label: 'Role Management',
           description: 'Manage roles and permissions',
-          icon: '👥',
+          icon: 'manage_accounts',
           route: '/dashboard/role-management'
         },
         {
           label: 'User Role Assignments',
           description: 'Assign roles to users',
-          icon: '🔁',
+          icon: 'sync',
           route: '/dashboard/role-management/user-role-assignments'
         },
         {
           label: 'Form Permission',
           description: 'Control access to forms',
-          icon: '🛡️',
+          icon: 'security',
           route: '/dashboard/role-management/form-permission'
         },
         {
           label: 'Mobile Users',
           description: 'Register mobile users',
-          icon: '📱',
+          icon: 'phone_android',
           route: '/dashboard/mobile-user-registration'
         },
         {
           label: 'Portal Users',
           description: 'Create portal users',
-          icon: '🌐',
+          icon: 'language',
           route: '/dashboard/portal-user-creation'
         }
       ]
@@ -193,31 +199,31 @@ export class QuickLinksComponent {
         {
           label: 'Job Board',
           description: 'View job and work items',
-          icon: '🧰',
+          icon: 'work',
           route: '/dashboard/job-board'
         },
         {
           label: 'Schedule Manager',
           description: 'Plan events and meetings',
-          icon: '📅',
+          icon: 'event',
           route: '/dashboard/calendar-event-management'
         },
         {
           label: 'Live Meetings',
           description: 'Open collaboration sessions',
-          icon: '🎥',
+          icon: 'video_call',
           route: '/dashboard/live-meetings'
         },
         {
           label: 'Knowledge Hub',
           description: 'Browse knowledge resources',
-          icon: '📚',
+          icon: 'library_books',
           route: '/dashboard/knowledge-hub'
         },
         {
           label: 'Application Help',
           description: 'Read support docs',
-          icon: '❓',
+          icon: 'help_center',
           route: '/dashboard/application-help'
         }
       ]

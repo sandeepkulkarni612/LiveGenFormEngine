@@ -1,4 +1,4 @@
-﻿namespace LiveGenFormEngineServer.NginxConfigUpdate
+namespace LiveGenFormEngineServer.NginxConfigUpdate
 {
     public class NginxConfig2
     {
@@ -7,7 +7,7 @@
             }  # Closing previous server/config block (if any)
 
 	# ------------------------------------
-    # HTTP SERVER (port 80) — Redirect to HTTPS:443
+    # HTTP SERVER (port 80)  Redirect to HTTPS:443
     # ------------------------------------
     server {
     

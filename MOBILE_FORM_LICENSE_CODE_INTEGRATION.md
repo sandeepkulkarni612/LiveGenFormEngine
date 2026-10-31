@@ -18,12 +18,12 @@ https://app.example.com/mobile-form?formCode=CUSTOMER_FEEDBACK&licenseCode=LIC-2
 ```
 
 ### 2. License Code Validation Flow
-1. User scans QR code → Mobile form loads
+1. User scans QR code  Mobile form loads
 2. License code parameter is detected
 3. Form calls backend API: `/api/MobileUsers/ValidateLicenseCode/{licenseCode}`
 4. Backend retrieves user email from license code
 5. Email is automatically populated in the form
-6. Form submission includes the user email → No more "missing email" errors
+6. Form submission includes the user email  No more "missing email" errors
 
 ### 3. Multiple Ways to Provide User Email
 The form checks for email in this order:
@@ -97,7 +97,7 @@ Admin generates QR code with license code:
 https://app.example.com/mobile-form?formCode=SERVICE_REQUEST&licenseCode=LIC-2024-ABC123
 ```
 
-User scans → Email automatically populated → Form submission succeeds
+User scans  Email automatically populated  Form submission succeeds
 
 ### Scenario 2: Traditional URL with Email
 For backward compatibility, still works:
@@ -114,12 +114,12 @@ User can enter email manually, or it's retrieved from localStorage if available.
 
 ## Benefits
 
-✅ **No More Email Errors** - License code automatically provides valid email
-✅ **Secure** - Only valid license codes can retrieve user info
-✅ **Privacy-Friendly** - Email not exposed in QR code
-✅ **Better UX** - Form loads faster with pre-filled email
-✅ **Backward Compatible** - Existing URL parameters still work
-✅ **License Validation** - Prevents expired licenses from submitting
+ **No More Email Errors** - License code automatically provides valid email
+ **Secure** - Only valid license codes can retrieve user info
+ **Privacy-Friendly** - Email not exposed in QR code
+ **Better UX** - Form loads faster with pre-filled email
+ **Backward Compatible** - Existing URL parameters still work
+ **License Validation** - Prevents expired licenses from submitting
 
 ## Testing
 
@@ -170,12 +170,12 @@ If license code validation fails:
 
 ## Security Considerations
 
-✅ Public endpoint is allowed (no auth) but only returns email (safe)
-✅ License codes are validated server-side
-✅ Expired licenses are rejected
-✅ Active status is checked
-✅ No sensitive data exposed beyond email
-✅ Rate limiting recommended on production
+ Public endpoint is allowed (no auth) but only returns email (safe)
+ License codes are validated server-side
+ Expired licenses are rejected
+ Active status is checked
+ No sensitive data exposed beyond email
+ Rate limiting recommended on production
 
 ## Future Enhancements
 

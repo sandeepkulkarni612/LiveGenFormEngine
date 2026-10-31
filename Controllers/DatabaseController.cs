@@ -22,7 +22,7 @@ namespace LiveGenFormEngineServer.Controllers
         {
             var result = new
             {
-                apidata = await _service.CreateForm(form)
+                apiData = await _service.CreateForm(form)
             };
             return Ok(result);
         }
@@ -32,9 +32,26 @@ namespace LiveGenFormEngineServer.Controllers
         {
             var result = new
             {
-                apidata = await _service.UpdateForm(form)
+                apiData = await _service.UpdateForm(form)
             };
             return Ok(result);
+        }
+
+        [HttpPost("SendFormUpdateOtp")]
+        public async Task<IActionResult> SendFormUpdateOtp([FromBody] FormUpdateOtpRequest request)
+        {
+            var result = new
+            {
+                apiData = await _service.SendFormUpdateOtp(request.FormCode)
+            };
+            return Ok(result);
+        }
+
+        [HttpGet("GetFormUpdateHistory/{formCode}")]
+        public async Task<IActionResult> GetFormUpdateHistory(string formCode)
+        {
+            var result = await _service.GetFormUpdateHistory(formCode);
+            return Ok(new { apiData = result });
         }
 
         //[HttpPost("AddColumns")]
@@ -42,7 +59,7 @@ namespace LiveGenFormEngineServer.Controllers
         //{
         //    var result = new
         //    {
-        //        apidata = await _service.AddColumns(form)
+        //        apiData = await _service.AddColumns(form)
         //    };
         //    return Ok(result);
         //}
@@ -53,7 +70,7 @@ namespace LiveGenFormEngineServer.Controllers
         //{
         //    var result = new
         //    {
-        //        apidata = await _service.RemoveColumns(form)
+        //        apiData = await _service.RemoveColumns(form)
         //    };
         //    return Ok(result);
         //}
@@ -63,7 +80,7 @@ namespace LiveGenFormEngineServer.Controllers
         {
             var result = new
             {
-                apidata = await _service.DeleteForm(form)
+                apiData = await _service.DeleteForm(form)
             };
             return Ok(result);
         }

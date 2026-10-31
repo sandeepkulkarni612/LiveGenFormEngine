@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+﻿import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FormCSSService } from '../../../services/FormCSS.service';
@@ -6,7 +6,7 @@ import { RoleService } from '../../../services/Role.service';
 import { ToastrNotificationService } from '../../../services/ToastrNotification.service';
 import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.service';
 import { PageTitleService } from '../../../services/PageTitle.service';
-import { FormAccessItem, RoleItem, STATIC_FORMS } from './role-management.models';
+import { FormAccessItem, RoleItem, STATIC_FORMS, normalizeRoleFormCode } from './role-management.models';
 
 @Component({
   selector: 'app-assigned-forms-section',
@@ -50,17 +50,30 @@ import { FormAccessItem, RoleItem, STATIC_FORMS } from './role-management.models
             <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Insert</th>
             <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Update</th>
             <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Delete</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Action Menu</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">View</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Edit</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Share</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">QR</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Email</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Copy</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">PDF</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Excel</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Word</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Image</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">RTF</th>
+            <th class="px-4 py-2 border-b-2 border-gray-300 text-start font-medium">Send Mobile</th>
           </tr>
         </thead>
         <tbody>
           <tr *ngIf="isLoadingForms">
-            <td colspan="5" class="px-4 py-4 text-center text-slate-500 border-b border-gray-300">Loading forms...</td>
+            <td colspan="18" class="px-4 py-4 text-center text-slate-500 border-b border-gray-300">Loading forms...</td>
           </tr>
           <tr *ngIf="!isLoadingForms && !selectedRole">
-            <td colspan="5" class="px-4 py-8 text-center text-gray-500 border-b border-gray-300">Select a role to load form permissions.</td>
+            <td colspan="18" class="px-4 py-8 text-center text-gray-500 border-b border-gray-300">Select a role to load form permissions.</td>
           </tr>
           <tr *ngIf="!isLoadingForms && selectedRole && totalPermissionRows === 0">
-            <td colspan="5" class="px-4 py-8 text-center text-gray-500 border-b border-gray-300">No forms found.</td>
+            <td colspan="18" class="px-4 py-8 text-center text-gray-500 border-b border-gray-300">No forms found.</td>
           </tr>
 
           <!-- <tr *ngIf="!isLoadingForms && staticPermissionRows.length > 0" class="bg-blue-50">
@@ -95,6 +108,45 @@ import { FormAccessItem, RoleItem, STATIC_FORMS } from './role-management.models
             <td class="px-4 py-2 border-b border-gray-300">
               <input type="checkbox" [(ngModel)]="form.canDelete" class="w-4 h-4 accent-indigo-600" />
             </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canShowActionMenu" (ngModelChange)="onActionMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canViewMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canEditMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canShareMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canGenerateQrMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canEmailMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canCopyMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canGeneratePdfMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canExportExcelMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canExportWordMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canExportImageMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canExportRtfMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
+            <td class="px-4 py-2 border-b border-gray-300">
+              <input type="checkbox" [(ngModel)]="form.canSendToMobileMenu" (ngModelChange)="onActionSubMenuToggle(form)" class="w-4 h-4 accent-indigo-600" />
+            </td>
           </tr>
         </tbody>
       </table>
@@ -119,7 +171,7 @@ export class AssignedFormsSectionComponent implements OnInit {
   }
 
   private normalizeCode(value: any): string {
-    return String(value ?? '').trim().toUpperCase();
+    return normalizeRoleFormCode(value);
   }
 
   private resolveFormName(form: any, formCode: string): string {
@@ -197,6 +249,42 @@ export class AssignedFormsSectionComponent implements OnInit {
     return text === 'true' || text === '1' || text === 'yes';
   }
 
+  private readonly actionMenuKeys: Array<keyof FormAccessItem> = [
+    'canViewMenu',
+    'canEditMenu',
+    'canShareMenu',
+    'canGenerateQrMenu',
+    'canEmailMenu',
+    'canCopyMenu',
+    'canGeneratePdfMenu',
+    'canExportExcelMenu',
+    'canExportWordMenu',
+    'canExportImageMenu',
+    'canExportRtfMenu',
+    'canSendToMobileMenu'
+  ];
+
+  onActionMenuToggle(form: FormAccessItem): void {
+    if (!form.canShowActionMenu) {
+      this.actionMenuKeys.forEach((key) => {
+        (form as any)[key] = false;
+      });
+      return;
+    }
+
+    const hasAnySubMenu = this.actionMenuKeys.some((key) => !!(form as any)[key]);
+    if (!hasAnySubMenu) {
+      this.actionMenuKeys.forEach((key) => {
+        (form as any)[key] = true;
+      });
+    }
+  }
+
+  onActionSubMenuToggle(form: FormAccessItem): void {
+    const hasAnySubMenu = this.actionMenuKeys.some((key) => !!(form as any)[key]);
+    form.canShowActionMenu = hasAnySubMenu;
+  }
+
   private normalizeAccessRow(formCode: string, row: any): FormAccessItem {
     return {
       formCode,
@@ -205,7 +293,20 @@ export class AssignedFormsSectionComponent implements OnInit {
       selected: true,
       canInsert: this.sanitizePermissionValue(row.canInsert, true),
       canUpdate: this.sanitizePermissionValue(row.canUpdate, true),
-      canDelete: this.sanitizePermissionValue(row.canDelete, true)
+      canDelete: this.sanitizePermissionValue(row.canDelete, true),
+      canShowActionMenu: this.sanitizePermissionValue(row.canShowActionMenu, true),
+      canViewMenu: this.sanitizePermissionValue(row.canViewMenu, true),
+      canEditMenu: this.sanitizePermissionValue(row.canEditMenu, true),
+      canShareMenu: this.sanitizePermissionValue(row.canShareMenu, true),
+      canGenerateQrMenu: this.sanitizePermissionValue(row.canGenerateQrMenu, true),
+      canEmailMenu: this.sanitizePermissionValue(row.canEmailMenu, true),
+      canCopyMenu: this.sanitizePermissionValue(row.canCopyMenu, true),
+      canGeneratePdfMenu: this.sanitizePermissionValue(row.canGeneratePdfMenu, true),
+      canExportExcelMenu: this.sanitizePermissionValue(row.canExportExcelMenu, true),
+      canExportWordMenu: this.sanitizePermissionValue(row.canExportWordMenu, true),
+      canExportImageMenu: this.sanitizePermissionValue(row.canExportImageMenu, true),
+      canExportRtfMenu: this.sanitizePermissionValue(row.canExportRtfMenu, true),
+      canSendToMobileMenu: this.sanitizePermissionValue(row.canSendToMobileMenu, true)
     };
   }
 
@@ -218,7 +319,7 @@ export class AssignedFormsSectionComponent implements OnInit {
       const allFormsRaw: any = await this.formCSSService.GetAllFormList();
       const allForms: any[] = Array.isArray(allFormsRaw)
         ? allFormsRaw
-        : (allFormsRaw?.apiData ?? allFormsRaw?.apidata ?? []);
+        : (allFormsRaw?.apiData ?? []);
 
       const assigned: any[] = await this.roleService.getFormAccess(role.recordId);
       const assignedMap = new Map<string, any>();
@@ -259,7 +360,20 @@ export class AssignedFormsSectionComponent implements OnInit {
           selected: false,
           canInsert: false,
           canUpdate: false,
-          canDelete: false
+          canDelete: false,
+          canShowActionMenu: false,
+          canViewMenu: false,
+          canEditMenu: false,
+          canShareMenu: false,
+          canGenerateQrMenu: false,
+          canEmailMenu: false,
+          canCopyMenu: false,
+          canGeneratePdfMenu: false,
+          canExportExcelMenu: false,
+          canExportWordMenu: false,
+          canExportImageMenu: false,
+          canExportRtfMenu: false,
+          canSendToMobileMenu: false
         };
       }).filter((row: FormAccessItem) => !staticCodes.has(this.normalizeCode(row.formCode)));
 
@@ -276,7 +390,20 @@ export class AssignedFormsSectionComponent implements OnInit {
           selected: true,
           canInsert: true,
           canUpdate: true,
-          canDelete: true
+          canDelete: true,
+          canShowActionMenu: true,
+          canViewMenu: true,
+          canEditMenu: true,
+          canShareMenu: true,
+          canGenerateQrMenu: true,
+          canEmailMenu: true,
+          canCopyMenu: true,
+          canGeneratePdfMenu: true,
+          canExportExcelMenu: true,
+          canExportWordMenu: true,
+          canExportImageMenu: true,
+          canExportRtfMenu: true,
+          canSendToMobileMenu: true
         }));
 
         this.dynamicPermissionRows = this.dynamicPermissionRows.map((form) => ({
@@ -284,7 +411,20 @@ export class AssignedFormsSectionComponent implements OnInit {
           selected: true,
           canInsert: true,
           canUpdate: true,
-          canDelete: true
+          canDelete: true,
+          canShowActionMenu: true,
+          canViewMenu: true,
+          canEditMenu: true,
+          canShareMenu: true,
+          canGenerateQrMenu: true,
+          canEmailMenu: true,
+          canCopyMenu: true,
+          canGeneratePdfMenu: true,
+          canExportExcelMenu: true,
+          canExportWordMenu: true,
+          canExportImageMenu: true,
+          canExportRtfMenu: true,
+          canSendToMobileMenu: true
         }));
       }
     } catch {
@@ -304,7 +444,7 @@ export class AssignedFormsSectionComponent implements OnInit {
     try {
       const permissionRows = [...this.staticPermissionRows, ...this.dynamicPermissionRows];
       const selected = permissionRows.filter((f: FormAccessItem) =>
-        !!f.canInsert || !!f.canUpdate || !!f.canDelete
+        !!f.canInsert || !!f.canUpdate || !!f.canDelete || !!f.canShowActionMenu || !!f.canViewMenu || !!f.canEditMenu || !!f.canShareMenu || !!f.canGenerateQrMenu || !!f.canEmailMenu || !!f.canCopyMenu || !!f.canGeneratePdfMenu || !!f.canExportExcelMenu || !!f.canExportWordMenu || !!f.canExportImageMenu || !!f.canExportRtfMenu || !!f.canSendToMobileMenu
       );
 
       if (selected.length === 0) {
@@ -317,7 +457,20 @@ export class AssignedFormsSectionComponent implements OnInit {
         formCode: f.formCode,
         canInsert: roleIsAdmin ? true : !!f.canInsert,
         canUpdate: roleIsAdmin ? true : !!f.canUpdate,
-        canDelete: roleIsAdmin ? true : !!f.canDelete
+        canDelete: roleIsAdmin ? true : !!f.canDelete,
+        canShowActionMenu: roleIsAdmin ? true : !!f.canShowActionMenu,
+        canViewMenu: roleIsAdmin ? true : !!f.canViewMenu,
+        canEditMenu: roleIsAdmin ? true : !!f.canEditMenu,
+        canShareMenu: roleIsAdmin ? true : !!f.canShareMenu,
+        canGenerateQrMenu: roleIsAdmin ? true : !!f.canGenerateQrMenu,
+        canEmailMenu: roleIsAdmin ? true : !!f.canEmailMenu,
+        canCopyMenu: roleIsAdmin ? true : !!f.canCopyMenu,
+        canGeneratePdfMenu: roleIsAdmin ? true : !!f.canGeneratePdfMenu,
+        canExportExcelMenu: roleIsAdmin ? true : !!f.canExportExcelMenu,
+        canExportWordMenu: roleIsAdmin ? true : !!f.canExportWordMenu,
+        canExportImageMenu: roleIsAdmin ? true : !!f.canExportImageMenu,
+        canExportRtfMenu: roleIsAdmin ? true : !!f.canExportRtfMenu,
+        canSendToMobileMenu: roleIsAdmin ? true : !!f.canSendToMobileMenu
       }));
 
       const formCodes = this.uniqueCodes(accessEntries.map((entry: { formCode: string }) => entry.formCode));
@@ -335,3 +488,5 @@ export class AssignedFormsSectionComponent implements OnInit {
     }
   }
 }
+
+

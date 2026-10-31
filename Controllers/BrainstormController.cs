@@ -1,4 +1,4 @@
-using LiveGenFormEngineServer.Models;
+﻿using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,14 +24,14 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Idea payload is required.");
 
             Dictionary<string, object> result = await _brainstormService.SaveIdeaAsync(idea);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPost("ListIdeas")]
         public async Task<IActionResult> ListIdeas([FromBody] BrainstormSearchModel? search)
         {
             List<Dictionary<string, object>> result = await _brainstormService.ListIdeasAsync(search);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpDelete("DeleteIdea/{ideaRecordId}")]
@@ -41,7 +41,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid ideaRecordId format.");
 
             Dictionary<string, object> result = await _brainstormService.DeleteIdeaAsync(parsedIdeaRecordId);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPost("AddComment/{ideaRecordId}")]
@@ -54,7 +54,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("CommentText is required.");
 
             Dictionary<string, object> result = await _brainstormService.AddCommentAsync(parsedIdeaRecordId, comment);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("ListComments/{ideaRecordId}")]
@@ -64,7 +64,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid ideaRecordId format.");
 
             List<Dictionary<string, object>> result = await _brainstormService.ListCommentsAsync(parsedIdeaRecordId);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPost("Vote/{ideaRecordId}")]
@@ -74,7 +74,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid ideaRecordId format.");
 
             Dictionary<string, object> result = await _brainstormService.CastVoteAsync(parsedIdeaRecordId, vote?.Upvote ?? true);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPost("ConvertToTask/{ideaRecordId}")]
@@ -84,14 +84,14 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid ideaRecordId format.");
 
             Dictionary<string, object> result = await _brainstormService.ConvertToTaskAsync(parsedIdeaRecordId, model?.KanbanStatus);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("ListNotifications")]
         public async Task<IActionResult> ListNotifications()
         {
             List<Dictionary<string, object>> result = await _brainstormService.ListNotificationsAsync();
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPut("MarkNotificationAsRead/{notificationRecordId}")]
@@ -101,7 +101,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid notificationRecordId format.");
 
             Dictionary<string, object> result = await _brainstormService.MarkNotificationAsReadAsync(parsedNotificationRecordId);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("IdeaHistory/{ideaRecordId}")]
@@ -111,7 +111,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid ideaRecordId format.");
 
             List<Dictionary<string, object>> result = await _brainstormService.GetIdeaHistoryAsync(parsedIdeaRecordId);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("ExportBoard")]
@@ -122,3 +122,4 @@ namespace LiveGenFormEngineServer.Controllers
         }
     }
 }
+

@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+﻿import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './AuthService';
 import { EnvService } from './EnvService';
@@ -36,7 +36,7 @@ export class WhiteboardService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          resolve(Array.isArray(camelData?.apidata) ? camelData.apidata : []);
+          resolve(Array.isArray(camelData?.apiData) ? camelData.apiData : []);
         },
         error: (error: unknown) => reject(error)
       });
@@ -51,7 +51,7 @@ export class WhiteboardService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          resolve(camelData?.apidata ?? null);
+          resolve(camelData?.apiData ?? null);
         },
         error: (error: unknown) => reject(error)
       });
@@ -90,7 +90,7 @@ export class WhiteboardService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          resolve(Array.isArray(camelData?.apidata) ? camelData.apidata : []);
+          resolve(Array.isArray(camelData?.apiData) ? camelData.apiData : []);
         },
         error: (error: unknown) => reject(error)
       });
@@ -150,7 +150,7 @@ export class WhiteboardService {
 
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
-          const list = Array.isArray(data?.apidata) ? data.apidata : [];
+          const list = Array.isArray(data?.apiData) ? data.apiData : [];
           resolve(list.map((item: any) => this.utilityHelperService.toCamelCaseKeys(item)));
         },
         error: (error: unknown) => reject(error)
@@ -158,3 +158,5 @@ export class WhiteboardService {
     });
   }
 }
+
+

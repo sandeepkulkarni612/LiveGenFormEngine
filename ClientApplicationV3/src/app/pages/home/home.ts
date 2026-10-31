@@ -1,11 +1,22 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
+import { ChangeDetectorRef } from '@angular/core';
+
+interface ProductCard {
+  icon: string;
+  iconColor: string;
+  title: string;
+  description: string;
+  route?: string;
+  highlights?: string[];
+}
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, MatIconModule],
   template: `
     <header class="fixed top-0 w-full bg-white/90 backdrop-blur border-b z-50">
       <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
@@ -19,7 +30,7 @@ import { Router, RouterLink } from '@angular/router';
           <div>
             <h1 class="font-bold text-3xl">LiveGen</h1>
             <!-- <p class="text-md text-gray-500">Technologies Pvt. Ltd.</p> -->
-             <p class="text-md text-gray-500 text-center">Technologies</p>
+             <!-- <p class="text-md text-gray-500 text-center">Technologies</p> -->
           </div>
            <span class="h-5 w-px bg-gray-300"></span>
            <span class="text-sm font-semibold text-orange-500 uppercase tracking-wide">AI-Powered No-Code Business Automation Platform</span>
@@ -30,14 +41,14 @@ import { Router, RouterLink } from '@angular/router';
           <div class="flex items-center gap-3">      
             <a href="/Watch_Demo.mp4"
               class="px-5 py-2.5 rounded-lg border border-orange-500 text-orange-500 font-semibold hover:bg-orange-50 transition flex items-center gap-2">
-              ▶ Watch Demo
+              <mat-icon class="text-orange-500" style="font-size:18px;width:18px;height:18px;line-height:18px;">play_circle</mat-icon> Watch Demo
             </a>
 
             <button
               type="button"
               (click)="startFreeTrial()"
               class="px-5 py-2.5 rounded-lg border border-gray-300 hover:bg-gray-100 font-semibold">
-              🚀 Start Free Trial
+              <span class="inline-flex items-center gap-1"><mat-icon class="text-indigo-600" style="font-size:18px;width:18px;height:18px;line-height:18px;">rocket_launch</mat-icon> Start Free Trial</span>
             </button>
           </div>
         
@@ -63,7 +74,7 @@ import { Router, RouterLink } from '@angular/router';
       <div class="max-w-7xl mx-auto px-6">
         <div class="text-center mb-16">
           <span class="bg-orange-100 text-orange-700 px-4 py-2 rounded-full text-sm font-semibold">
-            One Platform. Everything Connected.
+            One Platform. Everything Connected. 
           </span>
 
           <h2 class="text-5xl font-bold mt-6">Complete Business Productivity Suite</h2>
@@ -75,14 +86,75 @@ import { Router, RouterLink } from '@angular/router';
         </div>
 
         <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          <div *ngFor="let product of products" class="bg-white p-8 rounded-3xl border hover:shadow-xl transition">
-            <div class="text-5xl">{{ product.icon }}</div>
+          <div
+            *ngFor="let product of products"
+            class="bg-white p-8 rounded-3xl border hover:shadow-xl transition cursor-pointer"
+            role="button"
+            tabindex="0"
+            (click)="onProductCardClick(product)"
+            (keydown.enter)="onProductCardClick(product)"
+            (keydown.space)="onProductCardClick(product); $event.preventDefault()">
+            <div class="text-5xl">
+              <mat-icon [style.color]="product.iconColor" style="font-size:48px;width:48px;height:48px;line-height:48px;">{{ product.icon }}</mat-icon>
+            </div>
             <h3 class="text-2xl font-bold mt-4">{{ product.title }}</h3>
             <p class="mt-3 text-gray-600">{{ product.description }}</p>
           </div>
         </div>
       </div>
     </section>
+
+    <div *ngIf="showProductInfoPopup && selectedProduct"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      (click)="closeProductInfoPopup()">
+      <div class="relative w-full max-w-3xl overflow-hidden rounded-3xl border border-orange-200 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.35)]"
+        (click)="$event.stopPropagation()">
+        <div class="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-orange-300/40 blur-2xl"></div>
+        <div class="pointer-events-none absolute -bottom-16 -left-14 h-40 w-40 rounded-full bg-cyan-300/40 blur-2xl"></div>
+
+        <div class="relative border-b border-orange-100 bg-linear-to-r from-orange-50 via-amber-50 to-cyan-50 px-6 py-5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-4">
+              <div class="flex h-14 w-14 items-center justify-center rounded-2xl border border-orange-200 bg-white text-3xl shadow-sm">
+                <mat-icon [style.color]="selectedProduct.iconColor" style="font-size:32px;width:32px;height:32px;line-height:32px;">{{ selectedProduct.icon }}</mat-icon>
+              </div>
+              <div>
+                <h3 class="text-2xl font-extrabold tracking-tight text-slate-900">{{ selectedProduct.title }}</h3>
+                <p class="mt-1 text-sm text-slate-600">{{ selectedProduct.description }}</p>
+                <span class="mt-2 inline-flex rounded-full border border-orange-200 bg-orange-100 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-orange-700">
+                  LiveGen Module Overview
+                </span>
+              </div>
+            </div>
+            <button type="button" (click)="closeProductInfoPopup()"
+              class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100">
+              Close
+            </button>
+          </div>
+        </div>
+
+        <div class="relative px-6 py-5">
+          <h4 class="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-orange-600">Tool Information</h4>
+          <div class="grid gap-3 md:grid-cols-2">
+            <div *ngFor="let line of selectedProduct.highlights || []"
+              class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 shadow-sm">
+              <div class="flex items-start gap-2">
+                <span class="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-orange-500"></span>
+                <span>{{ line }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-3">
+          <p class="text-xs text-slate-500">Explore this capability in the LiveGen ecosystem.</p>
+          <button type="button" (click)="closeProductInfoPopup()"
+            class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">
+            Got It
+          </button>
+        </div>
+      </div>
+    </div>
 
     <!-- About -->
 <section id="about" class="py-12 bg-white border-t">
@@ -93,15 +165,15 @@ import { Router, RouterLink } from '@angular/router';
     </span>
 
     <h2 class="mt-6 text-4xl md:text-5xl font-bold text-gray-900">
-      About LiveGen Technologies 
+      About LiveGen  
     </h2>
 
     <p class="mt-6 text-lg text-gray-600 leading-8 max-w-4xl mx-auto">
-      LiveGen Technologies delivers next-generation business productivity
+      LiveGen delivers next-generation business productivity
       solutions that help organizations digitize, automate, and streamline their
       operations. Our platform includes AI Form Builder, Dynamic Forms, Cloud Storage,
       Knowledge Hub, Schedule Management, Mobile Workforce Solutions, PDF Reporting,
-      Role Management, Workflow Automation, and enterprise-grade security—all in one
+      Role Management, Workflow Automation, and enterprise-grade security-all in one
       integrated platform.
     </p>
 
@@ -115,14 +187,14 @@ import { Router, RouterLink } from '@angular/router';
     <!-- India Data Center Notice -->
     <div class="bg-cyan-50 border border-cyan-200 rounded-xl px-4 py-3 text-center mb-8">
      <p class="text-sm font-medium text-cyan-800">
-      🇮🇳 LiveGen securely hosts all customer data on our self-managed infrastructure located in India.
+      <span class="inline-flex items-center gap-1"><mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">verified_user</mat-icon> LiveGen securely hosts all customer data on our self-managed infrastructure located in India.</span>
      </p>
     </div>
 
     <!-- Company -->
     <div class="text-center">
       <h3 class="text-2xl font-bold">
-        LiveGen Technologies
+        LiveGen 
       </h3>
 
       <p class="mt-3 text-slate-300 max-w-3xl mx-auto">
@@ -141,7 +213,7 @@ import { Router, RouterLink } from '@angular/router';
         </svg>
          <a href="mailto:support@livegentechnologies.com"
           class="text-orange-400 hover:text-orange-300 transition">
-          support&#64;livegentechnologies.com, support&#64;livegenformengine.com
+          support&#64;livegentechnologies.com
         </a>
          <!-- &nbsp;&nbsp;
         <svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -151,7 +223,7 @@ import { Router, RouterLink } from '@angular/router';
 
         <a href="mailto:support@livegentechnologies.com"
           class="text-orange-400 hover:text-orange-300 transition">
-          support&#64;livegenformengine.com
+          support&#64;livegentechnologies.com
         </a> -->
       </div>
 
@@ -178,7 +250,7 @@ import { Router, RouterLink } from '@angular/router';
         </svg>
 
         <span>
-          104, Vasant Vihar Street, Puna Naka, Solapur - 413001, Maharashtra, India 
+          104, Aryanandi Nagar, Vasant Vihar Street, Puna Naka, Solapur - 413001, Maharashtra, India 
         </span>
       </div>
 
@@ -186,9 +258,8 @@ import { Router, RouterLink } from '@angular/router';
 
       <div class="mt-8 border-t border-slate-700 pt-6">
         <p class="text-sm text-slate-400">
-          © 2026 <strong>LiveGen Technologies</strong> |
-          Designed & Developed by <strong>Sandeep Kulkarni</strong>.
-          All Rights Reserved.
+          &copy; 2026 <strong> LiveGen </strong> All Rights Reserved
+          Developed by <strong>Sandeep Kulkarni</strong> | <strong> https://livegentechnologies.com</strong>
         </p>
       </div>
 
@@ -209,11 +280,31 @@ import { Router, RouterLink } from '@angular/router';
 })
 export class HomeComponent {
   private readonly demoCredentials = {
-    email: 'demouser@livegenformengine.com',
+    email: 'demouser@livegentechnologies.com',
     password: 'demouser'
   };
 
-  constructor(private router: Router) {}
+  showProductInfoPopup = false;
+  selectedProduct: ProductCard | null = null;
+
+  constructor(private router: Router, private cdr: ChangeDetectorRef) {}
+
+  onProductCardClick(product: ProductCard): void {
+    if (product.route) {
+      this.router.navigate([product.route]);
+      return;
+    }
+
+    this.selectedProduct = product;
+    this.showProductInfoPopup = true;
+    this.cdr.detectChanges();
+  }
+
+  closeProductInfoPopup(): void {
+    this.showProductInfoPopup = false;
+    this.selectedProduct = null;
+    this.cdr.detectChanges();
+  }
 
   startFreeTrial(): void {
     sessionStorage.setItem('demo_login_credentials', JSON.stringify(this.demoCredentials));
@@ -225,76 +316,173 @@ export class HomeComponent {
     });
   }
 
- readonly products = [
+ readonly products: ProductCard[] = [
   {
-    icon: '🚀',
+    icon: 'smart_toy',
+    iconColor: '#f97316',
     title: 'LiveGen AI Form Builder',
     description: 'Create intelligent forms instantly using AI-powered prompts.',
+    highlights: [
+      'Generate complete forms from natural-language prompts.',
+      'Auto-create field labels, validation rules, and sections.',
+      'Accelerate form design for operations, HR, and support teams.'
+    ]
   },
   {
-    icon: '📝',
+    icon: 'description',
+    iconColor: '#2563eb',
     title: 'LiveGen Forms',
     description: 'Build dynamic forms with workflows, approvals, and validations.',
+    highlights: [
+      'Create responsive forms with conditional field behavior.',
+      'Configure approval stages and validation policies.',
+      'Track submission status and change history.'
+    ]
   },
   {
-    icon: '🛠️',
+    icon: 'build',
+    iconColor: '#7c3aed',
     title: 'Field Service Forms',
     description: 'Design mobile-ready forms for inspections, maintenance, audits, and service requests.',
+    highlights: [
+      'Capture field data with image, signature, and GPS support.',
+      'Use checklist-driven templates for site operations.',
+      'Standardize audit and service reporting across teams.'
+    ]
   },
   {
-    icon: '📱',
+    icon: 'phone_android',
+    iconColor: '#0891b2',
     title: 'Mobile Workforce',
-    description: 'Access forms, jobs, and reports from any mobile device—even while working in the field.',
+    description: 'Access forms, jobs, and reports from any mobile device-even while working in the field.',
+    highlights: [
+      'Mobile-first UI for technicians and remote teams.',
+      'View assigned jobs, forms, and status updates.',
+      'Reduce delays with instant data sync.'
+    ]
   },
   {
-    icon: '🛠️',
-    title: 'Job Bard',
+    icon: 'work',
+    iconColor: '#0d9488',
+    title: 'Job Board',
     description: 'Create field service jobs, assign work orders, and capture data using mobile forms.',
+    highlights: [
+      'Create and assign work orders quickly.',
+      'Track progress by owner, priority, and due date.',
+      'Integrate job execution with field form submissions.'
+    ]
   },
   {
-    icon: '📤',
+    icon: 'upload_file',
+    iconColor: '#ea580c',
     title: 'Bulk Upload',
     description: 'Import thousands of records from Excel and CSV files.',
+    highlights: [
+      'Map spreadsheet columns to form fields in minutes.',
+      'Perform high-volume imports with validation checks.',
+      'Reduce manual data entry effort and errors.'
+    ]
   },
   {
-    icon: '⚡',
+    icon: 'account_tree',
+    iconColor: '#4f46e5',
     title: 'Workflow Automation',
     description: 'Automate business processes with approvals, notifications, and task routing.',
+    highlights: [
+      'Define rule-based transitions and task assignments.',
+      'Send automated notifications and reminders.',
+      'Improve turnaround time for business processes.'
+    ]
   },
   {
-    icon: '📄',
+    icon: 'picture_as_pdf',
+    iconColor: '#dc2626',
     title: 'PDF Reports',
     description: 'Generate professional PDF reports automatically from form submissions.',
+    highlights: [
+      'Produce downloadable reports from captured form data.',
+      'Use branded templates for consistent reporting.',
+      'Share reports with teams and clients quickly.'
+    ]
   },
   {
-    icon: '🔐',
+    icon: 'lock',
+    iconColor: '#0f766e',
     title: 'LiveGen Vault',
     description: 'Secure cloud storage with AES encryption and enterprise document management.',
+    highlights: [
+      'Store files securely with controlled access.',
+      'Apply document metadata, versioning, and tagging.',
+      'Support enterprise-grade storage governance.'
+    ]
   },
   {
-    icon: '📚',
+    icon: 'library_books',
+    iconColor: '#1d4ed8',
     title: 'Knowledge Hub',
     description: 'Centralize documents, SOPs, manuals, and organizational knowledge.',
+    highlights: [
+      'Maintain a searchable repository of internal knowledge.',
+      'Organize SOPs, policies, and training material.',
+      'Promote collaboration with shared documentation.'
+    ]
   },
   {
-    icon: '📌',
+    icon: 'sticky_note_2',
+    iconColor: '#ca8a04',
     title: 'Sticky Notes',
     description: 'Create secure personal and team notes with AES encryption.',
+    highlights: [
+      'Capture quick reminders and operational notes.',
+      'Share contextual notes with team members.',
+      'Keep sensitive notes protected and organized.'
+    ]
   },
   {
-    icon: '🧠',
+    icon: 'brush',
+    iconColor: '#db2777',
     title: 'Whiteboard',
     description: 'Collaborate in real-time with drawing, shapes, comments, and exports.',
+    highlights: [
+      'Brainstorm visually with live collaboration tools.',
+      'Use drawings, comments, and attachments in one board.',
+      'Export board content to share outcomes.'
+    ]
   },
   {
-    icon: '📅',
+    icon: 'event',
+    iconColor: '#7c3aed',
     title: 'Schedule Manager',
     description: 'Manage appointments, meetings, tasks, and business activities.',
+    highlights: [
+      'Plan tasks and meetings with calendar views.',
+      'Track due items and team availability.',
+      'Coordinate operations with timeline visibility.'
+    ]
   },
   {
-    icon: '👥',
+    icon: 'manage_accounts',
+    iconColor: '#2563eb',
     title: 'Role Management',
     description: 'Control user roles, permissions, and access across forms and modules.',
+    highlights: [
+      'Define role-based access by module and feature.',
+      'Manage user permissions centrally.',
+      'Strengthen platform security and governance.'
+    ]
+  },
+  {
+    icon: 'construction',
+    iconColor: '#475569',
+    title: 'LiveGen Developer Tools',
+    description: 'Access 30 developer utilities across JSON, SQL, Encoding, Date/Time, Web, and more.',
+    route: '/developer-tools',
+    highlights: [
+      'Includes formatter, validator, encoder, and converter tools.',
+      'Offers advanced SQL builder and regex helper presets.',
+      'Provides quick utilities for everyday developer workflows.'
+    ]
   },
 ];
 }
+

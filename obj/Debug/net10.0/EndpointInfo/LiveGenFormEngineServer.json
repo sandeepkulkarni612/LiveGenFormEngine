@@ -2078,6 +2078,81 @@
         ]
       }
     },
+    "/api/Database/SendFormUpdateOtp": {
+      "post": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_SendFormUpdateOtp",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormUpdateOtpRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/Database/GetFormUpdateHistory/{formCode}": {
+      "get": {
+        "tags": [
+          "Database"
+        ],
+        "operationId": "Database_GetFormUpdateHistory",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
     "/api/Database/DeleteForm": {
       "post": {
         "tags": [
@@ -5088,6 +5163,27 @@
         }
       }
     },
+    "/api/PublicStats/GetServerTime": {
+      "get": {
+        "tags": [
+          "PublicStats"
+        ],
+        "operationId": "PublicStats_GetServerTime",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Report/Generate-Html-To-pdf": {
       "get": {
         "tags": [
@@ -5545,6 +5641,125 @@
             }
           }
         }
+      }
+    },
+    "/api/SampleForms": {
+      "get": {
+        "tags": [
+          "SampleForms"
+        ],
+        "operationId": "SampleForms_GetAll",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SampleFormResponse"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "SampleForms"
+        ],
+        "operationId": "SampleForms_Create",
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSampleFormRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleFormResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/SampleForms/{formCode}": {
+      "get": {
+        "tags": [
+          "SampleForms"
+        ],
+        "operationId": "SampleForms_GetByCode",
+        "parameters": [
+          {
+            "name": "formCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SampleFormResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
       }
     },
     "/api/Security/encrypt": {
@@ -6916,6 +7131,14 @@
             "type": "string",
             "nullable": true
           },
+          "eventEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "eventMobileNumber": {
+            "type": "string",
+            "nullable": true
+          },
           "eventDate": {
             "type": "string",
             "nullable": true
@@ -6965,6 +7188,9 @@
             "type": "string"
           },
           "guestEmail": {
+            "type": "string"
+          },
+          "guestMobileNumber": {
             "type": "string"
           },
           "guestNotes": {
@@ -7106,6 +7332,10 @@
             "type": "string",
             "nullable": true
           },
+          "projectName": {
+            "type": "string",
+            "nullable": true
+          },
           "jobLink": {
             "type": "string",
             "nullable": true
@@ -7228,6 +7458,10 @@
             "type": "string",
             "nullable": true
           },
+          "formDescription": {
+            "type": "string",
+            "nullable": true
+          },
           "columnNames": {
             "type": "string",
             "nullable": true
@@ -7281,6 +7515,19 @@
           "formControlsJson": {
             "type": "string",
             "nullable": true
+          },
+          "otp": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "FormUpdateOtpRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formCode": {
+            "type": "string"
           }
         }
       },
@@ -7751,6 +7998,45 @@
           },
           "canDelete": {
             "type": "boolean"
+          },
+          "canShowActionMenu": {
+            "type": "boolean"
+          },
+          "canViewMenu": {
+            "type": "boolean"
+          },
+          "canEditMenu": {
+            "type": "boolean"
+          },
+          "canShareMenu": {
+            "type": "boolean"
+          },
+          "canGenerateQrMenu": {
+            "type": "boolean"
+          },
+          "canEmailMenu": {
+            "type": "boolean"
+          },
+          "canCopyMenu": {
+            "type": "boolean"
+          },
+          "canGeneratePdfMenu": {
+            "type": "boolean"
+          },
+          "canExportExcelMenu": {
+            "type": "boolean"
+          },
+          "canExportWordMenu": {
+            "type": "boolean"
+          },
+          "canExportImageMenu": {
+            "type": "boolean"
+          },
+          "canExportRtfMenu": {
+            "type": "boolean"
+          },
+          "canSendToMobileMenu": {
+            "type": "boolean"
           }
         }
       },
@@ -7765,6 +8051,85 @@
             "type": "string",
             "nullable": true
           }
+        }
+      },
+      "SampleFormResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "formCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "schema": {},
+          "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "additionalProperties": {
+          "nullable": true
+        },
+        "properties": {
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "instance": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "CreateSampleFormRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "description",
+          "icon",
+          "schema"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "icon": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1
+          },
+          "schema": {}
         }
       },
       "StickyNoteUpsertModel": {

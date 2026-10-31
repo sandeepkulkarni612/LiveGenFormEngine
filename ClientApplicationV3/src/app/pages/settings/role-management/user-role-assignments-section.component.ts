@@ -64,7 +64,6 @@ import { RoleItem, UserItem } from './role-management.models';
             <div class="flex items-center gap-2">
               <select [(ngModel)]="user.pendingRoleId"
                 class="px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white">
-                <option [ngValue]="null">- None -</option>
                 <option *ngFor="let r of roles" [ngValue]="r.recordId">{{ r.name }}</option>
               </select>
               <button (click)="assignRole(user)" [disabled]="user.saving"

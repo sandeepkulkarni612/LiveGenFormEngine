@@ -1,0 +1,15 @@
+{
+  "fields": [
+    { "name": "certificateid", "type": "text", "label": "Certificate ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Certificate ID", "errorMessage": "Certificate ID is required", "regexPattern": "" },
+    { "name": "jobnumber", "type": "text", "label": "Job Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Job Number", "errorMessage": "Job number is required", "regexPattern": "" },
+    { "name": "customername", "type": "text", "label": "Customer Name", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Customer Name", "errorMessage": "Customer name is required", "regexPattern": "" },
+    { "name": "completiondate", "type": "date", "label": "Completion Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Completion Date", "errorMessage": "Completion date is required", "regexPattern": "" },
+    { "name": "workcertification", "type": "section", "label": "Work Certification", "fields": [
+      { "name": "workcompleted", "type": "textarea", "label": "Work Completed", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Summary of completed work", "errorMessage": "Work summary is required", "regexPattern": "" },
+      { "name": "testingcompleted", "type": "checkbox", "label": "Testing Completed", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Testing Completed", "errorMessage": "Testing status is required", "regexPattern": "" },
+      { "name": "outstandingitems", "type": "textarea", "label": "Outstanding Items", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "List outstanding items", "errorMessage": "Outstanding items are required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Work Certification", "errorMessage": "Certification details are required", "regexPattern": "" },
+    { "name": "customeracceptance", "type": "checkbox", "label": "Customer Acceptance", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Customer Acceptance", "errorMessage": "Customer acceptance is required", "regexPattern": "" },
+    { "name": "technicianname", "type": "text", "label": "Technician Name", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Technician Name", "errorMessage": "Technician is required", "regexPattern": "" }
+  ]
+}

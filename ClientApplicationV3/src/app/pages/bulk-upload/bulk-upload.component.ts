@@ -12,6 +12,7 @@ import { FormCSSService } from '../../services/FormCSS.service';
 import { FormFieldSettingService } from '../../services/FormFieldSetting.service';
 import { SessionStateService } from '../../services/SessionState.service';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { ConfirmPageExitPopupComponent } from '../../components/confirm-page-exit-popup.component';
 
 interface UploadResult {
   fileName: string;
@@ -23,12 +24,12 @@ interface UploadResult {
 @Component({
   selector: 'app-bulk-upload',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatProgressBarModule],
+  imports: [CommonModule, FormsModule, MatProgressBarModule, ConfirmPageExitPopupComponent],
   providers: [DatePipe],
   template: `
  <div class="w-full mx-auto bg-white shadow-xl rounded-2xl p-6 space-y-6 border border-gray-200">
     <!-- Title -->
-    <!-- <h2 class="text-2xl font-bold text-gray-800 border-b pb-2">📤 Bulk Upload</h2> -->
+    <!-- <h2 class="text-2xl font-bold text-gray-800 border-b pb-2"> Bulk Upload</h2> -->
 
     <!-- Row: Question and Textbox -->
     <!-- <div class="flex items-center space-x-4">
@@ -50,7 +51,7 @@ interface UploadResult {
                 <label class="block text-gray-700 text-nowrap">Select Form</label>
             </div>
 
-            <div class="w-96 py-2">
+            <div class="w-60 py-2">
                 <select [(ngModel)]="selectedForm" [disabled]="isFormSelected"
                     class="w-full px-2 py-1 border border-gray-300 text-black rounded-md focus:outline-none"
                     (change)="onSelectChange($event)">
@@ -65,13 +66,13 @@ interface UploadResult {
         <!-- Download Template Button -->
         <div>
             <button (click)="downloadTemplate()" [disabled]="isUploading"
-                class="bg-green-500 hover:bg-green-700 text-white font-bold py-1 px-3 rounded-full disabled:opacity-50 disabled:cursor-not-allowed">
-                🚀 Download Template
+                class="bg-green-500 hover:bg-green-700 text-white font-bold py-1 px-3 rounded-md disabled:opacity-50 disabled:cursor-not-allowed">
+                Download Template
             </button>
         </div>
 
         <!-- File Upload -->
-        <div class="w-96">
+        <div class="w-60">
             <input type="file" #fileInput (change)="onFileChange($event)" accept=".xlsx,.xls" [disabled]="isUploading"
             class=" w-full text-sm text-gray-700  border border-gray-300 rounded-lg shadow-sm px-2 py-1.5 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed" />
         </div>
@@ -81,14 +82,14 @@ interface UploadResult {
         <div class="flex space-x-2">
             <!-- Upload -->
             <button (click)="startUpload()" [disabled]="isUploading"
-                class="bg-green-500 hover:bg-green-700 text-white font-bold py-1 px-3 rounded-full disabled:opacity-50 disabled:cursor-not-allowed">
+                class="bg-green-500 hover:bg-green-700 text-white font-bold py-1 px-3 rounded-md disabled:opacity-50 disabled:cursor-not-allowed">
                 <span *ngIf="!isUploading">Upload</span>
                 <span *ngIf="isUploading">Uploading...</span>
             </button>
 
             <!-- Cancel -->
             <button (click)="cancelUploadUndo('Cancel')"
-                class="bg-red-500 hover:bg-red-700 text-white font-bold py-1 px-3 rounded-full">
+                class="bg-red-500 hover:bg-red-700 text-white font-bold py-1 px-3 rounded-md">
                 <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"
                     class="w-5 h-5">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -98,7 +99,7 @@ interface UploadResult {
 
             <!-- Reset -->
             <button (click)="allReset()"
-                class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-1 px-3 rounded-full">
+                class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-1 px-3 rounded-md">
                 <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"
                     class="w-5 h-5">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -109,7 +110,7 @@ interface UploadResult {
 
             <!-- Undo Upload -->
             <button (click)="cancelUploadUndo('Undo')"
-                class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-1 px-3 rounded-full">
+                class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-1 px-3 rounded-md">
                 <!-- <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"
                     class="w-5 h-5">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -173,7 +174,7 @@ interface UploadResult {
 
 <!-- Upload Results -->
 <!-- <div *ngIf="uploadRecords.length > 0" class="w-5/6 mx-auto bg-white shadow-xl rounded-2xl p-6 mt-8 border border-gray-200">
-  <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">✅ Upload Results</h3>
+  <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2"> Upload Results</h3>
   <div class="overflow-y-auto max-h-72 rounded-md border">
     <table class="w-full table-auto">
       <thead class="sticky top-0 bg-gray-100">
@@ -192,15 +193,15 @@ interface UploadResult {
           <td class="border px-4 py-2 space-x-2">
             <button (click)="copyToClipboard(record.guid)"
                     class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded-md shadow-md text-sm transform hover:scale-105 transition">
-              📋 Copy
+               Copy
             </button>
             <button (click)="deleteRecord(record.guid)"
                     class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md shadow-md text-sm transform hover:scale-105 transition">
-              🗑 Delete
+               Delete
             </button>
             <button (click)="viewRecordDetails(record.guid)"
                     class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded-md shadow-md text-sm transform hover:scale-105 transition">
-              🔍 View
+               View
             </button>
           </td>
         </tr>
@@ -211,7 +212,7 @@ interface UploadResult {
 
 <!-- Deleted Records -->
 <!-- <div *ngIf="deleteRecords.length > 0" class="w-5/6 mx-auto bg-white shadow-xl rounded-2xl p-6 mt-8 border border-gray-200">
-  <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">🗑 Deleted Records</h3>
+  <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2"> Deleted Records</h3>
   <div class="overflow-y-auto max-h-72 rounded-md border">
     <table class="w-full table-auto">
       <thead class="sticky top-0 bg-gray-100">
@@ -230,7 +231,7 @@ interface UploadResult {
           <td class="border px-4 py-2 space-x-2">
             <button (click)="undoDelete(record.guid)"
                     class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded-md shadow-md text-sm transform hover:scale-105 transition">
-              🔄 Undo Delete
+               Undo Delete
             </button>
           </td>
         </tr>
@@ -241,7 +242,7 @@ interface UploadResult {
 
 <!-- Excel Preview -->
 <div *ngIf="tableData.length > 0" class="w-full mx-auto bg-white shadow-xl rounded-2xl p-6 mt-4">
-    <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">📑 Excel Preview</h3>
+    <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2"> Excel Preview</h3>
 
     <div class="overflow-y-auto  h-[calc(70vh-125px)] rounded-md border">
         <table class="min-w-full border-collapse">
@@ -290,11 +291,11 @@ interface UploadResult {
                     <td class="px-4 py-2 border border-gray-300 space-x-2 text-nowrap">
                         <button (click)="deleteRecord(row.ResultGuid)" *ngIf="row.ResultGuid"
                             class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md shadow-md text-sm">
-                            🗑 Delete
+                             Delete
                         </button>
                         <button (click)="viewRecordDetails(row.ResultGuid)" *ngIf="row.ResultGuid"
                             class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded-md shadow-md text-sm">
-                            🔍 View
+                             View
                         </button>
                     </td>
                 </tr>
@@ -364,6 +365,12 @@ interface UploadResult {
         </div>
     </div>
 </div>
+<app-confirm-page-exit-popup
+  *ngIf="showLeaveConfirmationPopup"
+  [message]="leaveConfirmationMessage"
+  (stay)="resolveLeaveConfirmation(false)"
+  (leave)="resolveLeaveConfirmation(true)">
+</app-confirm-page-exit-popup>
   `,
   styles: []
 })
@@ -387,6 +394,9 @@ export class BulkUploadComponent implements OnInit {
   progressMessage: any = '';
 
   isFormSelected = false;
+  showLeaveConfirmationPopup = false;
+  leaveConfirmationMessage = '';
+  private leaveConfirmationResolver: ((confirmed: boolean) => void) | null = null;
   private sessionRefreshId: any = null;
 
   // ---- Upload timer ----
@@ -428,6 +438,32 @@ export class BulkUploadComponent implements OnInit {
     this.getFormsList();
   }
 
+  canLeavePage(): boolean | Promise<boolean> {
+    if (!this.selectedForm) return true;
+
+    const selectedForm = this.availableForms.find((form: any) =>
+      String(form?.formCode ?? '') === String(this.selectedForm)
+    );
+    const formName = String(
+      selectedForm?.clientFormName ||
+      selectedForm?.formName ||
+      this.selectedForm
+    ).trim();
+    this.leaveConfirmationMessage = `You are leaving the bulk upload for "${formName}". Are you sure you want to leave?`;
+    this.showLeaveConfirmationPopup = true;
+    return new Promise<boolean>((resolve) => {
+      this.leaveConfirmationResolver = resolve;
+      this.cdr.detectChanges();
+    });
+  }
+
+  resolveLeaveConfirmation(confirmed: boolean): void {
+    this.showLeaveConfirmationPopup = false;
+    const resolve = this.leaveConfirmationResolver;
+    this.leaveConfirmationResolver = null;
+    resolve?.(confirmed);
+  }
+
   async getFormsList(): Promise<void> {
 
     try {
@@ -457,7 +493,6 @@ export class BulkUploadComponent implements OnInit {
   }
 
   async downloadTemplate(): Promise<void> {
-    debugger;
     if (!this.selectedForm) {
       this.toastrNotificationService.showError('Please select a form to download the template.', 'Error');
       return;
@@ -561,7 +596,7 @@ export class BulkUploadComponent implements OnInit {
       );
     }
 
-    if (!this.isUploading) return; // cancelled — skip completion
+    if (!this.isUploading) return; // cancelled - skip completion
 
     this.stopSessionRefresh();
     clearInterval(this.uploadTimerInterval);
@@ -741,7 +776,7 @@ export class BulkUploadComponent implements OnInit {
         const boolValue = cellText === 'yes' ? true : cellText === 'no' ? false : rowData[key];
         insertDataJson.push({ key: temp.formFieldUniqueName, value: boolValue });
       } else if (temp.controlType && ['file', 'multiselect', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote'].includes(temp.controlType.toString().toLowerCase())) {
-        // GUID pre-fetched from API during grid load — use value already set in tableData
+        // GUID pre-fetched from API during grid load - use value already set in tableData
         insertDataJson.push({ key: temp.formFieldUniqueName, value: rowData[key] });
       } else if (temp.formFieldUniqueName && temp.formFieldUniqueName.toLowerCase() === 'createdby') {
         insertDataJson.push({ key: temp.formFieldUniqueName, value: this.loggedInUser });
@@ -778,7 +813,7 @@ export class BulkUploadComponent implements OnInit {
       const data = await firstValueFrom(this.http.post<any>(url, payload, { headers }));
       try {
         // handle different response shapes safely
-        const apiItem = Array.isArray(data) && data.length > 0 ? data[0].apiData ?? data[0] : data[0].apiData ?? data;
+        const apiItem = Array.isArray(data) && data.length > 0 ? (data[0].apiData ?? data[0]) : data;
         // If apiItem is an object with Result, ResultMessage, ResultGuid:
         if (apiItem && typeof apiItem === 'object' && ('Result' in apiItem || 'ResultMessage' in apiItem)) {
           const result = apiItem.Result;
@@ -871,7 +906,7 @@ export class BulkUploadComponent implements OnInit {
         this.availableForms[idx].formJson = JSON.stringify(parsedRoot);
       }
 
-      // Mark dirty — ONE UpdateForm call will be fired after the whole batch completes
+      // Mark dirty - ONE UpdateForm call will be fired after the whole batch completes
       this.formJsonDirty = true;
       console.log(`In-memory formJson updated: added option "${cellText}" (value: ${newValue}) to field "${fieldName}"`);
       return String(newValue);
@@ -956,7 +991,7 @@ export class BulkUploadComponent implements OnInit {
         if (matched) {
           return String(matched.value ?? matched.text ?? matched);
         }
-        // Option text not in formJson — add it so it is persisted after the batch
+        // Option text not in formJson - add it so it is persisted after the batch
         return this.addMissingOptionToFormJson(fieldName, text);
       }).filter((v: string) => v !== '');
 
@@ -1016,7 +1051,7 @@ export class BulkUploadComponent implements OnInit {
       this.http.post<any>(url, payload, { headers }).subscribe({
         next: (data: any) => {
           try {
-            const apiItem = Array.isArray(data) && data.length > 0 ? data[0].apiData ?? data[0] : data.apiData ?? data;
+            const apiItem = Array.isArray(data) && data.length > 0 ? (data[0].apiData ?? data[0]) : data;
             const message = typeof apiItem === 'string' ? apiItem : (apiItem.Result ?? apiItem);
 
             if (typeof message === 'string' && message.toLowerCase().includes('success')) {
@@ -1181,7 +1216,7 @@ export class BulkUploadComponent implements OnInit {
         const p = new Promise<void>((resolve) => {
           this.http.get<any>(url, { headers }).subscribe({
             next: (data: any) => {
-              const guid = data?.guid ?? data?.Guid ?? data?.apidata ?? data?.apiData ?? data;
+              const guid = data?.guid ?? data?.Guid ?? data?.apiData ?? data;
               this.tableData[rowIndex][fieldName] = typeof guid === 'string' ? guid : String(guid);
               resolve();
             },
@@ -1225,7 +1260,7 @@ export class BulkUploadComponent implements OnInit {
       this.http.post<any[]>(url, payload, { headers }).subscribe({
         next: (data: any) => {
           try {
-            resolve(data?.apidata ?? data);
+            resolve(data?.apiData ?? data);
           } catch (err) {
             reject(err);
           }
@@ -1254,7 +1289,7 @@ export class BulkUploadComponent implements OnInit {
     // Loading box moves into truck (until 20%)
     this.loadBoxPosition = Math.min(this.progressPercent, 20);
 
-    // When full — unload & hide truck
+    // When full - unload & hide truck
     if (this.progressPercent >= 100) {
       setTimeout(() => {
         this.showLoadBox = false; // box unloaded

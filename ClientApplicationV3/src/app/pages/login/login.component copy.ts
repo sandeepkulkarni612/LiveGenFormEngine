@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+﻿import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
@@ -36,7 +36,7 @@ import { RouterModule } from '@angular/router';
       </h1>
       <p class="text-slate-400 text-xs uppercase tracking-widest mb-4 font-medium">Enterprise Form Management Platform</p>
       <p class="text-slate-300 text-sm leading-relaxed border-l-2 border-amber-400 pl-3 text-left">
-        Drag, drop, and configure — build production-ready forms in minutes. No developers needed, no waiting weeks for deployments.
+        Drag, drop, and configure - build production-ready forms in minutes. No developers needed, no waiting weeks for deployments.
       </p>
 
       <!-- Stats Row -->
@@ -66,7 +66,7 @@ import { RouterModule } from '@angular/router';
           </div>
           <div>
             <p class="text-white text-sm font-medium">No-Code Form Builder</p>
-            <p class="text-slate-400 text-xs mt-0.5 leading-relaxed">Drag and drop field components onto your canvas, reorder sections instantly, and configure validations, conditionals, and file uploads — all without writing a single line of code.</p>
+            <p class="text-slate-400 text-xs mt-0.5 leading-relaxed">Drag and drop field components onto your canvas, reorder sections instantly, and configure validations, conditionals, and file uploads - all without writing a single line of code.</p>
           </div>
         </div>
 
@@ -78,7 +78,7 @@ import { RouterModule } from '@angular/router';
           </div>
           <div>
             <p class="text-white text-sm font-medium">Real-Time Processing &amp; Automation</p>
-            <p class="text-slate-400 text-xs mt-0.5 leading-relaxed">Submissions trigger instant workflows — email notifications, PDF generation, database writes, and third-party integrations.</p>
+            <p class="text-slate-400 text-xs mt-0.5 leading-relaxed">Submissions trigger instant workflows - email notifications, PDF generation, database writes, and third-party integrations.</p>
           </div>
         </div>
 
@@ -298,11 +298,13 @@ import { RouterModule } from '@angular/router';
           <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
           </svg>
-          <a href="mailto:support@livegenformengine.com" class="text-cyan-600 hover:text-cyan-700 hover:underline text-sm transition-colors">
-            support&#64;livegenformengine.com, support&#64;livegenformengine.com
+          <a href="mailto:support@livegentechnologies.com" class="text-cyan-600 hover:text-cyan-700 hover:underline text-sm transition-colors">
+            support&#64;livegentechnologies.com
           </a>
         </div>
-        <p class="text-center text-xs text-slate-400 mt-2">&copy; 2026 LiveGen Form Engine — Sandeep Kulkarni. All rights reserved.</p>
+        <p class="text-center text-xs text-slate-400 mt-2"> &copy; 2026 <strong> LiveGen </strong> All Rights Reserved
+          Developed by <strong>Sandeep Kulkarni</strong> | <strong> https://livegentechnologies.com</strong>
+        </p>
       </div>
 
     </div>
@@ -535,7 +537,7 @@ export class LoginComponent implements OnInit {
                   this.resendButton = true;
                 }, 5000);
               } else {
-                // first send — show resend after 5s
+                // first send - show resend after 5s
                 this.resendButton = false;
                 setTimeout(() => {
                   this.resendButton = true;
@@ -545,8 +547,8 @@ export class LoginComponent implements OnInit {
             } else {
               this.toastrNotificationService.showError(data.apiData.ResultMessage.toString());
             }
-            // alert(data.apidata);
-            // console.log('Data saved successfully:', data.apidata);
+            // alert(data.apiData);
+            // console.log('Data saved successfully:', data.apiData);
           } catch (e) {
             console.log('Error processing response:', e);
           }
@@ -568,11 +570,11 @@ export class LoginComponent implements OnInit {
       .subscribe({
         next: (data: any) => {
           try {
-            if (data.apidata.toString().includes('Delivered')) {
+            if (data.apiData.toString().includes('Delivered')) {
               //this.stopEmailChecker = false;
-              //var popupMessage = data.apidata.toString();
+              //var popupMessage = data.apiData.toString();
               //var messageHeader = popupMessage.substring(0, popupMessage.lastIndexOf(':') - 1);
-              //  var message = data.apidata.toString();
+              //  var message = data.apiData.toString();
               //  this.toasterService.showSuccess(message, "Success");
               // this.resendButton = true;
 
@@ -591,9 +593,9 @@ export class LoginComponent implements OnInit {
               // }
 
             } else {
-              // var popupMessage = data.apidata.toString();
+              // var popupMessage = data.apiData.toString();
               // var messageHeader = popupMessage.substring(0, popupMessage.lastIndexOf(':') - 1);
-              var message = data.apidata.toString();
+              var message = data.apiData.toString();
               if (message.includes('Invalid Email Address')) {
                 this.toastrNotificationService.showError(message, "Error");
               }
@@ -601,8 +603,8 @@ export class LoginComponent implements OnInit {
               // this.toasterService.showError(this.popupMessage, "Error");
               //this.isPopupVisible = true;
             }
-            // alert(data.apidata);
-            // console.log('Data saved successfully:', data.apidata);
+            // alert(data.apiData);
+            // console.log('Data saved successfully:', data.apiData);
           } catch (e) {
             console.log('Error processing response:', e);
           }
@@ -614,3 +616,6 @@ export class LoginComponent implements OnInit {
       });
   }
 }
+
+
+
