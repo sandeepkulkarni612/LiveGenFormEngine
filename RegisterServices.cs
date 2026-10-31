@@ -1,4 +1,4 @@
-﻿
+
 //using LiveGenFormEngineServer.Background_Workers;
 using EmailBackgroundWorkerOnly.Services;
 using EmailBackgroundWorkerOnly.WebSockets;
@@ -29,6 +29,9 @@ public class RegisterServices
 
         // Notification sync background service (email jobs + document expiry)
         services.AddHostedService<NotificationSyncBackgroundService>();
+
+        // Daily cleanup for soft-deleted form documents.
+        services.AddHostedService<FormDocumentDetailsCleanupWorker>();
 
         // Notification repository (raw SQL)
         services.AddScoped<INotificationRepository, NotificationRepository>();
@@ -148,6 +151,9 @@ public class RegisterServices
         services.AddScoped<IFormCSSService, FormCSSService>();
         services.AddScoped<IFormCSSRepository, FormCSSRepository>();
 
+        services.AddScoped<ISampleFormsService, SampleFormsService>();
+        services.AddScoped<ISampleFormsRepository, SampleFormsRepository>();
+
         services.AddScoped<IFormFieldSettingService, FormFieldSettingService>();
         services.AddScoped<IFormFieldSettingRepository, FormFieldSettingRepository>();
 
@@ -194,7 +200,7 @@ public class RegisterServices
         // PDF Services
         services.AddScoped<PdfGenerationService>();
 
-        // Field Option Resolver — resolves select/multiselect display text from form_css.form_json
+        // Field Option Resolver  resolves select/multiselect display text from form_css.form_json
         services.AddScoped<FormFieldOptionResolverService>();
 
         // CheckBox List Upload Service
@@ -259,5 +265,3 @@ public class RegisterServices
 
     }
 }
-
-

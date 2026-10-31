@@ -148,7 +148,7 @@ namespace LiveGenFormEngineServer.Services
 
                         await connection.CloseAsync();
 
-                        var apiResult = new { apidata = dataList };
+                        var apiResult = new { apiData = dataList };
 
                         return apiResult;
 
@@ -161,7 +161,7 @@ namespace LiveGenFormEngineServer.Services
 
                         await connection.CloseAsync();
 
-                        var apiResult = new { apidata = jsonDataOutput };
+                        var apiResult = new { apiData = jsonDataOutput };
 
                         return apiResult;
 
@@ -175,3 +175,4 @@ namespace LiveGenFormEngineServer.Services
     }
 
 }
+

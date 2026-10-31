@@ -1,16 +1,18 @@
 import { Component, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DatePipe } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { EnvService } from '../../services/EnvService';
 import { UtilityHelperService } from '../../utils/UtilityHelper.service';
+import { DynamicFieldComponent } from '../form-builder/dynamic-field/dynamic-field.component';
 
 @Component({
   selector: 'app-mobile-form',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, DynamicFieldComponent],
+  providers: [DatePipe],
   template: `
     <div class="min-h-screen bg-gray-50 flex flex-col">
       <!-- Header -->
@@ -47,11 +49,18 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
           </svg>
           <p class="text-lg font-semibold mb-1">Form Submitted!</p>
           <p class="text-sm text-green-600">Your data has been saved successfully.</p>
-          <button type="button"
-            (click)="startNewSubmission()"
-            class="mt-4 w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 rounded-lg transition text-sm">
-            Add New
-          </button>
+          <div class="mt-4 grid grid-cols-2 gap-3">
+            <button type="button"
+              (click)="startNewSubmission()"
+              class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 rounded-lg transition text-sm">
+              Add New
+            </button>
+            <button type="button"
+              (click)="cancelAndCloseTab()"
+              class="w-full bg-gray-600 hover:bg-gray-500 text-white font-semibold py-2.5 rounded-lg transition text-sm">
+              Exit
+            </button>
+          </div>
         </div>
       </div>
 
@@ -107,7 +116,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                   class="rounded-xl border-2 border-blue-200 bg-blue-50 px-3 py-2">
                   <div class="flex items-center justify-between gap-2">
                     <div>
-                      <h3 class="font-semibold text-blue-800">{{ field.label || field.name || 'Repeater' }}</h3>
+                      <h3 class="font-semibold text-blue-800">{{ getContainerDisplayName(field, 'Repeater') }}</h3>
                       <p class="text-xs text-blue-600">Items: {{ getRepeaterRowCount(field) }}</p>
                     </div>
                     <button type="button"
@@ -336,13 +345,23 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                 </div>
                 <ng-template #sectionHeader>
                   <div class="rounded-xl border-2 border-indigo-200 bg-indigo-50 px-3 py-2">
-                    <h3 class="font-semibold text-indigo-800">{{ field.label || field.name || 'Section' }}</h3>
+                    <h3 class="font-semibold text-indigo-800">{{ getContainerDisplayName(field, 'Section') }}</h3>
                   </div>
                 </ng-template>
               </div>
 
-              <!-- Regular fields -->
-              <div *ngIf="!isContainerField(field) && !isRepeaterChildField(field)" class="mb-4">
+              <app-dynamic-field
+                *ngIf="!isContainerField(field) && !isRepeaterChildField(field) && !isMobileCustomField(field)"
+                [field]="field"
+                [group]="form"
+                [formCode]="formCode"
+                [userEmail]="userEmail"
+                [operationRecordId]="recordId || 'New'"
+                [recordGuid]="recordId || 'New'">
+              </app-dynamic-field>
+
+              <!-- Keep QR/mobile-specific file capture and upload behavior. -->
+              <div *ngIf="!isContainerField(field) && !isRepeaterChildField(field) && isMobileCustomField(field)" class="mb-4">
                 <label *ngIf="!isLabelLessType(field.type)" class="block text-sm font-medium text-gray-700 mb-1">
                   {{ field.label }}
                   <span *ngIf="field.isRequired" class="text-red-500 ml-0.5">*</span>
@@ -434,7 +453,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                     [class.text-green-600]="fileUploadStatus[field.name] === 'uploaded'"
                     [class.text-blue-500]="fileUploadStatus[field.name] === 'uploading'"
                     [class.text-red-500]="fileUploadStatus[field.name] === 'error'">
-                    {{ fileUploadStatus[field.name] === 'uploaded' ? '✓ Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
+                    {{ fileUploadStatus[field.name] === 'uploaded' ? ' Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
                   </p>
                   <!-- Existing files -->
                   <div *ngIf="existingFiles[field.name]?.length" class="mt-2 space-y-1">
@@ -463,7 +482,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                     [class.text-green-600]="fileUploadStatus[field.name] === 'uploaded'"
                     [class.text-blue-500]="fileUploadStatus[field.name] === 'uploading'"
                     [class.text-red-500]="fileUploadStatus[field.name] === 'error'">
-                    {{ fileUploadStatus[field.name] === 'uploaded' ? '✓ Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
+                    {{ fileUploadStatus[field.name] === 'uploaded' ? ' Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
                   </p>
                   <textarea [formControlName]="field.name + '_comment'"
                     placeholder="Comment"
@@ -481,7 +500,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                           class="text-blue-600 text-xs font-medium shrink-0">View</a>
                       </div>
                       <div class="flex flex-col gap-1 mt-1">
-                        <label class="text-xs text-gray-400 font-medium">💬 Comment:</label>
+                        <label class="text-xs text-gray-400 font-medium"> Comment:</label>
                         <textarea rows="2" placeholder="Add comment..."
                           class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
                           [value]="getDocMeta(doc, 'FileComment')"
@@ -504,7 +523,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                     [class.text-green-600]="fileUploadStatus[field.name] === 'uploaded'"
                     [class.text-blue-500]="fileUploadStatus[field.name] === 'uploading'"
                     [class.text-red-500]="fileUploadStatus[field.name] === 'error'">
-                    {{ fileUploadStatus[field.name] === 'uploaded' ? '✓ Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
+                    {{ fileUploadStatus[field.name] === 'uploaded' ? ' Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
                   </p>
                   <!-- Existing files -->
                   <div *ngIf="existingFiles[field.name]?.length" class="space-y-2 bg-gray-50 border border-gray-200 rounded-lg p-3">
@@ -519,14 +538,14 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                       </div>
                       <div class="grid grid-cols-2 gap-2 mt-1">
                         <div>
-                          <label class="text-xs text-gray-400 font-medium block mb-0.5">📅 From:</label>
+                          <label class="text-xs text-gray-400 font-medium block mb-0.5"> From:</label>
                           <input type="date"
                             class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
                             [value]="getDocMetaDate(doc, 'FromDate')"
                             (blur)="saveDocumentMeta(doc, 'FromDate', $event)" />
                         </div>
                         <div>
-                          <label class="text-xs text-gray-400 font-medium block mb-0.5">📅 To:</label>
+                          <label class="text-xs text-gray-400 font-medium block mb-0.5"> To:</label>
                           <input type="date"
                             class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
                             [value]="getDocMetaDate(doc, 'ToDate')"
@@ -562,7 +581,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                     [class.text-green-600]="fileUploadStatus[field.name] === 'uploaded'"
                     [class.text-blue-500]="fileUploadStatus[field.name] === 'uploading'"
                     [class.text-red-500]="fileUploadStatus[field.name] === 'error'">
-                    {{ fileUploadStatus[field.name] === 'uploaded' ? '✓ Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
+                    {{ fileUploadStatus[field.name] === 'uploaded' ? ' Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
                   </p>
                   <!-- Existing files -->
                   <div *ngIf="existingFiles[field.name]?.length" class="space-y-2 bg-gray-50 border border-gray-200 rounded-lg p-3">
@@ -577,14 +596,14 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                       </div>
                       <div class="grid grid-cols-2 gap-2 mt-1">
                         <div>
-                          <label class="text-xs text-gray-400 font-medium block mb-0.5">📅 From:</label>
+                          <label class="text-xs text-gray-400 font-medium block mb-0.5"> From:</label>
                           <input type="date"
                             class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
                             [value]="getDocMetaDate(doc, 'FromDate')"
                             (blur)="saveDocumentMeta(doc, 'FromDate', $event)" />
                         </div>
                         <div>
-                          <label class="text-xs text-gray-400 font-medium block mb-0.5">📅 To:</label>
+                          <label class="text-xs text-gray-400 font-medium block mb-0.5"> To:</label>
                           <input type="date"
                             class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
                             [value]="getDocMetaDate(doc, 'ToDate')"
@@ -592,7 +611,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                         </div>
                       </div>
                       <div class="flex flex-col gap-1 mt-1">
-                        <label class="text-xs text-gray-400 font-medium">📝 Remark:</label>
+                        <label class="text-xs text-gray-400 font-medium"> Remark:</label>
                         <textarea rows="2" placeholder="Add remark..."
                           class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
                           [value]="getDocMeta(doc, 'RemarkNote')"
@@ -778,7 +797,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                     (click)="setRating(field.name, star)"
                     class="text-2xl leading-none"
                     [class.text-amber-500]="(form.get(field.name)?.value || 0) >= star"
-                    [class.text-gray-300]="(form.get(field.name)?.value || 0) < star">★</button>
+                    [class.text-gray-300]="(form.get(field.name)?.value || 0) < star"></button>
                 </div>
 
                 <!-- Button Group -->
@@ -993,7 +1012,7 @@ import { UtilityHelperService } from '../../utils/UtilityHelper.service';
                     [class.text-green-600]="fileUploadStatus[field.name] === 'uploaded'"
                     [class.text-blue-500]="fileUploadStatus[field.name] === 'uploading'"
                     [class.text-red-500]="fileUploadStatus[field.name] === 'error'">
-                    {{ fileUploadStatus[field.name] === 'uploaded' ? '✓ Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
+                    {{ fileUploadStatus[field.name] === 'uploaded' ? ' Uploaded' : fileUploadStatus[field.name] === 'uploading' ? 'Uploading...' : 'Upload failed' }}
                   </p>
                   <div *ngIf="existingFiles[field.name]?.length" class="space-y-2 bg-gray-50 border border-gray-200 rounded-lg p-3">
                     <p class="text-xs font-semibold text-gray-600">Existing photos:</p>
@@ -1271,7 +1290,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   }
 
   private async loadFormSchema(): Promise<void> {
-    // Use the form-code-specific endpoint — no auth token required (public endpoint).
+    // Use the form-code-specific endpoint - no auth token required (public endpoint).
     const url = `${this.envService.siteUrl}/api/FormCSS/GetFormDesignCssService/${encodeURIComponent(this.formCode)}`;
     const data: any = await firstValueFrom(this.http.get<any[]>(url));
     const list = Array.isArray(data) ? data : [];
@@ -1313,16 +1332,36 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
     let record: any = null;
     try {
-      if (data[0]?.apiData?.JsonData) {
-        const parsed = typeof data[0].apiData.JsonData === 'string'
-          ? JSON.parse(data[0].apiData.JsonData)
-          : data[0].apiData.JsonData;
+      const response = Array.isArray(data) ? data[0] : data;
+      const apiData = response?.apiData ?? response?.ApiData;
+      const jsonData = this.getRecordValue(apiData, 'JsonData');
+
+      if (jsonData !== undefined && jsonData !== null) {
+        const parsed = typeof jsonData === 'string' ? JSON.parse(jsonData) : jsonData;
         record = Array.isArray(parsed) ? parsed[0] : parsed;
+      } else if (Array.isArray(apiData)) {
+        record = apiData[0];
       } else if (Array.isArray(data) && data.length) {
-        record = data[0].apiData?.[0];
+        record = data[0]?.apiData?.[0];
       }
-    } catch {
-      // prefill is best-effort
+
+      if (record && typeof record === 'object') {
+        const nestedJsonData = this.getRecordValue(record, 'json_data')
+          ?? this.getRecordValue(record, 'full_json_data')
+          ?? this.getRecordValue(record, 'JsonData')
+          ?? this.getRecordValue(record, 'FullJsonData');
+
+        if (nestedJsonData !== undefined && nestedJsonData !== null) {
+          const nestedParsed = typeof nestedJsonData === 'string'
+            ? JSON.parse(nestedJsonData)
+            : nestedJsonData;
+          if (nestedParsed && typeof nestedParsed === 'object' && !Array.isArray(nestedParsed)) {
+            record = { ...record, ...nestedParsed };
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Could not parse mobile record data:', error);
     }
 
     if (record) {
@@ -1373,7 +1412,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
         if (fieldType === 'multiselect') {
           const selected = (field.optionItems || [])
-            .filter((opt: any) => rawValues[`${name}_${this.sanitizeKey(String(opt.value))}`])
+            .filter((opt: any) => rawValues[`${name}_${String(opt.value).replace(/\s+/g, '_')}`])
             .map((opt: any) => String(opt.value));
           resolved[name] = selected.join(',');
           return;
@@ -1681,12 +1720,12 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       try {
         const url = `${this.envService.siteUrl}/api/FileUpload/GetUploadedFileListUsingRecordIdAndColumnName/${encodeURIComponent(this.formCode)}/${encodeURIComponent(formName)}/${encodeURIComponent(this.recordId)}/${encodeURIComponent(field.name)}`;
         const data: any = await firstValueFrom(this.http.get<any>(url));
-        const list = Array.isArray(data?.apidata) ? data.apidata : [];
+        const list = Array.isArray(data?.apiData) ? data.apiData : [];
         if (list.length) {
           this.existingFiles[field.name] = list;
         }
       } catch {
-        // silent — no existing files for this field
+        // silent - no existing files for this field
       }
     }));
     this.cdr.detectChanges();
@@ -1707,11 +1746,11 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   getFileIcon(doc: any): string {
     const name = this.getDocName(doc).toLowerCase();
     const ext = name.split('.').pop() || '';
-    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) return '🖼️';
-    if (ext === 'pdf') return '📄';
-    if (['doc', 'docx'].includes(ext)) return '📝';
-    if (['xls', 'xlsx', 'csv'].includes(ext)) return '📊';
-    return '📎';
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) return '';
+    if (ext === 'pdf') return '';
+    if (['doc', 'docx'].includes(ext)) return '';
+    if (['xls', 'xlsx', 'csv'].includes(ext)) return '';
+    return '';
   }
 
   formatDate(val: any): string {
@@ -1832,7 +1871,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       // Multiselect: one boolean control per option
       if (fieldType === 'multiselect') {
         (field.optionItems || []).forEach((opt: any) => {
-          const key = `${field.name}_${this.sanitizeKey(String(opt.value))}`;
+          const key = `${field.name}_${String(opt.value).replace(/\s+/g, '_')}`;
           group[key] = [false];
         });
         return;
@@ -1921,6 +1960,11 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
   private patchFormValues(data: any): void {
     if (!this.form || !data) return;
+    this.repeaterRows = {};
+    this.flatFields
+      .filter((field: any) => this.isRepeaterField(field) && !this.hasRepeaterParent(field))
+      .forEach((field: any) => this.hydrateRepeaterRows(field, data));
+
     const patch: any = {};
     this.flatFields.forEach(field => {
       const fieldType = this.fieldType(field);
@@ -1929,7 +1973,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
         const storedValue = String(data[field.name] ?? '').trim();
         const selected = storedValue ? storedValue.split(',').map((v: string) => v.trim()).filter(Boolean) : [];
         (field.optionItems || []).forEach((opt: any) => {
-          const key = `${field.name}_${this.sanitizeKey(String(opt.value))}`;
+          const key = `${field.name}_${String(opt.value).replace(/\s+/g, '_')}`;
           if (this.form.get(key)) {
             patch[key] = selected.includes(String(opt.value).trim());
           }
@@ -2023,6 +2067,88 @@ export class MobileFormComponent implements OnInit, OnDestroy {
     }, 0);
   }
 
+  private hydrateRepeaterRows(repeaterField: any, source: Record<string, any>, parentContextKey = ''): void {
+    const repeaterName = String(repeaterField?.name || repeaterField?.id || '').trim();
+    if (!repeaterName) return;
+
+    const storedValue = this.getRecordValue(source, repeaterName);
+    const storedRows = this.parseStoredRepeaterRows(storedValue);
+    if (!storedRows) return;
+
+    const repeaterKey = this.getRepeaterStoreKey(repeaterField, parentContextKey);
+    const childFields = this.getRepeaterChildFields(repeaterField);
+    this.repeaterRows[repeaterKey] = storedRows.map((storedRow: Record<string, any>) => {
+      const row = this.createEmptyRepeaterRow(childFields);
+      Object.assign(row, storedRow);
+
+      childFields.forEach((child: any) => {
+        const childName = String(child?.name || '').trim();
+        if (!childName) return;
+
+        const storedChildValue = this.getRecordValue(storedRow, childName);
+        if (storedChildValue !== undefined) {
+          row[childName] = storedChildValue;
+        }
+
+        if (this.fieldType(child) === 'currency') {
+          [
+            '_initial_price',
+            '_profit_percent',
+            '_selling_price',
+            '_gst_percent',
+            '_total',
+            '_discount_percent'
+          ].forEach(suffix => {
+            const key = childName + suffix;
+            const storedCurrencyValue = this.getRecordValue(storedRow, key);
+            if (storedCurrencyValue !== undefined) row[key] = storedCurrencyValue;
+          });
+        }
+      });
+
+      return row;
+    });
+
+    const nestedRepeaters = this.getImmediateNestedRepeaters(repeaterField);
+    storedRows.forEach((storedRow: Record<string, any>, rowIndex: number) => {
+      const rowContext = this.buildRepeaterRowContext(repeaterField, rowIndex, parentContextKey);
+      nestedRepeaters.forEach((nestedRepeater: any) => {
+        this.hydrateRepeaterRows(nestedRepeater, storedRow, rowContext);
+      });
+    });
+  }
+
+  private parseStoredRepeaterRows(value: any): Array<Record<string, any>> | null {
+    let parsed = value;
+    if (typeof parsed === 'string') {
+      const serialized = parsed.trim();
+      if (!serialized) return null;
+      try {
+        parsed = JSON.parse(serialized);
+      } catch (error) {
+        console.warn('Could not parse saved repeater data:', error);
+        return null;
+      }
+    }
+
+    if (Array.isArray(parsed)) {
+      return parsed.filter(row => row && typeof row === 'object' && !Array.isArray(row));
+    }
+    if (parsed && typeof parsed === 'object') {
+      return [parsed];
+    }
+    return null;
+  }
+
+  private getRecordValue(record: any, key: string): any {
+    if (!record || typeof record !== 'object') return undefined;
+    if (Object.prototype.hasOwnProperty.call(record, key)) return record[key];
+    const matchingKey = Object.keys(record).find(
+      candidate => candidate.toLowerCase() === key.toLowerCase()
+    );
+    return matchingKey ? record[matchingKey] : undefined;
+  }
+
   isLabelLessType(type: string): boolean {
     return ['heading', 'hidden', 'checkbox', 'toggle'].includes(String(type || '').toLowerCase());
   }
@@ -2040,7 +2166,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   }
 
   getCurrencySymbol(field: any): string {
-    return String(field?.currencySymbol || field?.prefix || '₹');
+    return String(field?.currencySymbol || field?.prefix || '');
   }
 
   calculateCurrencyPrices(fieldName: string): void {
@@ -2215,6 +2341,26 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
   isContainerField(field: any): boolean {
     return this.isContainerType(this.fieldType(field));
+  }
+
+  getContainerDisplayName(field: any, fallback: string): string {
+    const value = [
+      field?.title,
+      field?.label,
+      field?.sectionTitle,
+      field?.sectionName,
+      field?.name,
+      field?.id
+    ].find(candidate => String(candidate ?? '').trim());
+
+    if (value) {
+      return String(value)
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/[_-]+/g, ' ')
+        .trim();
+    }
+
+    return fallback;
   }
 
   isRepeaterField(field: any): boolean {
@@ -2472,6 +2618,11 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   private isFileUploadType(type: string): boolean {
     const t = String(type || '').toLowerCase();
     return ['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(t);
+  }
+
+  isMobileCustomField(field: any): boolean {
+    const type = this.fieldType(field);
+    return this.isFileUploadType(type) || type === 'barcodescanner';
   }
 
   private applyRequiredFileValidation(requireUploaded: boolean): void {

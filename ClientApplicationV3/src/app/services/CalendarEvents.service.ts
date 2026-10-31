@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+﻿import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './AuthService';
 import { EnvService } from './EnvService';
@@ -8,6 +8,8 @@ export interface CalendarEventPayload {
   eventTitle: string;
   eventDescription: string;
   eventLocation: string;
+  eventEmail?: string;
+  eventMobileNumber?: string;
   eventDate: string;
   startTime: string;
   endTime: string;
@@ -23,6 +25,7 @@ export interface PublicBookingRequest {
   ownerUserEmail: string;
   guestName: string;
   guestEmail: string;
+  guestMobileNumber: string;
   guestNotes: string;
   selectedDate: string;
   selectedSlotLabel: string;
@@ -50,7 +53,7 @@ export class CalendarEventsService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          const events = Array.isArray(camelData?.apidata) ? camelData.apidata : [];
+          const events = Array.isArray(camelData?.apiData) ? camelData.apiData : [];
           resolve(events);
         },
         error: (error: unknown) => reject(error)
@@ -69,7 +72,7 @@ export class CalendarEventsService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          const events = Array.isArray(camelData?.apidata) ? camelData.apidata : [];
+          const events = Array.isArray(camelData?.apiData) ? camelData.apiData : [];
           resolve(events);
         },
         error: (error: unknown) => reject(error)
@@ -85,7 +88,7 @@ export class CalendarEventsService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          const events = Array.isArray(camelData?.apidata) ? camelData.apidata : [];
+          const events = Array.isArray(camelData?.apiData) ? camelData.apiData : [];
           resolve(events);
         },
         error: (error: unknown) => reject(error)
@@ -141,3 +144,5 @@ export class CalendarEventsService {
     });
   }
 }
+
+

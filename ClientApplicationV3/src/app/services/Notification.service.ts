@@ -38,7 +38,7 @@ export class NotificationService implements OnDestroy {
 
   constructor(private http: HttpClient, private envService: EnvService) {}
 
-  // ── public API ────────────────────────────────────────────────────────────
+  //    public API                                                             
 
   /** Call once after login to load notifications and open the WS. */
   init(): void {
@@ -56,7 +56,7 @@ export class NotificationService implements OnDestroy {
       const res: any = await firstValueFrom(
         this.http.get(`${this.envService.siteUrl}/api/Notifications/GetAll`, { headers })
       );
-      const list: NotificationItem[] = Array.isArray(res?.apidata) ? res.apidata : [];
+      const list: NotificationItem[] = Array.isArray(res?.apiData) ? res.apiData : [];
       this._notifications$.next(list);
       this._unreadCount$.next(list.filter(n => !n.notification_is_read).length);
     } catch (err) {
@@ -142,14 +142,14 @@ export class NotificationService implements OnDestroy {
           { headers }
         )
       );
-      return res?.apidata ?? null;
+      return res?.apiData ?? null;
     } catch (err) {
       console.error('[NotificationService] getEmailJobDetails failed', err);
       return null;
     }
   }
 
-  // ── WebSocket ─────────────────────────────────────────────────────────────
+  //    WebSocket                                                              
 
   private connectWebSocket(): void {
     if (this.destroyed) return;
@@ -208,7 +208,7 @@ export class NotificationService implements OnDestroy {
         try {
           const msg = JSON.parse(event.data);
           if (msg?.type === 'notification_update') {
-            // Server signals new data — reload
+            // Server signals new data - reload
             this.loadAll();
           }
         } catch {
@@ -258,7 +258,7 @@ export class NotificationService implements OnDestroy {
     this.pollTimer = null;
   }
 
-  // ── helpers ───────────────────────────────────────────────────────────────
+  //    helpers                                                                
 
   private updateLocal(id: string, updater: (n: NotificationItem) => NotificationItem): void {
     const updated = this._notifications$.value.map(n => n.record_id === id ? updater(n) : n);
@@ -273,3 +273,6 @@ export class NotificationService implements OnDestroy {
     this.ws?.close();
   }
 }
+
+
+

@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+﻿import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './AuthService';
 import { EnvService } from './EnvService';
@@ -23,7 +23,7 @@ export class LiveMeetingService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          const features = camelData?.apidata?.features;
+          const features = camelData?.apiData?.features;
           resolve(this.normalizeFeatures(features));
         },
         error: (error: unknown) => reject(error)
@@ -56,3 +56,5 @@ export class LiveMeetingService {
     return normalized;
   }
 }
+
+

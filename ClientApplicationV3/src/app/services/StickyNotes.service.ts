@@ -1,4 +1,4 @@
-  // Upload files for a sticky note
+﻿  // Upload files for a sticky note
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './AuthService';
@@ -31,7 +31,7 @@ export class StickyNotesService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          const notes = Array.isArray(camelData?.apidata) ? camelData.apidata : [];
+          const notes = Array.isArray(camelData?.apiData) ? camelData.apiData : [];
           resolve(notes);
         },
         error: (error: unknown) => reject(error)
@@ -155,7 +155,7 @@ export class StickyNotesService {
       const url = `${this.envService.siteUrl}/api/FileUpload/GetUploadedFileListUsingRecordIdAndColumnName/${encodeURIComponent(formCode)}/${encodeURIComponent(formName)}/${encodeURIComponent(recordId)}/${encodeURIComponent(columnName)}`;
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
-          const files = Array.isArray(data?.apidata) ? data.apidata : [];
+          const files = Array.isArray(data?.apiData) ? data.apiData : [];
           resolve(files.map((item: any) => {
             const file = this.utilityHelperService.toCamelCaseKeys(item);
             const name = file.issueName ?? file.originalFileName ?? file.azureFileName ?? file.fileName ?? file.name ?? 'Attachment';
@@ -191,3 +191,5 @@ export class StickyNotesService {
     });
   }
 }
+
+

@@ -5,23 +5,13 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:prod:publish": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\build-publish.ps1",
+    "build:prod": "npm run build:prod:publish",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
-  "prettier": {
-    "printWidth": 100,
-    "singleQuote": true,
-    "overrides": [
-      {
-        "files": "*.html",
-        "options": {
-          "parser": "angular"
-        }
-      }
-    ]
-  },
   "private": true,
-  "packageManager": "npm@10.2.4",
+  "packageManager": "npm@11.17.0",
   "engines": {
     "node": ">=22.22.3 <23 || >=24.15.0 <25 || >=26.0.0"
   },
@@ -37,7 +27,7 @@
     "@angular/router": "22.1.1",
     "@types/file-saver": "^2.0.7",
     "@zxing/browser": "^0.2.0",
-    "@zxing/library": "^0.22.0",
+    "@zxing/library": "^0.23.0",
     "docx": "^9.7.1",
     "echarts": "^6.1.0",
     "file-saver": "^2.0.5",
@@ -52,6 +42,8 @@
     "@angular/cli": "22.1.1",
     "@angular/compiler-cli": "22.1.1",
     "@tailwindcss/postcss": "^4.1.12",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "jsdom": "^27.1.0",
     "postcss": "^8.5.3",
     "tailwindcss": "^4.1.12",

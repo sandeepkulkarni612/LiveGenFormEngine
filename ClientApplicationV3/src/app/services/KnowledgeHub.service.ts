@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+﻿import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './AuthService';
 import { EnvService } from './EnvService';
@@ -31,7 +31,7 @@ export class KnowledgeHubService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          const articles = Array.isArray(camelData?.apidata) ? camelData.apidata : [];
+          const articles = Array.isArray(camelData?.apiData) ? camelData.apiData : [];
           resolve(articles);
         },
         error: (error: unknown) => reject(error)
@@ -84,7 +84,7 @@ export class KnowledgeHubService {
         );
 
         const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-        resolve(camelData?.apidata ?? null);
+        resolve(camelData?.apiData ?? null);
       } catch (error: unknown) {
         reject(error);
       }
@@ -132,7 +132,7 @@ export class KnowledgeHubService {
 
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
-          const files = Array.isArray(data?.apidata) ? data.apidata : [];
+          const files = Array.isArray(data?.apiData) ? data.apiData : [];
           resolve(files.map((item: any) => {
             const file = this.utilityHelperService.toCamelCaseKeys(item);
             const name = file.issueName ?? file.originalFileName ?? file.azureFileName ?? file.fileName ?? file.name ?? 'Attachment';
@@ -169,3 +169,5 @@ export class KnowledgeHubService {
     });
   }
 }
+
+

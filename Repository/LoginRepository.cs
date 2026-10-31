@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
@@ -51,7 +51,7 @@ namespace LiveGenFormEngineServer.Repositories
                 bool isOtpLogin = string.Equals(loginType, "OTP", StringComparison.OrdinalIgnoreCase);
 
                 // -----------------------------
-                // 1️⃣ Fetch login details
+                // 1 Fetch login details
                 // -----------------------------
                 string loginSql;
 
@@ -135,7 +135,7 @@ namespace LiveGenFormEngineServer.Repositories
 
 
                 // -----------------------------
-                // 2️⃣ Verify credentials
+                // 2 Verify credentials
                 // -----------------------------
                 bool isMatch = isOtpLogin
                     ? string.Equals(login.Password, loginWithOtp, StringComparison.Ordinal)
@@ -155,13 +155,13 @@ namespace LiveGenFormEngineServer.Repositories
                 }
 
                 // -----------------------------
-                // 3️⃣ Generate tokens
+                // 3 Generate tokens
                 // -----------------------------
                 string accessToken = _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString(), userSchemaName, tenantCode, roleName);
                 string refreshToken = _tokenGenerationService.GenerateToken(email!, Guid.NewGuid().ToString(), userSchemaName, tenantCode, roleName);
 
                 // -----------------------------
-                // 4️⃣ Store tokens (transaction)
+                // 4 Store tokens (transaction)
                 // -----------------------------
                 using var tx = await connection.BeginTransactionAsync();
 
@@ -204,7 +204,7 @@ namespace LiveGenFormEngineServer.Repositories
                 await tx.CommitAsync();
 
                 // -----------------------------
-                // 5️⃣ Return response
+                // 5 Return response
                 // -----------------------------
                 return new
                 {
@@ -336,12 +336,12 @@ namespace LiveGenFormEngineServer.Repositories
 
                         if (isMatch)
                         {
-                            apiResult = new { apidata = "Success" };
+                            apiResult = new { apiData = "Success" };
                             return apiResult;
                         }
                         else
                         {
-                            apiResult = new { apidata = "Please set not password" };
+                            apiResult = new { apiData = "Please set not password" };
                             return apiResult;
                         }
                     }
@@ -390,7 +390,7 @@ namespace LiveGenFormEngineServer.Repositories
                                         { "EmailType", sendEmail.EmailType },
                                         { "Otp", generatedOtp },
                                         //{ "FromEmail", "livegenformengine@gmail.com" },
-                                        { "FromEmail", "support@livegenformengine.com" },
+                                        { "FromEmail", "support@livegentechnologies.com" },
                                         { "CreatedAt", DateTime.UtcNow }
                                     };
 
@@ -468,8 +468,9 @@ namespace LiveGenFormEngineServer.Repositories
 
 //{
 //    "loginType": "password",
-//  "userEmail": "dnyanada.kulkarni@livegenformengine.com",
+//  "userEmail": "dnyanada.kulkarni@livegentechnologies.com",
 //  "password": "8275251186"
 //}
+
 
 

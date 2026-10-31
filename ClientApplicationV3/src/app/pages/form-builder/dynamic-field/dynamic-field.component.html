@@ -12,7 +12,7 @@
 
   <!-- Text Input -->
   <input *ngIf="field.type === 'text'" 
-         type="text"
+         type="text" 
          [formControlName]="field.name" 
          [placeholder]="field.placeholder || field.label"
          [required]="field.isRequired" [pattern]="field.regexPattern"
@@ -219,7 +219,7 @@
         : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
       (click)="triggerFileInput('file_' + field.name)">
       <div class="space-y-2">
-        <!-- <div class="text-2xl">📁</div> -->
+        <!-- <div class="text-2xl"></div> -->
         <div class="text-sm font-medium text-gray-700">Drag and drop files here</div>
         <div class="text-xs text-gray-500">or click to select files</div>
       </div>
@@ -242,7 +242,7 @@
           *ngFor="let file of getUploadedFiles(field.name); let i = index"
           class="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg p-3">
           <div class="flex items-center gap-2 flex-1">
-            <span class="text-green-600">✓</span>
+            <span class="text-green-600"></span>
             <div class="flex-1">
               <div class="text-sm font-medium text-gray-700">{{ file.name }}</div>
               <div class="text-xs text-gray-500">{{ getFormattedFileSize(file.size) }}</div>
@@ -253,7 +253,7 @@
             (click)="removeFile(field.name, i, field.name)"
             class="text-red-600 hover:text-red-800 hover:bg-red-100 p-1 rounded transition-colors"
             title="Remove file">
-            ✕
+            
           </button>
         </div>
       </div>
@@ -266,7 +266,7 @@
 
   <!-- Photo with Comment -->
   <div *ngIf="field.type === 'photowithcomment'" class="space-y-2">
-    <div class="space-y-1">
+    <div class="space-y-1 hidden">
       <label class="block text-xs text-gray-600 mb-1">File GUID (Auto-filled on upload)</label>
       <input type="text" 
              [formControlName]="field.name + '_guid'"
@@ -287,7 +287,7 @@
           : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
         (click)="triggerFileInput('photo_' + field.name)">
         <div class="space-y-1">
-          <div class="text-xl">📷</div>
+          <div class="text-xl"></div>
           <div class="text-xs font-medium text-gray-700">Drag photo here or click</div>
         </div>
       </div>
@@ -298,12 +298,12 @@
         accept="image/*"
         class="hidden" />
       <!-- <div *ngIf="getUploadedFiles(field.name).length > 0" class="flex items-center gap-2 bg-green-50 border border-green-200 rounded p-2">
-        <span class="text-green-600">✓</span>
+        <span class="text-green-600"></span>
         <span class="text-sm text-gray-700">{{ getUploadedFiles(field.name)[0]?.name }}</span>
         <button
           type="button"
           (click)="removeFile(field.name, 0, field.name)"
-          class="ml-auto text-red-600 hover:text-red-800 text-sm">✕</button>
+          class="ml-auto text-red-600 hover:text-red-800 text-sm"></button>
       </div> -->
     </div>
     <!-- <div class="space-y-1">
@@ -319,7 +319,7 @@
 
   <!-- Photo with Document Expiration -->
   <div *ngIf="field.type === 'documentwithexpiration'" class="space-y-2">
-    <div class="space-y-1">
+    <div class="space-y-1 hidden">
       <label class="block text-xs text-gray-600 mb-1">File GUID (Auto-filled on upload)</label>
       <input type="text"
              [formControlName]="field.name + '_guid'"
@@ -340,7 +340,7 @@
           : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
         (click)="triggerFileInput('doc_' + field.name)">
         <div class="space-y-1">
-          <div class="text-xl">📷</div>
+          <div class="text-xl"></div>
           <div class="text-xs font-medium text-gray-700">Drag document here or click</div>
         </div>
       </div>
@@ -351,12 +351,12 @@
         accept="image/*"
         class="hidden" />
       <!-- <div *ngIf="getUploadedFiles(field.name).length > 0" class="flex items-center gap-2 bg-green-50 border border-green-200 rounded p-2">
-        <span class="text-green-600">✓</span>
+        <span class="text-green-600"></span>
         <span class="text-sm text-gray-700">{{ getUploadedFiles(field.name)[0]?.name }}</span>
         <button
           type="button"
           (click)="removeFile(field.name, 0)"
-          class="ml-auto text-red-600 hover:text-red-800 text-sm">✕</button>
+          class="ml-auto text-red-600 hover:text-red-800 text-sm"></button>
       </div> -->
     </div>
     <!-- <div class="grid grid-cols-2 gap-2">
@@ -384,7 +384,7 @@
 
   <!-- Document with Expiration and Remark -->
   <div *ngIf="field.type === 'documentwithexpirationandremarknote'" class="space-y-2">
-    <div class="space-y-1">
+    <div class="space-y-1 hidden">
       <label class="block text-xs text-gray-600 mb-1">File GUID (Auto-filled on upload)</label>
       <input type="text"
              [formControlName]="field.name + '_guid'"
@@ -405,7 +405,7 @@
           : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
         (click)="triggerFileInput('docRemark_' + field.name)">
         <div class="space-y-1">
-          <div class="text-xl">📄</div>
+          <div class="text-xl"></div>
           <div class="text-xs font-medium text-gray-700">Drag document here or click</div>
         </div>
       </div>
@@ -415,12 +415,12 @@
         (change)="onFileSelected($event, field.name)"
         class="hidden" />
       <!-- <div *ngIf="getUploadedFiles(field.name).length > 0" class="flex items-center gap-2 bg-green-50 border border-green-200 rounded p-2">
-        <span class="text-green-600">✓</span>
+        <span class="text-green-600"></span>
         <span class="text-sm text-gray-700">{{ getUploadedFiles(field.name)[0]?.name }}</span>
         <button
           type="button"
           (click)="removeFile(field.name, 0)"
-          class="ml-auto text-red-600 hover:text-red-800 text-sm">✕</button>
+          class="ml-auto text-red-600 hover:text-red-800 text-sm"></button>
       </div> -->
     </div>
     <!-- <div class="grid grid-cols-2 gap-2">
@@ -458,7 +458,7 @@
   <div *ngIf="field.type === 'gps'" class="flex items-center gap-3">
     <button type="button" (click)="captureGps(field.name)"
       class="flex items-center gap-1.5 px-3 py-2 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700 hover:bg-blue-100 transition-colors">
-      📍 Get Location
+       Get Location
     </button>
     <span class="text-sm text-gray-500 font-mono">
       {{ group.get(field.name)?.value || 'Lat / Lng will appear here' }}
@@ -543,7 +543,7 @@
           class="text-red-500 text-sm">{{ getErrorMessage() }}</span>
   </div>
 
-  <!-- Image Annotation: Upload image → annotate in popup → save annotated version -->
+  <!-- Image Annotation: Upload image  annotate in popup  save annotated version -->
   <div *ngIf="field.type === 'imageannotation'" class="space-y-2">
     <!-- Upload / drop zone -->
     <div class="border-2 border-dashed rounded-lg p-6 text-center transition-all cursor-pointer"
@@ -695,7 +695,7 @@
              [class.border-red-300]="(field.type === 'documentwithexpiration' || field.type === 'documentwithexpirationandremarknote') && isToDateExpired(file.recordId)"
              class="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
 
-          <!-- ── Card header: icon · name · type badge · size · actions ── -->
+          <!--  Card header: icon  name  type badge  size  actions  -->
           <div class="flex items-center gap-3 px-4 py-3 bg-gray-50 border-b border-gray-100">
             <!-- File icon -->
             <div class="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg bg-blue-100">
@@ -746,7 +746,7 @@
             </div>
           </div>
 
-          <!-- ── Card body: per-type sub-controls ── -->
+          <!--  Card body: per-type sub-controls  -->
 
           <!-- photowithcomment -->
           <div *ngIf="field.type === 'photowithcomment'" class="px-4 py-3">
@@ -815,9 +815,9 @@
          type="hidden"
          [formControlName]="field.name" />
 
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
   <!-- INPUT CONTROLS                                         -->
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
 
   <!-- Color Picker -->
   <div *ngIf="field.type === 'colorpicker'" class="flex items-center gap-3">
@@ -835,7 +835,7 @@
     <label class="block">
       <span class="block text-xs font-medium text-gray-600 mb-1">Initial Price</span>
       <div class="flex rounded-md border border-gray-300 bg-white overflow-hidden focus-within:border-blue-500">
-        <span class="px-3 py-2 bg-gray-100 text-gray-600 border-r border-gray-300 text-sm">{{ field.currencySymbol || '₹' }}</span>
+        <span class="px-3 py-2 bg-gray-100 text-gray-600 border-r border-gray-300 text-sm">{{ field.currencySymbol || '' }}</span>
         <input type="number" [id]="field.name + '_initial_price'" [attr.name]="field.name + '_initial_price'"
           [formControlName]="field.name + '_initial_price'"
           (input)="calculateCurrencyPrices(field.name)" min="0" step="0.01"
@@ -856,7 +856,7 @@
     <label class="block">
       <span class="block text-xs font-medium text-gray-600 mb-1">Selling Price</span>
       <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
-        <span class="px-3 py-2 text-gray-500 border-r border-gray-200 text-sm">{{ field.currencySymbol || '₹' }}</span>
+        <span class="px-3 py-2 text-gray-500 border-r border-gray-200 text-sm">{{ field.currencySymbol || '' }}</span>
         <input type="number" [id]="field.name + '_selling_price'" [attr.name]="field.name + '_selling_price'"
           [formControlName]="field.name + '_selling_price'" readonly
           class="w-full min-w-0 px-3 py-2 bg-gray-100 text-sm text-gray-700 outline-none" />
@@ -875,7 +875,7 @@
     <label class="block">
       <span class="block text-xs font-medium text-gray-600 mb-1">Total</span>
       <div class="flex rounded-md border border-gray-200 bg-gray-100 overflow-hidden">
-        <span class="px-3 py-2 text-gray-500 border-r border-gray-200 text-sm">{{ field.currencySymbol || '₹' }}</span>
+        <span class="px-3 py-2 text-gray-500 border-r border-gray-200 text-sm">{{ field.currencySymbol || '' }}</span>
         <input type="number" [id]="field.name + '_total'" [attr.name]="field.name + '_total'"
           [formControlName]="field.name + '_total'" readonly
           class="w-full min-w-0 px-3 py-2 bg-gray-100 text-sm text-gray-700 outline-none" />
@@ -894,7 +894,7 @@
     <label class="block sm:col-span-2">
       <span class="block text-xs font-semibold text-blue-700 mb-1">Final Price</span>
       <div class="flex rounded-md border border-blue-300 bg-blue-50 overflow-hidden">
-        <span class="px-3 py-2 bg-blue-100 text-blue-700 border-r border-blue-300 text-sm font-semibold">{{ field.currencySymbol || '₹' }}</span>
+        <span class="px-3 py-2 bg-blue-100 text-blue-700 border-r border-blue-300 text-sm font-semibold">{{ field.currencySymbol || '' }}</span>
         <input type="number" [id]="field.name + '_final_price'" [attr.name]="field.name + '_final_price'"
           [formControlName]="field.name" [required]="field.isRequired" readonly step="0.01"
           class="w-full min-w-0 px-3 py-2 bg-blue-50 text-sm font-semibold text-blue-900 outline-none" />
@@ -971,7 +971,7 @@
         <span class="truncate">{{ tag }}</span>
         <button type="button" (click)="removeTag(field.name, i)"
                 class="ml-1 shrink-0 text-blue-400 hover:text-red-600 transition leading-none">
-          <i class="fa fa-times text-xs"></i>
+          <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">close</mat-icon>
         </button>
       </span>
     </div>
@@ -989,9 +989,9 @@
     </div>
   </div>
 
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
   <!-- SELECTION CONTROLS                                     -->
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
 
   <!-- Star Rating -->
   <div *ngIf="field.type === 'rating'" class="flex items-center gap-0.5">
@@ -1092,9 +1092,9 @@
     </div>
   </div>
 
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
   <!-- SMART / COMPUTED CONTROLS                              -->
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
 
   <!-- Formula (read-only computed field) -->
   <div *ngIf="field.type === 'formula'"
@@ -1128,9 +1128,9 @@
     </ng-template>
   </div>
 
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
   <!-- LAYOUT / DISPLAY CONTROLS                              -->
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
 
   <!-- Heading / Section Divider -->
   <div *ngIf="field.type === 'heading'" class="py-1">
@@ -1241,9 +1241,9 @@
     </div>
   </div>
 
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
   <!-- MEDIA & CAPTURE CONTROLS                               -->
-  <!-- ══════════════════════════════════════════════════════ -->
+  <!--  -->
 
   <!-- Voice Input -->
   <div *ngIf="field.type === 'voiceinput'" class="flex gap-2">

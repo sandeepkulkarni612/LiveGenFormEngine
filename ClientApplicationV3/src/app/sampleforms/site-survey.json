@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "surveyid", "type": "text", "label": "Survey ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Survey ID", "errorMessage": "Survey ID is required", "regexPattern": "" },
+    { "name": "sitecontact", "type": "text", "label": "Site Contact", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Site Contact", "errorMessage": "Site contact is required", "regexPattern": "" },
+    { "name": "surveydate", "type": "date", "label": "Survey Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Survey Date", "errorMessage": "Survey date is required", "regexPattern": "" },
+    { "name": "siteaddress", "type": "textarea", "label": "Site Address", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Full site address", "errorMessage": "Site address is required", "regexPattern": "" },
+    { "name": "siteconditions", "type": "section", "label": "Site Conditions", "fields": [
+      { "name": "gpslocation", "type": "gps", "label": "GPS Location", "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "GPS Location", "errorMessage": "GPS location is required", "regexPattern": "" },
+      { "name": "accessnotes", "type": "textarea", "label": "Access Notes", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Access and parking details", "errorMessage": "Access notes are required", "regexPattern": "" },
+      { "name": "surveyrequirements", "type": "textarea", "label": "Equipment / Utility Requirements", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Document site requirements", "errorMessage": "Requirements are required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Site Conditions", "errorMessage": "Site conditions are required", "regexPattern": "" },
+    { "name": "surveyoutcome", "type": "select", "label": "Survey Outcome", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "optionItems": [{ "text": "Ready", "value": "ready" }, { "text": "Ready with actions", "value": "actions" }, { "text": "Reschedule", "value": "reschedule" }], "placeholder": "Select outcome", "errorMessage": "Outcome is required", "regexPattern": "" }
+  ]
+}

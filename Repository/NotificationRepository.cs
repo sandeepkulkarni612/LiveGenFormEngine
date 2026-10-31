@@ -3,9 +3,9 @@ using Npgsql;
 
 namespace LiveGenFormEngineServer.Repository
 {
-    // ──────────────────────────────────────────────────────────────────────────
+    //                                                                           
     // Interface
-    // ──────────────────────────────────────────────────────────────────────────
+    //                                                                           
     public interface INotificationRepository
     {
         Task<List<Dictionary<string, object>>> GetAllForUserAsync(string userEmail);
@@ -27,9 +27,9 @@ namespace LiveGenFormEngineServer.Repository
         Task DeactivateDocExpiryForDocumentAsync(string formDocumentRecordId);
     }
 
-    // ──────────────────────────────────────────────────────────────────────────
-    // Implementation — raw SQL only, maps to actual livegen.notifications schema
-    // ──────────────────────────────────────────────────────────────────────────
+    //                                                                           
+    // Implementation - raw SQL only, maps to actual livegen.notifications schema
+    //                                                                           
     public class NotificationRepository : INotificationRepository
     {
         private readonly string _connectionString;
@@ -39,7 +39,7 @@ namespace LiveGenFormEngineServer.Repository
             _connectionString = sqlConnectionService.GetConnectionString();
         }
 
-        // ── helper ────────────────────────────────────────────────────────────
+        //    helper                                                             
 
         private static List<Dictionary<string, object>> ReadRows(NpgsqlDataReader reader)
         {
@@ -54,7 +54,7 @@ namespace LiveGenFormEngineServer.Repository
             return list;
         }
 
-        // ── queries ───────────────────────────────────────────────────────────
+        //    queries                                                            
 
         /// <summary>
         /// Returns all active, non-snoozed notifications for the given user,
@@ -192,7 +192,7 @@ namespace LiveGenFormEngineServer.Repository
         }
 
         /// <summary>
-        /// Snoozes a notification — it re-surfaces after <paramref name="remindAt"/>.
+        /// Snoozes a notification - it re-surfaces after <paramref name="remindAt"/>.
         /// </summary>
         public async Task RemindMeAsync(string notificationId, DateTime remindAt, string userEmail)
         {
@@ -217,7 +217,7 @@ namespace LiveGenFormEngineServer.Repository
             await cmd.ExecuteNonQueryAsync();
         }
 
-        // ── sync jobs ─────────────────────────────────────────────────────────
+        //    sync jobs                                                          
 
         /// <summary>
         /// Inserts notification rows for email_jobs that are 'Failed' or 'Delivered'
@@ -290,13 +290,13 @@ namespace LiveGenFormEngineServer.Repository
 
         /// <summary>
         /// Inserts notification rows for documents expiring within 30 / 15 / 8 days.
-        /// Creates one notification per threshold per document — each threshold type
+        /// Creates one notification per threshold per document - each threshold type
         /// is tracked separately so urgency escalates as the date approaches.
         /// Uses jsonb_build_object for structured Angular-parseable messages.
         /// </summary>
         public async Task SyncDocumentExpirationNotificationsAsync()
         {
-            // Step 1 — Deactivate lower-urgency (higher-days) notifications that have been
+            // Step 1 - Deactivate lower-urgency (higher-days) notifications that have been
             // superseded by a more urgent threshold becoming applicable.
             // e.g. if the doc is now within 8 days, deactivate its 15d and 30d notifications.
             const string deactivateSupersededSql = @"
@@ -332,7 +332,7 @@ namespace LiveGenFormEngineServer.Repository
                                   END
                        );";
 
-            // Step 2 — Insert ONLY the most urgent (smallest days) applicable notification
+            // Step 2 - Insert ONLY the most urgent (smallest days) applicable notification
             // per document using DISTINCT ON to pick one row per fdd.record_id.
             const string insertSql = @"
                 INSERT INTO livegen.notifications
@@ -418,7 +418,7 @@ namespace LiveGenFormEngineServer.Repository
             await using var deactivateCmd = new NpgsqlCommand(deactivateSupersededSql, conn);
             await deactivateCmd.ExecuteNonQueryAsync();
 
-            // Step 2 — Deactivate upcoming-expiry notifications (8d/15d/30d) for
+            // Step 2 - Deactivate upcoming-expiry notifications (8d/15d/30d) for
             // documents whose to_date has now passed (they are fully expired).
             const string deactivateNowExpiredSql = @"
                 UPDATE livegen.notifications n
@@ -447,7 +447,7 @@ namespace LiveGenFormEngineServer.Repository
             await using var deactivateExpiredCmd = new NpgsqlCommand(deactivateNowExpiredSql, conn);
             await deactivateExpiredCmd.ExecuteNonQueryAsync();
 
-            // Step 3 — Insert expired notification for documents where to_date < NOW()
+            // Step 3 - Insert expired notification for documents where to_date < NOW()
             const string insertExpiredSql = @"
                 INSERT INTO livegen.notifications
                 (
@@ -627,7 +627,7 @@ namespace LiveGenFormEngineServer.Repository
         }
 
         /// <summary>
-        /// Returns distinct user e-mails that have unread, active notifications —
+        /// Returns distinct user e-mails that have unread, active notifications -
         /// used by the background service to push WebSocket messages.
         /// </summary>
         public async Task<List<string>> GetUsersWithNewNotificationsAsync()
@@ -659,7 +659,7 @@ namespace LiveGenFormEngineServer.Repository
         public async Task InsertNewRecordNotificationAsync(string formCode, string? formName, string recordId, string userEmail, string action)
         {
             if (string.IsNullOrWhiteSpace(userEmail)) return;
-            // Only handle new inserts — updates do not generate a notification
+            // Only handle new inserts - updates do not generate a notification
             if (!string.Equals(action, "INSERT", StringComparison.OrdinalIgnoreCase)) return;
 
             string message = $"A new record was submitted in form '{formName ?? formCode}' (Record ID: {recordId}).";
@@ -706,3 +706,4 @@ namespace LiveGenFormEngineServer.Repository
         }
     }
 }
+

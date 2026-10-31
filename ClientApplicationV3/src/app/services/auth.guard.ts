@@ -20,12 +20,12 @@ export class AuthGuard implements CanActivate {
 
     if (token) {
       // User is authenticated and has a token
-      console.log('[AuthGuard] ✓ Authentication token found. Allowing access to:', state.url);
+      console.log('[AuthGuard]  Authentication token found. Allowing access to:', state.url);
       return true;
     }
 
     // User is not authenticated, redirect to login
-    console.warn('[AuthGuard] ✗ No authentication token found. Redirecting to login from:', state.url);
+    console.warn('[AuthGuard]  No authentication token found. Redirecting to login from:', state.url);
     return this.router.createUrlTree(['/login']);
   }
 }

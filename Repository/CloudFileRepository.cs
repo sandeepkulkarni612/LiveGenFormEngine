@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.UtilityHelper;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace LiveGenFormEngineServer.Repository
 {
-    // ── Result carrier returned to the service / controller ─────────────────────
+    //  Result carrier returned to the service / controller 
     public class CloudDriveResult
     {
         public int    StatusCode  { get; init; } = 200;
@@ -34,7 +34,7 @@ namespace LiveGenFormEngineServer.Repository
             => new() { StatusCode = 200, ServeFilePath = path, MimeType = mime, FileName = name, EnableRangeProcessing = range };
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────
+    // 
     public class CloudFileRepository
     {
         private readonly PgSqlQueryExecutor              _pgSqlQueryExecutor;
@@ -52,7 +52,7 @@ namespace LiveGenFormEngineServer.Repository
         private static readonly ConcurrentDictionary<string, (string LocalPath, DateTime ExpiresAt)>
             _shareTokens = new();
 
-        // ── Constructor ──────────────────────────────────────────────────────────
+        //  Constructor 
         public CloudFileRepository(
             PgSqlQueryExecutor            pgSqlQueryExecutor,
             IHeaderTokenValidationService tokenService,
@@ -81,10 +81,10 @@ namespace LiveGenFormEngineServer.Repository
             _tempFilesRoot       = _appSettings.GetTempFilesPath();
         }
 
-        // ── Local root path (from DB AppSettings → CloudFileServer field) ─────────
+        //  Local root path (from DB AppSettings  CloudFileServer field) 
         private string LocalRootPath => _appSettings.GetCloudDrivePath().TrimEnd('/', '\\');
 
-        // ── Local file-system helpers ─────────────────────────────────────────────
+        //  Local file-system helpers 
 
         private static string LocalJoin(string basePath, string relative)
             => Path.Combine(basePath.TrimEnd('/', '\\'), relative.TrimStart('/', '\\'));
@@ -147,12 +147,12 @@ namespace LiveGenFormEngineServer.Repository
                             .Sum(f => new FileInfo(f).Length);
         }
 
-        // ── Combine local path segments ───────────────────────────────────────────
+        //  Combine local path segments 
         // (kept as alias for clarity at call sites)
         private static string RemoteJoin(string basePath, string relative)
             => LocalJoin(basePath, relative);
 
-        // ── Sanitize a user-schema name to safe path characters ───────────────────
+        //  Sanitize a user-schema name to safe path characters 
         private static string SanitizeSegment(string segment)
         {
             var invalid = System.IO.Path.GetInvalidFileNameChars()
@@ -160,7 +160,7 @@ namespace LiveGenFormEngineServer.Repository
             return string.Concat(segment.Select(c => Array.IndexOf(invalid, c) >= 0 ? '_' : c));
         }
 
-        // ── Get per-user root, creating it if needed ──────────────────────────────
+        //  Get per-user root, creating it if needed 
         private Task<string> GetUserRootPathAsync(string userSchema)
         {
             var root = LocalJoin(LocalRootPath, SanitizeSegment(userSchema));
@@ -168,7 +168,7 @@ namespace LiveGenFormEngineServer.Repository
             return Task.FromResult(root);
         }
 
-        // ── Validate a relative path under a given root (blocks path traversal) ──
+        //  Validate a relative path under a given root (blocks path traversal) 
         private static string? ResolveSafeUserPath(string userRoot, string? relativePath)
         {
             if (string.IsNullOrEmpty(relativePath)) return userRoot;
@@ -184,7 +184,7 @@ namespace LiveGenFormEngineServer.Repository
                 ? full : null;
         }
 
-        // ── Get trash folder path, creating it if needed ──────────────────────────
+        //  Get trash folder path, creating it if needed 
         private async Task<string> GetTrashPathAsync(string userSchema)
         {
             var trash = LocalJoin(await GetUserRootPathAsync(userSchema), TrashFolderName);
@@ -192,7 +192,7 @@ namespace LiveGenFormEngineServer.Repository
             return trash;
         }
 
-        // ── Find the .aes variant of a local display path ─────────────────────────
+        //  Find the .aes variant of a local display path 
         private static string? FindAesFile(string displayPath)
         {
             var newAes = displayPath + ".aes";
@@ -216,7 +216,7 @@ namespace LiveGenFormEngineServer.Repository
             return tempRoot;
         }
 
-        // ── Decrypt a local .aes file to a temp location and return the plain path ─
+        //  Decrypt a local .aes file to a temp location and return the plain path 
         private string DecryptToTemp(string localAesPath)
         {
             var tempRoot = GetTempRootPath();
@@ -233,7 +233,7 @@ namespace LiveGenFormEngineServer.Repository
             return localPlain;
         }
 
-        // ── Recursively copy a local directory ────────────────────────────────────
+        //  Recursively copy a local directory 
         private static void CopyLocalDirectory(string src, string dest)
         {
             Directory.CreateDirectory(dest);
@@ -243,7 +243,7 @@ namespace LiveGenFormEngineServer.Repository
                 System.IO.File.Copy(file, Path.Combine(dest, Path.GetFileName(file)), overwrite: true);
         }
 
-        // ── Recursively collect file list for storage info ────────────────────────
+        //  Recursively collect file list for storage info 
         private static void CollectFiles(string dir, List<(string Ext, long Size)> files)
         {
             if (!Directory.Exists(dir)) return;
@@ -261,7 +261,7 @@ namespace LiveGenFormEngineServer.Repository
             }
         }
 
-        // ── Resolve email from JWT ────────────────────────────────────────────────
+        //  Resolve email from JWT 
         private string? GetEmailFromRequest()
         {
             var email = _tokenService.GetUserEmail();
@@ -279,7 +279,7 @@ namespace LiveGenFormEngineServer.Repository
             catch { return null; }
         }
 
-        // ── Get UserSchemaName from DB ────────────────────────────────────────────
+        //  Get UserSchemaName from DB 
         private async Task<string?> GetUserSchemaAsync(string userEmail)
         {
             var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", userEmail);
@@ -352,7 +352,7 @@ namespace LiveGenFormEngineServer.Repository
             }
         }
 
-        // ── LIST ─────────────────────────────────────────────────────────────────
+        //  LIST 
         public async Task<CloudDriveResult> ListAsync(string relativePath)
         {
             try
@@ -398,7 +398,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("List failed: " + ex.Message); }
         }
 
-        // ── UPLOAD ───────────────────────────────────────────────────────────────
+        //  UPLOAD 
         public async Task<CloudDriveResult> UploadAsync(IFormFile file, string relativePath)
         {
             try
@@ -447,7 +447,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Upload failed: " + ex.Message); }
         }
 
-        // ── DELETE ───────────────────────────────────────────────────────────────
+        //  DELETE 
         public async Task<CloudDriveResult> DeleteAsync(string relativePath)
         {
             try
@@ -475,7 +475,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Delete failed: " + ex.Message); }
         }
 
-        // ── MOVE TO TRASH ─────────────────────────────────────────────────────────
+        //  MOVE TO TRASH 
         public async Task<CloudDriveResult> MoveToTrashAsync(string relativePath)
         {
             try
@@ -515,7 +515,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Trash failed: " + ex.Message); }
         }
 
-        // ── LIST TRASH ────────────────────────────────────────────────────────────
+        //  LIST TRASH 
         public async Task<CloudDriveResult> ListTrashAsync()
         {
             try
@@ -567,7 +567,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("List trash failed: " + ex.Message); }
         }
 
-        // ── RESTORE FROM TRASH ────────────────────────────────────────────────────
+        //  RESTORE FROM TRASH 
         public async Task<CloudDriveResult> RestoreFromTrashAsync(string name)
         {
             try
@@ -605,7 +605,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Restore failed: " + ex.Message); }
         }
 
-        // ── EMPTY TRASH ───────────────────────────────────────────────────────────
+        //  EMPTY TRASH 
         public async Task<CloudDriveResult> EmptyTrashAsync()
         {
             try
@@ -627,7 +627,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Empty trash failed: " + ex.Message); }
         }
 
-        // ── CREATE FOLDER ─────────────────────────────────────────────────────────
+        //  CREATE FOLDER 
         public async Task<CloudDriveResult> CreateFolderAsync(string relativePath)
         {
             try
@@ -648,7 +648,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Create folder failed: " + ex.Message); }
         }
 
-        // ── RENAME ────────────────────────────────────────────────────────────────
+        //  RENAME 
         public async Task<CloudDriveResult> RenameAsync(string oldPath, string newPath)
         {
             try
@@ -682,7 +682,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Rename failed: " + ex.Message); }
         }
 
-        // ── COPY ──────────────────────────────────────────────────────────────────
+        //  COPY 
         public async Task<CloudDriveResult> CopyAsync(string source, string destination)
         {
             try
@@ -719,7 +719,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Copy failed: " + ex.Message); }
         }
 
-        // ── MOVE ──────────────────────────────────────────────────────────────────
+        //  MOVE 
         public async Task<CloudDriveResult> MoveAsync(string source, string destination)
         {
             try
@@ -754,7 +754,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Move failed: " + ex.Message); }
         }
 
-        // ── DOWNLOAD ─────────────────────────────────────────────────────────────
+        //  DOWNLOAD 
         public async Task<CloudDriveResult> DownloadAsync(string relativePath)
         {
             try
@@ -783,7 +783,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Download failed: " + ex.Message); }
         }
 
-        // ── PREVIEW ───────────────────────────────────────────────────────────────
+        //  PREVIEW 
         public async Task<CloudDriveResult> PreviewAsync(string relativePath)
         {
             try
@@ -812,7 +812,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Preview failed: " + ex.Message); }
         }
 
-        // ── SHARE ─────────────────────────────────────────────────────────────────
+        //  SHARE 
         public async Task<CloudDriveResult> GenerateShareLinkAsync(string relativePath, int expiryHours, string requestBase)
         {
             try
@@ -854,7 +854,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Share failed: " + ex.Message); }
         }
 
-        // ── SHARED (PUBLIC) ───────────────────────────────────────────────────────
+        //  SHARED (PUBLIC) 
         public Task<CloudDriveResult> GetSharedFileAsync(string token, bool inline)
         {
             try
@@ -879,7 +879,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return Task.FromResult(CloudDriveResult.Error("Shared file failed: " + ex.Message)); }
         }
 
-        // ── STORAGE INFO ──────────────────────────────────────────────────────────
+        //  STORAGE INFO 
         public async Task<CloudDriveResult> GetStorageInfoAsync()
         {
             try
@@ -927,7 +927,7 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Storage info failed: " + ex.Message); }
         }
 
-        // ── Private helpers ───────────────────────────────────────────────────────
+        //  Private helpers 
         private static string FormatFileSize(long b)
         {
             if (b >= 1_073_741_824) return $"{b / 1_073_741_824.0:F1} GB";

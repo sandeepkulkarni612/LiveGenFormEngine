@@ -7,6 +7,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Subject, firstValueFrom } from 'rxjs';
 import { takeUntil, filter } from 'rxjs/operators';
 import { DragDropModule } from '@angular/cdk/drag-drop';
+import { MatIconModule } from '@angular/material/icon';
 
 import { FormCSSService } from '../../../services/FormCSS.service';
 import { AuthService } from '../../../services/AuthService';
@@ -20,11 +21,12 @@ import { AIService } from '../../../services/AI.service';
 import { AiGridAssistantComponent, GridAction } from '../../../components/ai-grid-assistant/ai-grid-assistant.component';
 import { RecordViewComponent } from '../../../components/record-view/record-view.component';
 import { RoleService } from '../../../services/Role.service';
+import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.service';
 
 @Component({
   selector: 'app-dynamic-grid',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, DynamicSectionComponent, DragDropModule, AiGridAssistantComponent, RecordViewComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, DynamicSectionComponent, DragDropModule, MatIconModule, AiGridAssistantComponent, RecordViewComponent],
   providers: [DatePipe],
   templateUrl: './dynamic-grid.component.html',
 })
@@ -34,9 +36,26 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
   // Form metadata
   formCode = '';
+  formVersion: number | null = null;
+  isFormVersionLoading = false;
   canInsertPermission = false;
   canUpdatePermission = false;
   canDeletePermission = false;
+  canShowActionMenuPermission = false;
+  canViewMenuPermission = false;
+  canEditMenuPermission = false;
+  canShareMenuPermission = false;
+  canGenerateQrMenuPermission = false;
+  canEmailMenuPermission = false;
+  canCopyMenuPermission = false;
+  canGeneratePdfMenuPermission = false;
+  canExportExcelMenuPermission = false;
+  canExportWordMenuPermission = false;
+  canExportImageMenuPermission = false;
+  canExportRtfMenuPermission = false;
+  canSendToMobileMenuPermission = false;
+  canOpenFormSetting = false;
+  canOpenGridSetting = false;
   formTitle = '';
   schema: any = null;
   dataSaveTableName = '';
@@ -50,6 +69,8 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   filteredData: any[] = [];
   displayedColumns: string[] = [];
   gridLabelMap: { [fieldName: string]: string } = {};  // Maps field names to grid labels
+  gridPipeMap: { [fieldName: string]: string } = {};   // Maps field names to configured display pipe format
+  gridControlTypeMap: { [fieldName: string]: string } = {}; // Maps field names to control type
   private _isLoading = false;
   private _isExportingPdf = false;
   private _isExportingImage = false;
@@ -93,6 +114,56 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   toDate = '';
   exportType = 'All Records';
 
+  // Settings popup (API-driven, no reactive form)
+  showSettingsPopup = false;
+  settingsActiveTab: 'form' | 'grid' = 'form';
+  isSettingsLoading = false;
+  settingsRows: any[] = [];
+  settingsColumns: string[] = [];
+  settingsEditRecordId = '';
+  settingsEditValues: { [key: string]: any } = {};
+  settingsEditKeys: string[] = [];
+  settingsEditorControlType = '';
+  isSettingsSaving = false;
+  private readonly settingsBooleanFields = new Set([
+    'isrequired', 'isenable', 'isvisible', 'ingridview', 'fieldlock', 'formactive', 'formactiveformobile'
+  ]);
+  private readonly settingsReadOnlyFields = new Set([
+    'id', 'recordid', 'formcode', 'formname', 'formjson'
+  ]);
+  private readonly formSettingsAllowedFields = new Set([
+    'clientformname',
+    'formreportnote',
+    'forminformation',
+    'formreportdescription',
+    'formactiveformobile',
+    'formactive',
+    'addbuttoncaption',
+    'savebuttoncaption',
+    'updatebuttoncaption',
+    'cancelbuttoncaption',
+    'editbuttoncaption',
+    'sharebuttoncaption',
+    'emailbuttoncaption',
+    'copybuttoncaption',
+    'deletebuttoncaption',
+    'pdfbuttoncaption',
+    'excelbuttoncaption',
+    'wordbuttoncaption',
+    'imagebuttontextcaption',
+    'rtfbuttontextcaption',
+    'qrbuttoncaption',
+    'sendtomobilebuttoncaption'
+  ]);
+  private readonly settingsPipeFieldNames = new Set(['pipename', 'pipe', 'pipeformat', 'format']);
+  private readonly datePipePatterns = ['MM/dd/yyyy', 'dd/MM/yyyy', 'yyyy-MM-dd', 'dd MMM yyyy', 'dd MMMM yyyy'];
+  private readonly timePipePatterns = ['HH:mm', 'HH:mm:ss', 'hh:mm a', 'hh:mm:ss a'];
+  private readonly dateTimePipePatterns = ['yyyy-MM-dd HH:mm:ss', 'dd/MM/yyyy hh:mm a', 'MM/dd/yyyy hh:mm a'];
+  private readonly emailMaskPatterns = ['1-@-1', '2-@-1', '2-@-2', '3-@-2'];
+  private readonly phoneMaskPatterns = ['2-*-2', '3-*-2', '3-*-3'];
+  private readonly textMaskPatterns = ['*', '#'];
+  private readonly booleanPipePatterns = ['Yes / No'];
+
   // Pagination
   currentPage = 1;
   pageSize = 10;
@@ -116,7 +187,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   showViewModal = false;
   viewRecordData: any = null;
   viewRecordId: any = null;
-  /** Maps lowercase column name → fetched file items for the current view record */
+  /** Maps lowercase column name  fetched file items for the current view record */
   viewFileLinksData: { [colLower: string]: { name: string; link: string; fromDate: string; toDate: string; fileComment: string; remarkNote: string }[] } = {};
 
   // Stable cached references for record-view bindings (getters returning new objects every cycle cause infinite re-renders)
@@ -131,6 +202,53 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   get matrixColumnNameList(): string[] { return this._matrixColumnNameList; }
   get matrixFieldConfigMap(): { [col: string]: any } { return this._matrixFieldConfigMap; }
   get signatureColumnNameList(): string[] { return this._signatureColumnNameList; }
+
+  resolveActionIcon(rawIcon: any, fallbackIcon: string): string {
+    const value = String(rawIcon ?? '').trim();
+    if (!value) return fallbackIcon;
+    if (/^[a-z0-9_]+$/i.test(value)) return value;
+
+    const lowered = value.toLowerCase();
+    const map: { [key: string]: string } = {
+      'fa-eye': 'visibility',
+      'fa-edit': 'edit',
+      'fa-pencil': 'edit',
+      'fa-share-alt': 'share',
+      'fa-share-nodes': 'share',
+      'fa-qrcode': 'qr_code',
+      'fa-envelope': 'mail',
+      'fa-copy': 'content_copy',
+      'fa-trash': 'delete',
+      'fa-file-pdf': 'picture_as_pdf',
+      'fa-file-excel': 'table_chart',
+      'fa-file-word': 'description',
+      'fa-file-image': 'image',
+      'fa-mobile': 'phone_android',
+      'fa-link': 'link',
+      'fa-download': 'download',
+      'fa-times': 'close',
+      'fa-check': 'check'
+    };
+
+    for (const key of Object.keys(map)) {
+      if (lowered.includes(key)) return map[key];
+    }
+
+    return fallbackIcon;
+  }
+
+  resolveActionIconClasses(rawIcon: any, fallbackClasses: string): string {
+    const value = String(rawIcon ?? '').trim();
+    if (!value) return fallbackClasses;
+
+    const cleaned = value
+      .split(/\s+/)
+      .filter((token) => token && !token.startsWith('fa'))
+      .join(' ')
+      .trim();
+
+    return cleaned || fallbackClasses;
+  }
 
   private refreshFileUploadCaches(): void {
     this._fileUploadColumnList = [...this.fileUploadColumns];
@@ -150,13 +268,42 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this._signatureColumnNameList = [...this.signatureColumns];
   }
 
-  // QR modal (legacy – kept for qrImageUrl getter)
+  // QR modal (legacy  kept for qrImageUrl getter)
   showQrModal = false;
   qrRecordData: any = null;
 
   // Delete confirm
   showDeleteConfirm = false;
   deleteRecordId: any = null;
+  showFormInformationPopup = false;
+  showGridTour = false;
+  gridTourStepIndex = 0;
+  readonly gridTourSteps = [
+    {
+      title: 'Form and grid settings',
+      description: 'Use the settings buttons to review form configuration and customize which fields appear in the records grid.'
+    },
+    {
+      title: 'Filter records',
+      description: 'Choose a date range to narrow the records, or use Search to find matching values in the grid.'
+    },
+    {
+      title: 'Export records',
+      description: 'Choose whether to export selected records or all records, then use Export to download the data.'
+    },
+    {
+      title: 'Select and manage records',
+      description: 'Select rows with the checkboxes. Available row actions let you view or edit records, while permitted users can delete selected records.'
+    },
+    {
+      title: 'Add a record',
+      description: 'Use the plus button to create a record when your account has permission to add records.'
+    },
+    {
+      title: 'Add a record using QR',
+      description: 'Select the QR scanner button in the toolbar to create a QR code. Scan it with a mobile device to open this form and add a record.'
+    }
+  ];
 
   // Delete multiple confirm
   showDeleteSelectedConfirm = false;
@@ -164,7 +311,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   deleteTotalCount = 0;
   formDesignCSS: any = null;
 
-  // ── Unified Operation Popup ───────────────────────────────────
+  //    Unified Operation Popup                                    
   isReportFormVisible = false;
   operationModeTitle = '';
 
@@ -203,8 +350,11 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
   // Send to Mobile
   sendMobileJobUsingEmail = '';
+  mobileJobProjectName = '';
   jobInformation = '';
   jobNote = '';
+  mobileJobStartDate = '';
+  mobileJobEndDate = '';
   qrCodeUrl = '';
   mobileJobUserList: any[] = [];
   private _activeMobileRow: any = null;
@@ -232,6 +382,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   private multiselectSelectionCache = new Map<string, { [fieldName: string]: string[] }>();
   private multiselectSelectionLoadInProgress = new Set<string>();
   private repeaterCellValueCache = new Map<string, Map<string, string>>();
+  private repeaterCellCountCache = new Map<string, Map<string, number>>();
   private rowNestedJsonCache = new Map<string, any>();
   private rowNestedJsonLoadInProgress = new Set<string>();
   private rowNestedJsonLoadAttempted = new Set<string>();
@@ -256,6 +407,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   showDeleteDocConfirm = false;
   pendingDeleteDoc: any = null;
   pendingDeleteDocName = '';
+  isDeletingDocument = false;
 
   // In-grid multiselect popup state
   showMultiselectPopup = false;
@@ -277,6 +429,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   private signatureColumns = new Set<string>();
   private gpsColumns = new Set<string>();
   private timeColumns = new Set<string>();
+  private nestedTextOverflowColumns = new Set<string>();
 
   // Signature preview popup state
   showSignaturePopup = false;
@@ -356,7 +509,8 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     private formGridSettingService: FormGridSettingService,
     private sanitizer: DomSanitizer,
     private aiService: AIService,
-    private roleService: RoleService
+    private roleService: RoleService,
+    private commonDataUpdateService: CommonDataUpdateService
   ) {
     this.emailForm = this.fb.group({
       toEmail: ['', [Validators.required, Validators.email]],
@@ -380,6 +534,16 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         // Ignore refresh errors during lifecycle transitions.
       }
     });
+  }
+
+  getPopupFooterThemeClasses(): string {
+    const footerStyles = String(this.formDesignCSS?.backgroundPanel ?? '');
+    const themeClasses = footerStyles
+      .split(/\s+/)
+      .filter(token => token && !/^-m(?:-|[trblxyse]-)/.test(token) && !/^p(?:-|[trblxyse]-)/.test(token))
+      .join(' ');
+
+    return themeClasses ;
   }
 
   async ngOnInit() {
@@ -406,10 +570,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       });
 
       if (this.formCode) {
-        // Component already fully loaded — open modal directly
+        // Component already fully loaded - open modal directly
         this.openEditForRecord(recordId);
       } else {
-        // Still initialising — store for the params subscription to pick up after data loads
+        // Still initialising - store for the params subscription to pick up after data loads
         this.pendingAutoOpenRecordId = recordId;
       }
     });
@@ -421,13 +585,15 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         x.formCode === params['id']
       )?.[0]?.formCode || params['id'] || '';
       if (this.formCode) {
+        await this.loadFormVersion();
         await this.loadFormPermissions();
+        await this.loadSettingsPermissions();
         await this.loadFormSchema();
         await this.loadGridLabels();
         await this.loadGridData();
         this.mobileJobUserList = [];
         const mobileUsersResponse: any = await this.mobileUsersService.getAllMobileUsersList();
-        this.mobileJobUserList = mobileUsersResponse?.apidata || mobileUsersResponse?.apiData || [];
+        this.mobileJobUserList = mobileUsersResponse?.apiData || [];
 
         // Open modal if a notification navigation arrived before data was ready
         if (this.pendingAutoOpenRecordId) {
@@ -439,19 +605,87 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     });
   }
 
+  private async loadFormVersion(): Promise<void> {
+    this.formVersion = null;
+    this.isFormVersionLoading = true;
+    try {
+      const history = await this.commonDataUpdateService.getFormUpdateHistory(this.formCode);
+      const latestVersion = Number(history[0]?.formVersion);
+      this.formVersion = Number.isInteger(latestVersion) && latestVersion >= 1 ? latestVersion : 1;
+    } catch (error) {
+      console.error('Unable to load form version:', error);
+      this.toastr.showError('Unable to load the current form version.');
+    } finally {
+      this.isFormVersionLoading = false;
+      this.cdr.detectChanges();
+    }
+  }
+
   private async loadFormPermissions(): Promise<void> {
     this.canInsertPermission = false;
     this.canUpdatePermission = false;
     this.canDeletePermission = false;
+    this.canShowActionMenuPermission = false;
+    this.canViewMenuPermission = false;
+    this.canEditMenuPermission = false;
+    this.canShareMenuPermission = false;
+    this.canGenerateQrMenuPermission = false;
+    this.canEmailMenuPermission = false;
+    this.canCopyMenuPermission = false;
+    this.canGeneratePdfMenuPermission = false;
+    this.canExportExcelMenuPermission = false;
+    this.canExportWordMenuPermission = false;
+    this.canExportImageMenuPermission = false;
+    this.canExportRtfMenuPermission = false;
+    this.canSendToMobileMenuPermission = false;
 
     try {
       const permissions = await this.roleService.getMyFormPermissions(this.formCode);
       this.canInsertPermission = permissions.canInsert;
       this.canUpdatePermission = permissions.canUpdate;
       this.canDeletePermission = permissions.canDelete;
+      this.canShowActionMenuPermission = permissions.canShowActionMenu;
+      this.canViewMenuPermission = permissions.canViewMenu;
+      this.canEditMenuPermission = permissions.canEditMenu;
+      this.canShareMenuPermission = permissions.canShareMenu;
+      this.canGenerateQrMenuPermission = permissions.canGenerateQrMenu;
+      this.canEmailMenuPermission = permissions.canEmailMenu;
+      this.canCopyMenuPermission = permissions.canCopyMenu;
+      this.canGeneratePdfMenuPermission = permissions.canGeneratePdfMenu;
+      this.canExportExcelMenuPermission = permissions.canExportExcelMenu;
+      this.canExportWordMenuPermission = permissions.canExportWordMenu;
+      this.canExportImageMenuPermission = permissions.canExportImageMenu;
+      this.canExportRtfMenuPermission = permissions.canExportRtfMenu;
+      this.canSendToMobileMenuPermission = permissions.canSendToMobileMenu;
+
+      if (!this.canShowActionMenuPermission) {
+        this.activeMenuRowId = null;
+      }
     } catch (error) {
       console.error('Unable to load form permissions:', error);
     }
+  }
+
+  private async loadSettingsPermissions(): Promise<void> {
+    this.canOpenFormSetting = false;
+    this.canOpenGridSetting = false;
+
+    try {
+      const [formSettingPermissions, gridSettingPermissions] = await Promise.all([
+        this.roleService.getMyFormPermissions('FORM-SETTING-001'),
+        this.roleService.getMyFormPermissions('GRID-SETTING-001')
+      ]);
+
+      this.canOpenFormSetting = this.hasAnyPermission(formSettingPermissions);
+      this.canOpenGridSetting = this.hasAnyPermission(gridSettingPermissions);
+    } catch (error) {
+      console.error('Unable to load form/grid setting permissions:', error);
+    }
+  }
+
+  private hasAnyPermission(permissions: { canInsert: boolean; canUpdate: boolean; canDelete: boolean } | null | undefined): boolean {
+    if (!permissions) return false;
+    return permissions.canInsert || permissions.canUpdate || permissions.canDelete;
   }
 
   private denyOperation(message: string): void {
@@ -490,9 +724,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     }
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Schema loading
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   async loadFormSchema() {
     try {
         const foundForm = this.formList.find((x: any) => x.formCode === this.formCode);
@@ -507,11 +741,47 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
           this.setFileUploadColumnsFromSchema(this.schema);
           this.setMultiselectFieldsFromSchema(this.schema);
           this.setSpecialColumnsFromSchema(this.schema);
+          this.setNestedTextOverflowColumnsFromSchema(this.schema);
           this.initForm();
         }
     } catch (err) {
       console.error('Error loading form schema:', err);
     }
+  }
+
+  openFormInformationPopup(): void {
+    if (this.formDesignCSS?.formInformation) this.showFormInformationPopup = true;
+  }
+
+  closeFormInformationPopup(): void {
+    this.showFormInformationPopup = false;
+  }
+
+  openGridTour(): void {
+    this.gridTourStepIndex = 0;
+    this.showGridTour = true;
+  }
+
+  previousGridTourStep(): void {
+    if (this.gridTourStepIndex > 0) this.gridTourStepIndex--;
+  }
+
+  nextGridTourStep(): void {
+    if (this.gridTourStepIndex >= this.gridTourSteps.length - 1) {
+      this.closeGridTour();
+      return;
+    }
+    this.gridTourStepIndex++;
+  }
+
+  closeGridTour(): void {
+    this.showGridTour = false;
+    this.gridTourStepIndex = 0;
+  }
+
+  @HostListener('document:keydown.escape')
+  closeGridTourOnEscape(): void {
+    if (this.showGridTour) this.closeGridTour();
   }
 
   initForm() {
@@ -595,25 +865,36 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return this.fb.group(group);
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Grid data loading
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Load grid labels for display mapping
   async loadGridLabels() {
     try {
       if (!this.formCode) return;
       const gridConfig = await this.formGridSettingService.GetFormGridDataSettingsList(this.formCode);      // Create mapping: fieldName -> gridLabel
       this.gridLabelMap = {};
+      this.gridPipeMap = {};
+      this.gridControlTypeMap = {};
       if (Array.isArray(gridConfig)) {
         gridConfig.forEach((col: any) => {
           const fieldName = col.fieldName || col.field_name;
           const gridLabel = col.gridLabel || col.grid_label;
+          const pipeFormat = String(col.pipeName ?? col.pipe_name ?? col.pipe ?? col.pipeFormat ?? col.format ?? '').trim();
+          const controlType = String(col.controlType ?? col.control_type ?? '').trim().toLowerCase().replace(/\s+/g, '');
           if (fieldName && gridLabel) {
             this.gridLabelMap[fieldName.toLowerCase()] = gridLabel;
+          }
+          if (fieldName && pipeFormat) {
+            this.gridPipeMap[String(fieldName).toLowerCase()] = pipeFormat;
+          }
+          if (fieldName && controlType) {
+            this.gridControlTypeMap[String(fieldName).toLowerCase()] = controlType;
           }
         });
       }
       console.log('Grid labels loaded:', this.gridLabelMap);
+      console.log('Grid pipe formats loaded:', this.gridPipeMap);
     } catch (err) {
       console.error('Error loading grid labels:', err);
     }
@@ -623,6 +904,295 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   getColumnLabel(fieldName: string): string {
 
     return this.gridLabelMap[fieldName.toLowerCase()] || fieldName;
+  }
+
+  async openSettingsPopup(tab: 'form' | 'grid'): Promise<void> {
+    if (tab === 'form' && !this.canOpenFormSetting) {
+      this.denyOperation('You do not have permission to open Form Setting.');
+      return;
+    }
+
+    if (tab === 'grid' && !this.canOpenGridSetting) {
+      this.denyOperation('You do not have permission to open Grid Setting.');
+      return;
+    }
+
+    this.showSettingsPopup = true;
+    this.settingsActiveTab = tab;
+    this.settingsEditRecordId = '';
+    this.settingsEditValues = {};
+    this.settingsEditKeys = [];
+    this.settingsEditorControlType = '';
+    this.requestUiRefresh();
+    await this.loadSettingsRows();
+  }
+
+  closeSettingsPopup(): void {
+    this.showSettingsPopup = false;
+    this.settingsEditRecordId = '';
+    this.settingsEditValues = {};
+    this.settingsEditKeys = [];
+    this.settingsEditorControlType = '';
+    this.requestUiRefresh();
+  }
+
+  async switchSettingsTab(tab: 'form' | 'grid'): Promise<void> {
+    if (this.settingsActiveTab === tab) return;
+    this.settingsActiveTab = tab;
+    this.settingsEditRecordId = '';
+    this.settingsEditValues = {};
+    this.settingsEditKeys = [];
+    this.settingsEditorControlType = '';
+    this.requestUiRefresh();
+    await this.loadSettingsRows();
+  }
+
+  async refreshSettingsPopupData(): Promise<void> {
+    await this.loadSettingsRows();
+  }
+
+  private async loadSettingsRows(): Promise<void> {
+    if (!this.formCode) return;
+
+    this.isSettingsLoading = true;
+    this.requestUiRefresh();
+    try {
+      this.settingsRows = this.settingsActiveTab === 'form'
+        ? await this.formcss.GetFormCssGridSettingViewService(this.formCode)
+        : await this.formGridSettingService.GetFormGridInformationForGridSettingView(this.formCode);
+
+      this.settingsColumns = this.settingsRows.length
+        ? Object.keys(this.settingsRows[0]).filter((k) => String(k).toLowerCase() !== 'recordid')
+        : [];
+
+      if (this.settingsActiveTab === 'form') {
+        if (this.settingsRows.length > 0) {
+          await this.openSettingsRowEditor(this.settingsRows[0]);
+        } else {
+          this.settingsEditRecordId = '';
+          this.settingsEditValues = {};
+          this.settingsEditKeys = [];
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load settings rows:', error);
+      this.settingsRows = [];
+      this.settingsColumns = [];
+      this.settingsEditRecordId = '';
+      this.settingsEditValues = {};
+      this.settingsEditKeys = [];
+      this.toastr.showError('Failed to load settings data.');
+    } finally {
+      this.isSettingsLoading = false;
+      this.requestUiRefresh();
+    }
+  }
+
+  async openSettingsRowEditor(row: any): Promise<void> {
+    const recordId = String(row?.recordId ?? row?.record_id ?? '').trim();
+    if (!recordId) {
+      this.toastr.showInfo('Record ID not found for selected row.');
+      return;
+    }
+
+    this.isSettingsLoading = true;
+    this.requestUiRefresh();
+    try {
+      const headers = this.authService.getJwtToken();
+      const url = this.settingsActiveTab === 'form'
+        ? `${this.envService.siteUrl}/api/FormCSS/GetFormCssByRecordIdService/${recordId}`
+        : `${this.envService.siteUrl}/api/FormGridSettings/GetFormGridInformationByRecordId/${recordId}`;
+      const response: any = await firstValueFrom(this.http.get<any>(url, { headers }));
+      const rowData = Array.isArray(response) ? (response[0] || {}) : {};
+      
+      this.settingsEditRecordId = recordId;
+      this.settingsEditValues = { ...rowData };
+      this.settingsEditKeys = Object.keys(this.settingsEditValues);
+
+      const controlTypeFromApi = String(rowData?.controlType ?? rowData?.control_type ?? '').trim().toLowerCase().replace(/\s+/g, '');
+      const dataTypeFromApi = String(rowData?.dataType ?? rowData?.data_type ?? rowData?.DataType ?? '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '');
+      const fieldName = String(rowData?.fieldName ?? rowData?.field_name ?? row?.fieldName ?? row?.field_name ?? '').trim().toLowerCase();
+      const controlTypeFromMap = fieldName ? (this.gridControlTypeMap[fieldName] || '') : '';
+      this.settingsEditorControlType = controlTypeFromApi || controlTypeFromMap || dataTypeFromApi;
+    } catch (error) {
+      console.error('Failed to load setting detail:', error);
+      this.toastr.showError('Failed to load setting details.');
+    } finally {
+      this.isSettingsLoading = false;
+      this.requestUiRefresh();
+    }
+  }
+
+  cancelSettingsRowEditor(): void {
+    this.settingsEditRecordId = '';
+    this.settingsEditValues = {};
+    this.settingsEditKeys = [];
+    this.settingsEditorControlType = '';
+  }
+
+  getSettingsGridPosition(row: any): any {
+    return row?.gridPosition ?? row?.grid_position ?? '';
+  }
+
+  getSettingsGridLabel(row: any): string {
+    return String(row?.gridLabel ?? row?.grid_label ?? '');
+  }
+
+  private normalizeSettingsKeyForCompare(key: string): string {
+    return String(key || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_]+/g, '');
+  }
+
+  isSettingsBooleanField(key: string): boolean {
+    return this.settingsBooleanFields.has(this.normalizeSettingsKeyForCompare(key));
+  }
+
+  isSettingsReadOnlyField(key: string): boolean {
+    return this.settingsReadOnlyFields.has(this.normalizeSettingsKeyForCompare(key));
+  }
+
+  isSettingsPipeField(key: string): boolean {
+    return this.settingsPipeFieldNames.has(this.normalizeSettingsKeyForCompare(key));
+  }
+
+  isSettingsHiddenEditorField(key: string): boolean {
+    const normalized = this.normalizeSettingsKeyForCompare(key);
+    if (normalized === 'controltype' || normalized === 'datatype') {
+      return true;
+    }
+
+    if (this.settingsActiveTab === 'form') {
+      return !this.formSettingsAllowedFields.has(normalized);
+    }
+
+    return false;
+  }
+
+  getSettingsFieldDisplayLabel(key: string): string {
+    const raw = String(key || '').trim();
+    if (!raw) return '';
+
+    const spaced = raw
+      .replace(/_/g, ' ')
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    return spaced
+      .split(' ')
+      .map((part) => part ? part[0].toUpperCase() + part.slice(1).toLowerCase() : part)
+      .join(' ');
+  }
+
+  getSettingsControlTypeForEditor(): string {
+    if (this.settingsEditorControlType) {
+      return this.settingsEditorControlType;
+    }
+
+    const controlType = String(
+      this.settingsEditValues?.['controlType'] ??
+      this.settingsEditValues?.['control_type'] ?? ''
+    ).trim().toLowerCase().replace(/\s+/g, '');
+    if (controlType) return controlType;
+
+    const dataType = String(
+      this.settingsEditValues?.['dataType'] ??
+      this.settingsEditValues?.['data_type'] ??
+      this.settingsEditValues?.['DataType'] ?? ''
+    ).trim().toLowerCase().replace(/\s+/g, '');
+    if (dataType) return dataType;
+
+    const fieldName = String(this.settingsEditValues?.['fieldName'] ?? this.settingsEditValues?.['field_name'] ?? '').trim().toLowerCase();
+    if (!fieldName) return '';
+    return this.gridControlTypeMap[fieldName] || '';
+  }
+
+  getPipePatternsForSettingsEditor(): string[] {
+    const controlType = this.getSettingsControlTypeForEditor();
+    const current = String(this.settingsEditValues?.['pipeName'] ?? this.settingsEditValues?.['pipe_name'] ?? this.settingsEditValues?.['pipe'] ?? '').trim();
+
+    let options: string[];
+    switch (controlType) {
+      case 'date':
+        options = [...this.datePipePatterns];
+        break;
+      case 'time':
+        options = [...this.timePipePatterns];
+        break;
+      case 'datetime':
+      case 'timestamp':
+        options = [...this.dateTimePipePatterns];
+        break;
+      case 'boolean':
+      case 'bool':
+      case 'checkbox':  
+        options = [...this.booleanPipePatterns];
+        break;
+      case 'email':
+        options = [...this.emailMaskPatterns];
+        break;
+      case 'tel':
+      case 'phone':
+      case 'mobile':
+        options = [...this.phoneMaskPatterns];
+        break;
+      case 'text':
+      case 'textarea':
+      case 'password':
+        options = [...this.textMaskPatterns];
+        break; 
+      default:
+        options = [];
+        break;
+    }
+
+    return current && !options.includes(current) ? [current, ...options] : options;
+  }
+
+  isSettingsRowSelected(row: any): boolean {
+    const recordId = String(row?.recordId ?? row?.record_id ?? '').trim();
+    return !!recordId && recordId === this.settingsEditRecordId;
+  }
+
+  async saveSettingsFieldValue(key: string): Promise<void> {
+    if (!this.settingsEditRecordId) return;
+    if (this.isSettingsReadOnlyField(key)) return;
+
+    this.isSettingsSaving = true;
+    this.requestUiRefresh();
+    try {
+      const value = this.settingsEditValues[key];
+      const payload = {
+        TableName: this.settingsActiveTab === 'form' ? 'FormCSS' : 'FormGridTableInfo',
+        Action: 'UPDATE',
+        RecordId: this.settingsEditRecordId,
+        JsonData: JSON.stringify({ columnName: key, UpdatedData: value })
+      };
+
+      const result = await this.commonDataUpdateService.updateApplicationFormFieldSetting(payload);
+      const text = String(result?.apiData ?? 'Updated');
+      if (text.toLowerCase().startsWith('success')) {
+        this.toastr.showSuccess(text);
+        await this.loadSettingsRows();
+        if (this.settingsActiveTab === 'grid') {
+          await this.loadGridLabels();
+          this.loadGridData();
+        }
+      } else {
+        this.toastr.showError(text);
+      }
+    } catch (error) {
+      console.error('Failed to update setting field:', error);
+      this.toastr.showError('Failed to update setting field.');
+    } finally {
+      this.isSettingsSaving = false;
+      this.requestUiRefresh();
+    }
   }
 
   loadGridData() {
@@ -683,6 +1253,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.multiselectSelectionCache.clear();
     this.multiselectSelectionLoadInProgress.clear();
     this.repeaterCellValueCache.clear();
+    this.repeaterCellCountCache.clear();
     this.rowNestedJsonCache.clear();
     this.rowNestedJsonLoadInProgress.clear();
     this.rowNestedJsonLoadAttempted.clear();
@@ -696,9 +1267,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.currentPage = 1;
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Computed helpers
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   get visibleColumns(): string[] {
     return this.displayedColumns.filter(
       c => !['id', 'recordid', 'updated_date', '_selected'].includes(c.toLowerCase())
@@ -708,6 +1279,28 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   get pagedData(): any[] {
     const start = (this.currentPage - 1) * this.pageSize;
     return this.filteredData.slice(start, start + this.pageSize);
+  }
+
+  get pageCurrencyTotals(): Array<{ name: string; label: string; symbol: string; total: number }> {
+    return Array.from(this.currencyFieldMap.entries()).map(([fieldName, field]) => {
+      const total = this.pagedData.reduce((sum, row) => {
+        const key = Object.keys(row).find(candidate => candidate.toLowerCase() === fieldName);
+        if (!key || row[key] === null || row[key] === undefined || row[key] === '') return sum;
+        const value = Number(row[key]);
+        return Number.isFinite(value) ? sum + value : sum;
+      }, 0);
+
+      return {
+        name: fieldName,
+        label: String(field?.label || field?.name || fieldName),
+        symbol: String(field?.currencySymbol || ''),
+        total
+      };
+    });
+  }
+
+  formatPageCurrencyTotal(total: number): string {
+    return total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   get totalPages(): number {
@@ -806,7 +1399,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     section.children?.forEach((child: any) => this.collectMultiselectFields(child));
   }
 
-  // ─── Special columns: tags / colorpicker / statusbadge / matrix ────────────
+  //     Special columns: tags / colorpicker / statusbadge / matrix             
   private setSpecialColumnsFromSchema(section: any): void {
     this.tagsFieldMap.clear();
     this.colorColumns.clear();
@@ -844,6 +1437,60 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     section.children?.forEach((child: any) => this.collectSpecialColumns(child));
   }
 
+  private setNestedTextOverflowColumnsFromSchema(section: any): void {
+    this.nestedTextOverflowColumns.clear();
+    this.collectNestedTextOverflowColumns(section, false);
+  }
+
+  private collectNestedTextOverflowColumns(section: any, isNestedContext: boolean): void {
+    if (!section) return;
+
+    section.fields?.forEach((field: any) => {
+      const t = this.normalizeControlType(field?.type);
+      const key = String(field?.name || '').toLowerCase();
+      const isContainer = t === 'section' || t === 'repeater' || t === 'repeatable-section';
+
+      if (isContainer && field?.fields?.length) {
+        this.collectNestedTextOverflowColumns({ fields: field.fields }, true);
+        return;
+      }
+
+      if (isNestedContext && key && this.isNestedTextLikeControlType(t)) {
+        this.nestedTextOverflowColumns.add(key);
+      }
+    });
+
+    // Child nodes are grouped containers, so treat them as nested context.
+    section.children?.forEach((child: any) => this.collectNestedTextOverflowColumns(child, true));
+  }
+
+  private isNestedTextLikeControlType(type: string): boolean {
+    const nonTextLikeTypes = new Set([
+      'number',
+      'currency',
+      'range',
+      'slider',
+      'date',
+      'datetime',
+      'time',
+      'checkbox',
+      'toggle',
+      'file',
+      'photowithcomment',
+      'documentwithexpiration',
+      'documentwithexpirationandremarknote',
+      'webcamphoto',
+      'imageannotation',
+      'multiselect',
+      'checkboxlist',
+      'matrix',
+      'signature',
+      'gps'
+    ]);
+
+    return !nonTextLikeTypes.has(type);
+  }
+
   isTagsColumn(columnName: string): boolean {
     return this.tagsFieldMap.has(String(columnName || '').toLowerCase());
   }
@@ -860,7 +1507,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return this.matrixFieldMap.has(String(columnName || '').toLowerCase());
   }
 
-  /** Maps lowercase column name to schema type (e.g. 'photowithcomment') — kept for other callers outside record-view */
+  /** Maps lowercase column name to schema type (e.g. 'photowithcomment') - kept for other callers outside record-view */
   // Note: record-view bindings use the cached getters defined near the top of the class.
 
   isOptionLabelColumn(columnName: string): boolean {
@@ -929,7 +1576,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   }
 
   getOptionDisplayText(columnName: string, value: any): string {
-    if (value === null || value === undefined || String(value).trim() === '') return '—';
+    if (value === null || value === undefined || String(value).trim() === '') return '-';
     const field = this.optionLabelFieldMap.get(String(columnName || '').toLowerCase());
     if (!field?.optionItems?.length) return String(value);
     const match = field.optionItems.find((opt: any) => String(opt.value) === String(value));
@@ -955,7 +1602,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
            'display:inline-flex;align-items:center;padding:2px 10px;border-radius:9999px;font-size:12px;font-weight:600;white-space:nowrap;';
   }
 
-  // ─── Tags popup ─────────────────────────────────────────────────────────────
+  //     Tags popup                                                              
   openTagsPopup(row: any, columnName: string, event?: MouseEvent): void {
     event?.stopPropagation();
     const recordId = this.getRowRecordId(row);
@@ -1065,7 +1712,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  // ─── Matrix popup ────────────────────────────────────────────────────────────
+  //     Matrix popup                                                             
   openMatrixPopup(row: any, columnName: string, event?: MouseEvent): void {
     event?.stopPropagation();
     const recordId = this.getRowRecordId(row);
@@ -1234,7 +1881,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
   }
 
-  // ─── Option-select popup (buttongroup / cardselect) ────────────────────────
+  //     Option-select popup (buttongroup / cardselect)                         
   openOptionSelectPopup(row: any, columnName: string, event?: MouseEvent): void {
     event?.stopPropagation();
     const recordId = this.getRowRecordId(row);
@@ -1352,9 +1999,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
   getMultiselectDisplayValue(row: any, columnName: string): string {
     const value = row?.[columnName];
-    if (value === null || value === undefined) return '—';
+    if (value === null || value === undefined) return '-';
     const text = String(value).trim();
-    return text || '—';
+    return text || '-';
   }
 
   async openMultiselectPopup(row: any, columnName: string, event?: MouseEvent): Promise<void> {
@@ -1670,24 +2317,63 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     }
 
     let resolved = '';
+    let count = 0;
     const nested = this.getNestedJsonDataFromRow(row);
     if (nested) {
       const values = new Set<string>();
       this.collectRepeaterFieldValues(nested, columnName, values);
       const all = Array.from(values).filter(Boolean);
+      count = all.length;
       if (all.length > 0) {
-        const preview = all.slice(0, 3).join(', ');
-        resolved = all.length > 3 ? `${preview} +${all.length - 3} more` : preview;
+        resolved = all.slice(0, 3).join(', ');
       }
     }
 
     if (key) {
       const rowCache = this.repeaterCellValueCache.get(key) ?? new Map<string, string>();
+      const countCache = this.repeaterCellCountCache.get(key) ?? new Map<string, number>();
       rowCache.set(colKey, resolved);
+      countCache.set(colKey, count);
       this.repeaterCellValueCache.set(key, rowCache);
+      this.repeaterCellCountCache.set(key, countCache);
     }
 
     return resolved;
+  }
+
+  private getRepeaterFallbackCount(row: any, columnName: string): number {
+    const key = this.getRowCacheKey(row);
+    const colKey = String(columnName || '').toLowerCase();
+    if (!key) return 0;
+
+    const rowCache = this.repeaterCellCountCache.get(key);
+    if (rowCache?.has(colKey)) {
+      return rowCache.get(colKey) ?? 0;
+    }
+
+    // Populate caches when this path is reached first.
+    this.resolveRepeaterGridValue(row, columnName);
+    return this.repeaterCellCountCache.get(key)?.get(colKey) ?? 0;
+  }
+
+  private getCommaSeparatedValues(value: any): string[] {
+    if (value === null || value === undefined) return [];
+    const text = String(value).trim();
+    if (!text) return [];
+    return text
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+  }
+
+  private getRawColumnListCount(row: any, columnName: string): number {
+    return this.getCommaSeparatedValues(row?.[columnName]).length;
+  }
+
+  private getRawColumnPreview(row: any, columnName: string): string {
+    const items = this.getCommaSeparatedValues(row?.[columnName]);
+    if (!items.length) return '';
+    return items.slice(0, 3).join(', ');
   }
 
   hasRepeaterGridFallback(row: any, columnName: string): boolean {
@@ -1709,17 +2395,24 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   }
 
   shouldShowRepeaterViewLink(row: any, columnName: string): boolean {
-    if (!this.hasRepeaterGridFallback(row, columnName)) return false;
+    const colKey = String(columnName || '').toLowerCase();
+    if (!this.nestedTextOverflowColumns.has(colKey)) return false;
+
     if (this.isCurrencyColumn(columnName) || this.isCurrencyDerivedColumn(columnName)) return false;
-    return true;
+
+    const rawCount = this.getRawColumnListCount(row, columnName);
+    if (rawCount > 3) return true;
+
+    if (!this.hasRepeaterGridFallback(row, columnName)) return false;
+    return this.getRepeaterFallbackCount(row, columnName) > 3;
   }
 
   private formatCurrencyCellValue(value: any, columnName: string): string {
     const field = this.currencyFieldMap.get(String(columnName || '').toLowerCase());
-    const symbol = field?.currencySymbol || '₹';
+    const symbol = field?.currencySymbol || '';
     const rawValue = value ?? '';
 
-    if (this.isEmptyGridValue(rawValue)) return '—';
+    if (this.isEmptyGridValue(rawValue)) return '-';
 
     const numberValue = Number(rawValue);
     if (!Number.isFinite(numberValue)) return String(rawValue);
@@ -1727,20 +2420,152 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return `${symbol} ${numberValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
-  getGridDefaultCellDisplayValue(row: any, columnName: string): string {
-    const raw = row?.[columnName];
-    if (this.isCurrencyColumn(columnName)) {
-      const formatted = this.formatCurrencyCellValue(raw, columnName);
-      if (formatted !== '—') return formatted;
+  private getConfiguredGridPipe(columnName: string): string {
+    return this.gridPipeMap[String(columnName || '').toLowerCase()] || '';
+  }
+
+  private formatTimeWithPattern(value: any, format: string): string | null {
+    const normalizedFormat = String(format || '').trim();
+    if (!normalizedFormat) return null;
+
+    const parseToDate = (input: any): Date | null => {
+      if (input instanceof Date && !Number.isNaN(input.getTime())) {
+        return input;
+      }
+
+      const raw = String(input ?? '').trim();
+      if (!raw) return null;
+
+      // First try native parsing for full datetime / locale formats.
+      const direct = new Date(raw);
+      if (!Number.isNaN(direct.getTime())) return direct;
+
+      // Then try time-only forms by anchoring to a fixed date.
+      const normalized = raw.replace(',', '.');
+      const candidates = [
+        `1970-01-01T${normalized}`,
+        `1970-01-01 ${normalized}`,
+        `1970-01-01T${normalized.toUpperCase()}`,
+        `1970-01-01 ${normalized.toUpperCase()}`
+      ];
+
+      for (const candidate of candidates) {
+        const parsed = new Date(candidate);
+        if (!Number.isNaN(parsed.getTime())) return parsed;
+      }
+
+      return null;
+    };
+
+    const parsed = parseToDate(value);
+    if (!parsed) return null;
+
+    let angularFormat = normalizedFormat;
+    if (angularFormat === 'hh:mm A') angularFormat = 'hh:mm a';
+    if (angularFormat === 'hh:mm:ss A') angularFormat = 'hh:mm:ss a';
+
+    const formatted = this.datePipe.transform(parsed, angularFormat);
+    if (!formatted) return null;
+
+    if (angularFormat.includes('a')) {
+      return formatted.replace(/\bam\b/gi, 'AM').replace(/\bpm\b/gi, 'PM');
     }
 
-    if (!this.isEmptyGridValue(raw)) return String(raw);
+    return formatted;
+  }
+
+  private maskWithConfiguredPipe(value: string, format: string): string | null {
+    const safeValue = String(value ?? '');
+    const safeFormat = String(format ?? '').trim();
+    if (!safeFormat) return null;
+
+    if (safeFormat === '*') return '*'.repeat(safeValue.length);
+    if (safeFormat === '#') return '#'.repeat(safeValue.length);
+
+    const parts = safeFormat.split('-').map((p) => p.trim());
+
+    if (safeFormat.includes('@')) {
+      const [user = '', domain = ''] = safeValue.split('@');
+      if (!domain) return safeValue;
+      const start = Number(parts[0]);
+      const end = Number(parts[2]);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) return safeValue;
+      const left = user.substring(0, Math.max(0, start));
+      const right = end > 0 ? user.substring(Math.max(0, user.length - end)) : '';
+      return `${left}***${right}@${domain}`;
+    }
+
+    if (safeFormat.includes('*')) {
+      const start = Number(parts[0]);
+      const end = Number(parts[2]);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) return safeValue;
+      const left = safeValue.substring(0, Math.max(0, start));
+      const right = end > 0 ? safeValue.substring(Math.max(0, safeValue.length - end)) : '';
+      return `${left}***${right}`;
+    }
+
+    return null;
+  }
+
+  private formatValueUsingGridPipe(value: any, columnName: string): string {
+    const pipeFormat = this.getConfiguredGridPipe(columnName);
+    if (!pipeFormat) return String(value);
+
+    const rawText = String(value ?? '');
+    const trimmed = rawText.trim();
+    if (!trimmed) return rawText;
+
+    if (trimmed.includes(',') && !pipeFormat.includes('@') && pipeFormat !== '*' && pipeFormat !== '#') {
+      const parts = trimmed.split(',').map((p) => p.trim()).filter((p) => !!p);
+      if (parts.length > 1) {
+        return parts.map((part) => this.formatValueUsingGridPipe(part, columnName)).join(', ');
+      }
+    }
+
+    const isLikelyDateFormat = /y/i.test(pipeFormat);
+    const isLikelyTimeFormat = /h|H/.test(pipeFormat) && /m/.test(pipeFormat);
+
+    if (isLikelyDateFormat) {
+      const date = new Date(value);
+      if (!Number.isNaN(date.getTime())) {
+        const formatted = this.datePipe.transform(date, pipeFormat);
+        if (formatted) return formatted;
+      }
+    }
+
+    if (isLikelyTimeFormat) {
+      const timeFormatted = this.formatTimeWithPattern(value, pipeFormat);
+      if (timeFormatted) return timeFormatted;
+    }
+
+    const masked = this.maskWithConfiguredPipe(trimmed, pipeFormat);
+    if (masked !== null) return masked;
+
+    return rawText;
+  }
+
+  getGridDefaultCellDisplayValue(row: any, columnName: string): string {
+    const raw = row?.[columnName];
+    const colKey = String(columnName || '').toLowerCase();
+    if (this.isCurrencyColumn(columnName)) {
+      const formatted = this.formatCurrencyCellValue(raw, columnName);
+      if (formatted !== '-') return formatted;
+    }
+
+    if (!this.isEmptyGridValue(raw)) {
+      if (this.nestedTextOverflowColumns.has(colKey)) {
+        const rawPreview = this.getRawColumnPreview(row, columnName);
+        const previewValue = rawPreview || String(raw);
+        return this.formatValueUsingGridPipe(previewValue, columnName);
+      }
+      return this.formatValueUsingGridPipe(raw, columnName);
+    }
 
     const repeaterValue = this.resolveRepeaterGridValue(row, columnName);
     if (this.isCurrencyColumn(columnName)) {
-      return this.isEmptyGridValue(repeaterValue) ? '—' : this.formatCurrencyCellValue(repeaterValue, columnName);
+      return this.isEmptyGridValue(repeaterValue) ? '-' : this.formatCurrencyCellValue(repeaterValue, columnName);
     }
-    return this.isEmptyGridValue(repeaterValue) ? '—' : repeaterValue;
+    return this.isEmptyGridValue(repeaterValue) ? '-' : this.formatValueUsingGridPipe(repeaterValue, columnName);
   }
 
   async openRepeaterDataFromGrid(row: any, columnName: string, event?: MouseEvent): Promise<void> {
@@ -1754,6 +2579,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     const orderedValues: string[] = [];
     if (nested) {
       this.collectRepeaterFieldValuesOrdered(nested, columnName, orderedValues);
+    }
+
+    if (!orderedValues.length) {
+      orderedValues.push(...this.getCommaSeparatedValues(row?.[columnName]));
     }
 
     this.repeaterPreviewColumn = columnName;
@@ -1790,7 +2619,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.loadUploadedDocumentList();
   }
 
-  private loadUploadedDocumentList(): void {
+  private loadUploadedDocumentList(showEmptyMessage = true): void {
     if (!this.selectedDocumentRecordId || !this.selectedDocumentColumn) {
       this.uploadedDocumentList = [];
       return;
@@ -1804,9 +2633,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
     this.http.get<any>(url, { headers }).subscribe({
       next: (data: any) => {
-        const apiData = data?.apidata;
+        const apiData = data?.apiData;
         this.uploadedDocumentList = Array.isArray(apiData) ? apiData : [];
-        if (!this.uploadedDocumentList.length) {
+        if (showEmptyMessage && !this.uploadedDocumentList.length) {
           this.toastr.showInfo('No uploaded documents found for this field.');
         }
         this.isDocumentsLoading = false;
@@ -2116,6 +2945,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
     if (!doc) return;
     const documentRecordId = this.getDocumentValue(doc, 'recordId', 'RecordId');
+    this.isDeletingDocument = true;
     const headers = this.authService.getJwtToken();
     const url = `${this.envService.siteUrl}/api/FileUpload/DeleteDataByRecordId/${encodeURIComponent(String(documentRecordId))}/${encodeURIComponent(this.formCode)}`;
 
@@ -2123,16 +2953,24 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       next: (response: any) => {
         const status = String(response?.resultStatus || response?.ResultStatus || '').toLowerCase();
         if (!status || status.includes('success')) {
-          this.uploadedDocumentList = this.uploadedDocumentList.filter(
-            item => this.getDocumentValue(item, 'recordId', 'RecordId') !== documentRecordId
+          const deletedRecordId = String(documentRecordId).trim().toLowerCase();
+          this.uploadedDocumentList = this.uploadedDocumentList.filter(item =>
+            String(this.getDocumentValue(item, 'recordId', 'RecordId') ?? '').trim().toLowerCase() !== deletedRecordId
           );
+          this.closeDocumentPreview();
+          this.loadUploadedDocumentList(false);
           this.toastr.showSuccess(response?.resultMessage || 'Document deleted successfully.');
+          this.cdr.detectChanges();
         } else {
           this.toastr.showError(response?.resultMessage || 'Failed to delete document.');
         }
+        this.isDeletingDocument = false;
+        this.cdr.detectChanges();
       },
       error: (err) => {
         console.error('Error deleting document:', err);
+        this.isDeletingDocument = false;
+        this.cdr.detectChanges();
         this.toastr.showError('Failed to delete document.');
       }
     });
@@ -2183,9 +3021,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return this.formDesignCSS?.saveButtonCaption || 'Save';
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Search & filter
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   onSearch() {
     const q = this.searchQuery.toLowerCase().trim();
     if (!q) {
@@ -2203,9 +3041,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     await this.loadGridData();
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // AI Grid Assistant
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
 
   /** Returns the flat list of fields for AI context */
   get aiGridSchema(): { fieldName: string; label: string; type: string }[] {
@@ -2307,19 +3145,23 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return null;
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Selection
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   toggleSelectAll() {
     this.selectAll = !this.selectAll;
     this.tableData.forEach(r => (r._selected = this.selectAll));
     this.filteredData.forEach(r => (r._selected = this.selectAll));
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Action menu
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   toggleMenu(row: any, event: MouseEvent) {
+    if (!this.canShowActionMenuPermission) {
+      return;
+    }
+
     event.stopPropagation();
     const id = row[this.recordIdKey];
     this.activeMenuRowId = this.activeMenuRowId === id ? null : id;
@@ -2364,9 +3206,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.closeMenu();
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Modal: Add
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   openAddModal() {
     if (!this.canInsertPermission) {
       this.denyOperation('You do not have permission to add records.');
@@ -2404,9 +3246,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     window.open(this.qrCodeUrl, '_blank', 'noopener');
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Modal: View Record (read-only)
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   async openViewRecord(row: any) {
     this.viewRecordId = row[this.recordIdKey];
     this.viewRecordData = null;
@@ -2444,9 +3286,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.viewFileLinksData = {};
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Modal: Edit
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   editRecord(row: any, aiOverrideValues?: Record<string, any>) {
     if (!this.canUpdatePermission) {
       this.denyOperation('You do not have permission to update records.');
@@ -2487,9 +3329,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     });
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Modal: Copy
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   copyRecord(row: any) {
     if (!this.canInsertPermission) {
       this.denyOperation('You do not have permission to add records.');
@@ -2525,9 +3367,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     });
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Fetch single record from API
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   fetchRecord(recordId: any): Promise<any> {
     return new Promise((resolve, reject) => {
       const payload = {
@@ -2582,9 +3424,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     });
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Patch form with record data
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   patchFormValues(data: any) {
     if (!this.form || !data) return;
     const patch = this.buildPatchObject(this.schema, data);
@@ -2655,10 +3497,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         const key = field.name || field.id;
         if (key) {
           if (data[key] && typeof data[key] === 'object') {
-            // Stored as a JSON object (legacy path) — recurse into it
+            // Stored as a JSON object (legacy path) - recurse into it
             patch[key] = this.buildPatchObject({ fields: field.fields }, data[key]);
           } else {
-            // Stored flat (fields were flattened on save) — look up child values
+            // Stored flat (fields were flattened on save) - look up child values
             // from the same flat data object
             const nestedPatch = this.buildPatchObject({ fields: field.fields }, data);
             if (Object.keys(nestedPatch).length > 0) {
@@ -2683,7 +3525,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         return;
       }
 
-      // Expand multiselect array → individual boolean controls
+      // Expand multiselect array  individual boolean controls
       if (field.type === 'multiselect' && field.optionItems?.length) {
         const storedValue = data[field.name];
         const selectedArray: string[] = Array.isArray(storedValue)
@@ -2734,10 +3576,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     if (this.schema) this.initForm();
   }
 
-  // ──────────────────────────────────────────────────────────────
-  // Collapse multiselect boolean controls → selected-values array
-  // e.g. fieldName_val1: true, fieldName_val2: false  →  fieldName: ["val1"]
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
+  // Collapse multiselect boolean controls  selected-values array
+  // e.g. fieldName_val1: true, fieldName_val2: false    fieldName: ["val1"]
+  //                                                               
   collectMultiSelectValues(section: any, data: any) {
     section.fields?.forEach((field: any) => {
       if (field.type === 'multiselect' && field.optionItems?.length) {
@@ -2778,7 +3620,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     for (const key of Object.keys(data)) {
       const value = data[key];
       if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
-        // Nested object from a section FormGroup — merge its leaf values upward
+        // Nested object from a section FormGroup - merge its leaf values upward
         Object.assign(result, this.flattenFormData(value));
       } else {
         result[key] = value;
@@ -2790,16 +3632,172 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   collectFormData(): any {
     const data = JSON.parse(JSON.stringify(this.form.value));
     this.collectMultiSelectValues(this.schema, data);
-    // Strip _guid sub-controls — these are frontend-only helpers and have no DB column
+    // Strip _guid sub-controls - these are frontend-only helpers and have no DB column
     Object.keys(data).forEach(key => {
       if (key.endsWith('_guid')) delete data[key];
     });
     return data;
   }
 
-  // ──────────────────────────────────────────────────────────────
+  private normalizeBooleanLikeValue(value: any): boolean | null {
+    if (value === null || value === undefined) return null;
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') {
+      if (value === 1) return true;
+      if (value === 0) return false;
+    }
+    const text = String(value).trim().toLowerCase();
+    if (!text) return null;
+    if (['true', 'yes', '1', 'on'].includes(text)) return true;
+    if (['false', 'no', '0', 'off'].includes(text)) return false;
+    return null;
+  }
+
+  private getTypedNestedValue(field: any, values: any[]): any {
+    const normalizedType = this.normalizeControlType(field?.type);
+    const scalarValues = values.filter(v => v !== null && v !== undefined && typeof v !== 'object');
+
+    if (!scalarValues.length) {
+      return null;
+    }
+
+    if (['number', 'currency', 'range', 'slider'].includes(normalizedType)) {
+      const nums = scalarValues
+        .map((value) => Number(value))
+        .filter((num) => Number.isFinite(num));
+      return nums.length ? Math.max(...nums) : null;
+    }
+
+    if (normalizedType === 'date') {
+      const timestamps = scalarValues
+        .map((value) => new Date(value))
+        .map((date) => date.getTime())
+        .filter((ts) => Number.isFinite(ts));
+      if (!timestamps.length) return null;
+      return this.datePipe.transform(new Date(Math.max(...timestamps)), 'yyyy-MM-dd') || null;
+    }
+
+    if (normalizedType === 'datetime') {
+      const timestamps = scalarValues
+        .map((value) => new Date(value))
+        .map((date) => date.getTime())
+        .filter((ts) => Number.isFinite(ts));
+      if (!timestamps.length) return null;
+      return this.datePipe.transform(new Date(Math.max(...timestamps)), 'yyyy-MM-dd HH:mm:ss') || null;
+    }
+
+    if (normalizedType === 'time') {
+      const parseTimeToSeconds = (value: any): number | null => {
+        const text = String(value ?? '').trim();
+        const match = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+        if (match) {
+          const h = Number(match[1]);
+          const m = Number(match[2]);
+          const s = Number(match[3] ?? '0');
+          if (h >= 0 && h <= 23 && m >= 0 && m <= 59 && s >= 0 && s <= 59) {
+            return h * 3600 + m * 60 + s;
+          }
+        }
+
+        const date = new Date(value);
+        if (!Number.isNaN(date.getTime())) {
+          return date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds();
+        }
+
+        return null;
+      };
+
+      const formatSeconds = (seconds: number): string => {
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = seconds % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      };
+
+      const parsedSeconds = scalarValues
+        .map((value) => parseTimeToSeconds(value))
+        .filter((v): v is number => v !== null);
+
+      if (!parsedSeconds.length) return null;
+      return formatSeconds(Math.max(...parsedSeconds));
+    }
+
+    if (normalizedType === 'checkbox' || normalizedType === 'toggle') {
+      const parsedBooleanValues = scalarValues
+        .map((value) => this.normalizeBooleanLikeValue(value))
+        .filter((value): value is boolean => value !== null);
+
+      if (!parsedBooleanValues.length) return null;
+      return parsedBooleanValues.some((v) => v === true);
+    }
+
+    const cleaned = scalarValues
+      .map(v => String(v).trim())
+      .filter(v => !this.isEmptyGridValue(v));
+
+    if (!cleaned.length) return null;
+    const uniqueValues = Array.from(new Set(cleaned));
+    return uniqueValues.join(', ');
+  }
+
+  private collectNestedTypedValues(section: any, source: any, out: Record<string, any>): void {
+    if (!section || !source || typeof source !== 'object') return;
+
+    section.fields?.forEach((field: any) => {
+      const fieldKey = field?.name || field?.id;
+      if (!fieldKey) return;
+
+      const normalizedType = this.normalizeControlType(field?.type);
+
+      if (normalizedType === 'section' && field?.fields?.length) {
+        const nestedSource = source[fieldKey] && typeof source[fieldKey] === 'object'
+          ? source[fieldKey]
+          : source;
+        this.collectNestedTypedValues({ fields: field.fields }, nestedSource, out);
+        return;
+      }
+
+      if ((normalizedType === 'repeater' || normalizedType === 'repeatable-section') && field?.fields?.length) {
+        const rows = Array.isArray(source[fieldKey]) ? source[fieldKey] : [];
+        if (!rows.length) return;
+
+        field.fields.forEach((childField: any) => {
+          const childKey = childField?.name || childField?.id;
+          if (!childKey) return;
+
+          const childType = this.normalizeControlType(childField?.type);
+          if (childType === 'section' || childType === 'repeater' || childType === 'repeatable-section') {
+            rows.forEach((row: any) => {
+              if (row && typeof row === 'object') {
+                this.collectNestedTypedValues({ fields: [childField] }, row, out);
+              }
+            });
+            return;
+          }
+
+          const childValues = rows
+            .map((row: any) => (row && typeof row === 'object' ? this.getValueForColumnFromNode(row, childKey) : undefined))
+            .filter((value: any) => value !== undefined);
+
+          const typedValue = this.getTypedNestedValue(childField, childValues);
+          if (typedValue !== undefined) {
+            out[childKey] = typedValue;
+          }
+        });
+      }
+    });
+
+    section.children?.forEach((child: any) => {
+      const childSource = child?.id && source[child.id] && typeof source[child.id] === 'object'
+        ? source[child.id]
+        : source;
+      this.collectNestedTypedValues(child, childSource, out);
+    });
+  }
+
+  //                                                               
   // Multiselect / CheckBoxList helpers
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
 
   /** Recursively collect all fields whose type === 'multiselect' from the schema. */
   getMultiselectFields(section: any): any[] {
@@ -2902,9 +3900,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     }
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // AI: Suggest values for empty form fields
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   async aiSuggestValues(): Promise<void> {
     if (!this.form || !this.schema) return;
     this.isAISuggesting = true;
@@ -2952,9 +3950,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return sections.flatMap((s: any) => s.fields ?? []);
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Form submit (insert / update)
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   async submitForm() {
     if (this.modalMode === 'edit' && !this.canUpdatePermission) {
       this.denyOperation('You do not have permission to update records.');
@@ -2972,17 +3970,26 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
     const formData = this.collectFormData();
 
-    // Flatten nested section objects into a single-level key→value map so that
+    // Flatten nested section objects into a single-level keyvalue map so that
     // child fields (e.g. customersection.customername) are sent as individual
     // entries ({ key: "customername", value: "..." }) to the backend INSERT/UPDATE.
     const flatData = this.flattenFormData(formData);
 
-    // Exclude multiselect fields from the main INSERT/UPDATE JSON — they are
+    // Fill DB column payload for nested/repeater fields with type-safe scalar values.
+    const nestedTypedValues: Record<string, any> = {};
+    this.collectNestedTypedValues(this.schema, formData, nestedTypedValues);
+    Object.assign(flatData, nestedTypedValues);
+
+    // Exclude multiselect fields from the main INSERT/UPDATE JSON - they are
     // saved to livegen.check_box_list_data via InsertCheckBoxList separately.
     const multiselectFields = this.getMultiselectFields(this.schema);
     const multiselectFieldNames = new Set(multiselectFields.map((f: any) => f.name));
     const insertJson = Object.keys(flatData)
       .filter(key => !multiselectFieldNames.has(key))
+      .filter(key => {
+        const value = flatData[key];
+        return value === null || value === undefined || typeof value !== 'object';
+      })
       .map(key => ({ key, value: flatData[key] }));
     const jsonDataString = JSON.stringify(insertJson);
 
@@ -3039,9 +4046,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     }
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Delete
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   confirmDelete(row: any) {
     if (!this.canDeletePermission) {
       this.denyOperation('You do not have permission to delete records.');
@@ -3100,10 +4107,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.deleteRecordId = null;
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Action menu operations
-  // ──────────────────────────────────────────────────────────────
-  // ── Unified Operation Popup methods ──────────────────────────
+  //                                                               
+  //    Unified Operation Popup methods                           
   private _resetPopupFlags() {
     this.shareButton = false;
     this.qrCodeButton = false;
@@ -3135,7 +4142,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     }
   }
 
-  private openShareLikePopup(row: any, useQrAction: boolean, title: string) {
+  private async openShareLikePopup(row: any, useQrAction: boolean, title: string): Promise<void> {
     this._resetPopupFlags();
     this.shareButton = !useQrAction;
     this.qrCodeButton = useQrAction;
@@ -3148,7 +4155,34 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.sharePopupActiveTab = 'details';
     this.isReportFormVisible = true;
     this.closeMenu();
-    this.loadPopupFileLinks(row);
+
+    this.isProcessing = true;
+    this.exportProgressMessage = 'Loading record details, please wait...';
+    try {
+      const [record, fileLinksMap] = await Promise.all([
+        this.fetchRecord(row[this.recordIdKey]),
+        this.fetchFileLinksMap([row])
+      ]);
+
+      const hydratedRecord = record || row;
+      this.shareRow = hydratedRecord;
+      this.qrRecordData = hydratedRecord;
+
+      this.viewRecordId = row[this.recordIdKey];
+      const prefix = `${this.viewRecordId}__`;
+      const newMap: typeof this.viewFileLinksData = {};
+      fileLinksMap.forEach((files, key) => {
+        const colName = key.startsWith(prefix) ? key.slice(prefix.length) : key;
+        newMap[colName] = files;
+      });
+      this.viewFileLinksData = newMap;
+    } catch {
+      this.loadPopupFileLinks(row);
+    } finally {
+      this.isProcessing = false;
+      this.exportProgressMessage = '';
+      this.cdr.detectChanges();
+    }
   }
 
   private loadPopupFileLinks(row: any) {
@@ -3254,7 +4288,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     const matrixCols = Object.keys(row).filter(k => !k.startsWith('_') && this.isMatrixColumn(k));
     const signatureCols = Object.keys(row).filter(k => !k.startsWith('_') && this.isSignatureColumn(k));
 
-    // ── Normalised type → human-readable label ──────────────────
+    //    Normalised type  human-readable label                   
     const readableControlType = (type: string): string => {
       const map: Record<string, string> = {
         'file':                              'File Upload',
@@ -3267,7 +4301,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       return map[type] || type;
     };
 
-    // ── Section heading style helper ───────────────────────────
+    //    Section heading style helper                            
     // Shows: FIELD LABEL (bold, upper) + control type tag (small, muted, readable)
     const sectionHeading = (fieldLabel: string, controlType: string) => {
       const readable = controlType ? readableControlType(controlType) : '';
@@ -3282,7 +4316,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
        </td></tr>`;
     };
 
-    // ── Regular field rows ──────────────────────────────────────
+    //    Regular field rows                                       
     const fieldRows = regularEntries.map(([k, v], i) => {
       const bg = i % 2 === 0 ? '#ffffff' : '#f0f4ff';
       const display = this.getEmailFieldDisplayHtml(k, v);
@@ -3292,7 +4326,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       </tr>`;
     }).join('');
 
-    // ── Document sections ───────────────────────────────────────
+    //    Document sections                                        
     const docSectionHtmlParts: string[] = [];
 
     if (fileUploadCols.length > 0) {
@@ -3317,7 +4351,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
           const res: any = await firstValueFrom(this.http.get<any>(url, { headers }));
 
           // Normalise keys to camelCase and filter to this column
-          const allFiles: any[] = Array.isArray(res?.apidata) ? res.apidata : [];
+          const allFiles: any[] = Array.isArray(res?.apiData) ? res.apiData : [];
           const files = allFiles
             .map((f: any) => {
               const obj: any = {};
@@ -3328,7 +4362,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
           if (!files.length) continue;
 
-          // Table header — only schema-appropriate columns
+          // Table header - only schema-appropriate columns
           let thHtml = `<th style="padding:8px 12px;background:#1e3a5f;color:#ffffff;font-size:11px;font-weight:700;text-align:left;letter-spacing:0.5px;text-transform:uppercase">File Name</th>`;
           if (showExpiry)  thHtml += `<th style="padding:8px 12px;background:#1e3a5f;color:#ffffff;font-size:11px;font-weight:700;text-align:left;letter-spacing:0.5px;text-transform:uppercase;white-space:nowrap">Expiration Period</th>`;
           if (showComment) thHtml += `<th style="padding:8px 12px;background:#1e3a5f;color:#ffffff;font-size:11px;font-weight:700;text-align:left;letter-spacing:0.5px;text-transform:uppercase">File Comment</th>`;
@@ -3353,19 +4387,19 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
             if (showExpiry) {
               const expiryCell = (fromStr || toStr)
                 ? `<span style="font-size:12px;color:#374151;white-space:nowrap">
-                     <span style="display:inline-block;background:#dbeafe;color:#1d4ed8;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700">From</span>&nbsp;${fromStr || '—'}
-                     &nbsp;<span style="display:inline-block;background:#fee2e2;color:#b91c1c;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700">To</span>&nbsp;${toStr || '—'}
+                     <span style="display:inline-block;background:#dbeafe;color:#1d4ed8;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700">From</span>&nbsp;${fromStr || '-'}
+                     &nbsp;<span style="display:inline-block;background:#fee2e2;color:#b91c1c;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700">To</span>&nbsp;${toStr || '-'}
                    </span>`
-                : `<span style="color:#9ca3af;font-size:12px">—</span>`;
+                : `<span style="color:#9ca3af;font-size:12px">-</span>`;
               rowHtml += `<td style="padding:9px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top;background:${bg}">${expiryCell}</td>`;
             }
 
             if (showComment) {
-              rowHtml += `<td style="padding:9px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:12px;color:#374151;background:${bg}">${comment || '<span style="color:#9ca3af">—</span>'}</td>`;
+              rowHtml += `<td style="padding:9px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:12px;color:#374151;background:${bg}">${comment || '<span style="color:#9ca3af">-</span>'}</td>`;
             }
 
             if (showRemark) {
-              rowHtml += `<td style="padding:9px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:12px;color:#374151;background:${bg}">${remark || '<span style="color:#9ca3af">—</span>'}</td>`;
+              rowHtml += `<td style="padding:9px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:12px;color:#374151;background:${bg}">${remark || '<span style="color:#9ca3af">-</span>'}</td>`;
             }
 
             return `<tr>${rowHtml}</tr>`;
@@ -3394,7 +4428,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       const raw = String(row[col] ?? '');
       const matrixHtml = raw.trim()
         ? this.matrixJsonToHtmlTable(raw)
-        : '<span style="color:#9ca3af">—</span>';
+        : '<span style="color:#9ca3af">-</span>';
 
       return `
         ${sectionHeading(label, 'matrix')}
@@ -3495,13 +4529,13 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
   private getEmailFieldDisplayHtml(columnName: string, value: any): string {
     if (value === null || value === undefined || String(value).trim() === '') {
-      return '<span style="color:#9ca3af">—</span>';
+      return '<span style="color:#9ca3af">-</span>';
     }
 
     if (this.isOptionLabelColumn(columnName)) {
       const resolved = this.getOptionDisplayText(columnName, value);
-      if (resolved === '—' || String(resolved).trim() === '') {
-        return '<span style="color:#9ca3af">—</span>';
+      if (resolved === '-' || String(resolved).trim() === '') {
+        return '<span style="color:#9ca3af">-</span>';
       }
       return this.escapeHtml(String(resolved));
     }
@@ -3599,9 +4633,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(this.qrCodeUrl)}`;
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Export helpers
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
 
   private _exportRow: any = null;
   private _exportFileLinksMap = new Map<string, { name: string; link: string }[]>();
@@ -3627,7 +4661,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         const url = `${this.envService.siteUrl}/api/FileUpload/GetUploadedFileListUsingRecordIdAndColumnName/${encodeURIComponent(this.formCode)}/${encodeURIComponent(formName)}/${encodeURIComponent(String(rowRecordId))}/${encodeURIComponent(col)}`;
         promises.push(
           firstValueFrom(this.http.get<any>(url, { headers })).then(res => {
-            const files = (res?.apidata || []).map((f: any) => ({
+            const files = (res?.apiData || []).map((f: any) => ({
               name: this.getDocumentName(f),
               link: this.getDocumentDownloadLink(f),
               fromDate:    String(f.fromDate    ?? f.FromDate    ?? ''),
@@ -3644,9 +4678,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return map;
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Matrix rendering helpers
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
 
   private escapeHtml(value: string): string {
     return String(value ?? '')
@@ -3659,7 +4693,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
   private signatureValueToHtml(value: string): string {
     const v = String(value ?? '').trim();
-    if (!v) return '<span style="color:#9ca3af">—</span>';
+    if (!v) return '<span style="color:#9ca3af">-</span>';
 
     const isDataImage = /^data:image\/[a-zA-Z0-9.+-]+;base64,/.test(v);
     const isImageUrl = /^https?:\/\/.+\.(png|jpe?g|gif|webp|svg)(\?.*)?$/i.test(v);
@@ -3763,8 +4797,8 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
       const extras: string[] = [];
       if (showExpiry) {
-        const from = f.fromDate ? new Date(f.fromDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-        const to   = f.toDate   ? new Date(f.toDate).toLocaleDateString('en-GB',   { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+        const from = f.fromDate ? new Date(f.fromDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+        const to   = f.toDate   ? new Date(f.toDate).toLocaleDateString('en-GB',   { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
         extras.push(`<span style="font-size:11px;color:#555"><b>From:</b> ${from} &nbsp; <b>To:</b> ${to}</span>`);
       }
       if (showComment && f.fileComment.trim()) {
@@ -3800,8 +4834,8 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return files.map(f => {
       const parts: string[] = [f.name];
       if (showExpiry) {
-        const from = f.fromDate ? new Date(f.fromDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
-        const to   = f.toDate   ? new Date(f.toDate).toLocaleDateString('en-GB',   { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+        const from = f.fromDate ? new Date(f.fromDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+        const to   = f.toDate   ? new Date(f.toDate).toLocaleDateString('en-GB',   { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
         parts.push(`From: ${from} | To: ${to}`);
       }
       if (showComment && f.fileComment.trim()) parts.push(`Comment: ${f.fileComment}`);
@@ -3862,7 +4896,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     if (!data.length) { this.toastr.showWarning('No data to export.'); return; }
     const map = fileLinksMap || new Map();
     const cols = this.visibleColumns;
-    const rows = [cols.join(',')];
+    const headers = cols
+      .map(column => `"${this.getColumnLabel(column).replace(/"/g, '""')}"`)
+      .join(',');
+    const rows = [headers];
     data.forEach(r => rows.push(cols.map(c => `"${this.resolveFileLinksTextWithDetails(map, r, c).replace(/"/g, '""')}"`).join(',')));
     this.downloadFile(rows.join('\r\n'), `${this.formTitle || 'export'}.csv`, 'text/csv');
   }
@@ -3887,7 +4924,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     let html = `<html xmlns:o='urn:schemas-microsoft-com:office:office'><head><meta charset='utf-8'></head><body>`;
     html += `<h2>${this.formTitle}</h2>`;
 
-    // ── Main record table (non-matrix columns only) ───────────────────────────
+    //    Main record table (non-matrix columns only)                            
     html += `<table border="1" style="border-collapse:collapse;width:100%">`;
     html += `<tr>${nonMatrixCols.map(c => `<th style="background:#111827;color:#fff;padding:6px">${this.getColumnLabel(c)}</th>`).join('')}</tr>`;
     data.forEach(r => {
@@ -3895,7 +4932,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     });
     html += `</table>`;
 
-    // ── Separate matrix tables (one per matrix column, per record) ────────────
+    //    Separate matrix tables (one per matrix column, per record)             
     if (matrixCols.length) {
       data.forEach(r => {
         matrixCols.forEach(c => {
@@ -3942,7 +4979,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.isExportingImage = true;
     this.exportProgressMessage = 'Exporting to image, please wait...';
 
-    // API accepts a single record — loop if multiple rows selected
+    // API accepts a single record - loop if multiple rows selected
     const headers = this.authService.getJwtToken();
     const url = `${this.envService.siteUrl}/api/Report/ExportToImage`;
 
@@ -4001,6 +5038,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.jobInformation = '';
     this.jobNote = '';
     this.sendMobileJobUsingEmail = '';
+    this.mobileJobProjectName = this.resolveLockFieldValueForRow(row);
+    const defaultStartDate = this.datePipe.transform(new Date(), 'yyyy-MM-dd') || '';
+    this.mobileJobStartDate = defaultStartDate;
+    this.mobileJobEndDate = this.addDaysToDateString(defaultStartDate, 7);
     this.isReportFormVisible = true;
     this.closeMenu();
   }
@@ -4230,6 +5271,27 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (!this.mobileJobStartDate || !this.mobileJobEndDate) {
+      this.toastr.showError('Please select both start date and end date.');
+      return;
+    }
+
+    if (!this.mobileJobProjectName.trim()) {
+      this.toastr.showError('Project name is required.');
+      return;
+    }
+
+    const startDate = new Date(this.mobileJobStartDate);
+    const endDate = new Date(this.mobileJobEndDate);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      this.toastr.showError('Please select valid start and end dates.');
+      return;
+    }
+    if (endDate < startDate) {
+      this.toastr.showError('End date cannot be earlier than start date.');
+      return;
+    }
+
     const row = this._activeMobileRow;
     const recordId = this.getRowRecordId(row);
     if (!recordId) {
@@ -4237,10 +5299,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const jobDate = this.resolveMobileJobDate(row);
-
     const body = {
       FormName: this.dataSaveTableName || this.formCode,
+      ProjectName: this.mobileJobProjectName.trim(),
       FormCode: this.formCode,
       RecordId: recordId,
       JobInformation: this.jobInformation,
@@ -4248,8 +5309,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       JobLink: this.qrCodeUrl,
       JobAssignedUser: this.sendMobileJobUsingEmail,
       CreatedBy: localStorage.getItem('userEmail') || '',
-      FromDate: jobDate,
-      ToDate: jobDate
+      FromDate: this.mobileJobStartDate,
+      ToDate: this.mobileJobEndDate,
+      JobSubmissionStartDate: this.mobileJobStartDate,
+      JobSubmissionEndDate: this.mobileJobEndDate
     };
 
     return new Promise<void>((resolve, reject) => {
@@ -4299,6 +5362,55 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return fallback || '';
   }
 
+  private addDaysToDateString(baseDate: string, days: number): string {
+    const parsed = new Date(baseDate);
+    if (Number.isNaN(parsed.getTime())) {
+      return this.datePipe.transform(new Date(), 'yyyy-MM-dd') || '';
+    }
+    parsed.setDate(parsed.getDate() + days);
+    return this.datePipe.transform(parsed, 'yyyy-MM-dd') || '';
+  }
+
+  onMobileJobStartDateChange(): void {
+    if (!this.mobileJobStartDate) return;
+    this.mobileJobEndDate = this.addDaysToDateString(this.mobileJobStartDate, 7);
+  }
+
+  private resolveLockFieldValueForRow(row: any): string {
+    const lockFieldName = this.findFirstLockFieldName(this.schema);
+    if (!lockFieldName) return '';
+
+    const value = this.getRecordValueCaseInsensitive(row, lockFieldName);
+    return value === null || value === undefined ? '' : String(value).trim();
+  }
+
+  private findFirstLockFieldName(section: any): string {
+    if (!section || typeof section !== 'object') return '';
+
+    const fields = Array.isArray(section.fields) ? section.fields : [];
+    for (const field of fields) {
+      const isLocked = Boolean(field?.fieldLock ?? field?.fieldlock ?? field?.FieldLock ?? field?.isLocked ?? field?.islocked);
+      if (isLocked) {
+        const key = String(field?.name ?? field?.id ?? '').trim();
+        if (key) return key;
+      }
+
+      const normalizedType = this.normalizeControlType(field?.type);
+      if ((normalizedType === 'section' || normalizedType === 'repeater' || normalizedType === 'repeatable-section') && field?.fields?.length) {
+        const nested = this.findFirstLockFieldName({ fields: field.fields });
+        if (nested) return nested;
+      }
+    }
+
+    const children = Array.isArray(section.children) ? section.children : [];
+    for (const child of children) {
+      const childLock = this.findFirstLockFieldName(child);
+      if (childLock) return childLock;
+    }
+
+    return '';
+  }
+
   copyQrLinkToClipboard() {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(this.qrCodeUrl).then(() => {
@@ -4309,9 +5421,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     }
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Delete Multiple Selected Rows
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   deleteSelectedRows() {
     if (!this.canDeletePermission) {
       this.denyOperation('You do not have permission to delete records.');
@@ -4345,7 +5457,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
     const total = rows.length;
     this.isProcessing = true;
-    this.deleteTotalCount = 0;   // no per-record loop — hide progress bar
+    this.deleteTotalCount = 0;   // no per-record loop - hide progress bar
     this.deleteProgressCount = 0;
     this.exportProgressMessage = `Deleting ${total} record(s), please wait...`;
 
@@ -4415,9 +5527,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     URL.revokeObjectURL(url);
   }
 
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   // Pagination
-  // ──────────────────────────────────────────────────────────────
+  //                                                               
   goToPage(page: number) {
     if (page >= 1 && page <= this.totalPages) {
       this.currentPage = page;

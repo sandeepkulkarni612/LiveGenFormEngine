@@ -269,12 +269,12 @@ If license becomes invalid between verification and submission:
 ## Testing Checklist
 
 ### License Code Verification
-- [ ] Valid license code → Form displays
-- [ ] Invalid license code → Error message shown
-- [ ] Expired license → "License expired" message
-- [ ] Empty license → "Please enter license code" message
-- [ ] Non-existent license → "License not found" message
-- [ ] Inactive user → "License inactive" message
+- [ ] Valid license code  Form displays
+- [ ] Invalid license code  Error message shown
+- [ ] Expired license  "License expired" message
+- [ ] Empty license  "Please enter license code" message
+- [ ] Non-existent license  "License not found" message
+- [ ] Inactive user  "License inactive" message
 
 ### Form Functionality
 - [ ] Form displays after verification
@@ -351,21 +351,21 @@ If license becomes invalid between verification and submission:
 
 ## Security Considerations
 
-✅ **License Validation Server-Side**
+ **License Validation Server-Side**
 - All validation happens on backend
 - License expiry checked
 - User active status verified
 
-✅ **No Sensitive Data in URL**
+ **No Sensitive Data in URL**
 - License code can be in URL but is validated each time
 - No password/token in QR code
 
-✅ **Public Endpoint Protected**
+ **Public Endpoint Protected**
 - Only returns email (safe)
 - License code validated before returning
 - Rate limiting recommended on production
 
-✅ **No License Code Persistence**
+ **No License Code Persistence**
 - License code not stored in browser
 - Only email stored in form payload
 - Each submission re-validates license

@@ -61,7 +61,7 @@ namespace LiveGenFormEngineServer.Controllers
 
                 if (prod)
                 {
-                    prodUrl = prodUrl.Replace("localhost:7257", "livegenformengine.com");
+                    prodUrl = prodUrl.Replace("localhost:7257", "livegentechnologies.com");
                 }
 
                 var apiResult = new
@@ -157,7 +157,7 @@ namespace LiveGenFormEngineServer.Controllers
             if (dataList == null || dataList.Count == 0)
             {
 
-                return Ok(new { apidata = 0 });
+                return Ok(new { apiData = 0 });
             }
 
             string[] selectedKeys = { "RecordId",  "RecordGuid", "FormName",  "FormCode",  "CreatedBy",   "CreatedAt",  "RecordIdForTableJoin",   "FileUploadColumnName",  "AzureFileName",
@@ -165,7 +165,7 @@ namespace LiveGenFormEngineServer.Controllers
 
             var updatedList = StringUtilityService.FilterJsonFields(dataList, selectedKeys);
 
-            var apiResult = new { apidata = updatedList };
+            var apiResult = new { apiData = updatedList };
 
             return Ok(apiResult);
 
@@ -180,7 +180,7 @@ namespace LiveGenFormEngineServer.Controllers
 
             if (dataList == null || dataList.Count == 0)
             {
-                return Ok(new { apidata = 0 });
+                return Ok(new { apiData = 0 });
             }
 
             // Add download link to each file's dictionary
@@ -200,7 +200,7 @@ namespace LiveGenFormEngineServer.Controllers
                 dataList[i]["DownloadLink"] = $"{fileLink}";
             }
 
-            var apiResult = new { apidata = dataList };
+            var apiResult = new { apiData = dataList };
 
             return Ok(apiResult);
         }
@@ -214,7 +214,7 @@ namespace LiveGenFormEngineServer.Controllers
 
             if (dataList == null || dataList.Count == 0)
             {
-                return Ok(new { apidata = 0 });
+                return Ok(new { apiData = 0 });
             }
 
             // Add download link to each file's dictionary
@@ -234,7 +234,7 @@ namespace LiveGenFormEngineServer.Controllers
                 dataList[i]["DownloadLink"] = $"{fileLink}";
             }
 
-            var apiResult = new { apidata = dataList };
+            var apiResult = new { apiData = dataList };
 
             return Ok(apiResult);
         }
@@ -409,10 +409,11 @@ namespace LiveGenFormEngineServer.Controllers
                 dataList[i]["DownloadLink"] = $"{fileLink}{dataList[i]["FileExtenssion"]?.ToString()}";
             }
 
-            //var apiResult = new { apidata = dataList };
+            //var apiResult = new { apiData = dataList };
 
             return Ok(dataList);
 
         }
     }
 }
+
