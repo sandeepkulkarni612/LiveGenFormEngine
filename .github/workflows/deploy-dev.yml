@@ -1,0 +1,80 @@
+name: LiveGen DEV Deployment
+
+on:
+  push:
+    branches:
+      - DEV
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: livegen-dev
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy DEV
+    runs-on: [self-hosted, linux, x64]
+
+    environment:
+      name: development
+      url: https://dev.livegentechnologies.com
+
+    env:
+      DEPLOY_PATH: /var/www/livegen-dev
+      API_SERVICE: livegen7251.service
+
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Display Deployment Information
+        run: |
+          echo "Environment: DEV"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
+          hostname
+
+      - name: Validate Build Tools
+        run: |
+          dotnet --version
+          node --version
+          npm --version
+
+      - name: Build and Publish
+        run: |
+          dotnet publish -c Release -o "$RUNNER_TEMP/livegen-dev-publish"
+
+      - name: Verify Publish Output
+        run: |
+          test -f "$RUNNER_TEMP/livegen-dev-publish/LiveGenFormEngineServer.dll" \
+            || {
+              echo "Expected API DLL was not found."
+              echo "Check the actual project and publish output."
+              exit 1
+            }
+
+      - name: Deploy DEV
+        run: |
+          sudo mkdir -p "$DEPLOY_PATH"
+          sudo cp -a "$RUNNER_TEMP/livegen-dev-publish/." "$DEPLOY_PATH/"
+          sudo chown -R www-data:www-data "$DEPLOY_PATH"
+
+      - name: Restart DEV API
+        run: |
+          sudo systemctl restart "$API_SERVICE"
+          sudo systemctl is-active "$API_SERVICE"
+
+      - name: Validate Nginx
+        run: |
+          sudo nginx -t
+          sudo systemctl reload nginx
+
+      - name: Deployment Summary
+        run: |
+          echo "DEV deployment completed."
+          echo "URL: https://dev.livegentechnologies.com"
+          echo "API service: $API_SERVICE"
+

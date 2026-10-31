@@ -1,0 +1,79 @@
+name: LiveGen UAT Deployment
+
+on:
+  push:
+    branches:
+      - UAT
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: livegen-uat
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy UAT
+    runs-on: [self-hosted, linux, x64]
+
+    environment:
+      name: uat
+      url: https://uat.livegentechnologies.com
+
+    env:
+      DEPLOY_PATH: /var/www/livegen-uat
+      API_SERVICE: livegen7255.service
+
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Display Deployment Information
+        run: |
+          echo "Environment: UAT"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
+          hostname
+
+      - name: Validate Build Tools
+        run: |
+          dotnet --version
+          node --version
+          npm --version
+
+      - name: Build and Publish
+        run: |
+          dotnet publish -c Release -o "$RUNNER_TEMP/livegen-uat-publish"
+
+      - name: Verify Publish Output
+        run: |
+          test -f "$RUNNER_TEMP/livegen-uat-publish/LiveGenFormEngineServer.dll" \
+            || {
+              echo "Expected API DLL was not found."
+              exit 1
+            }
+
+      - name: Deploy UAT
+        run: |
+          sudo mkdir -p "$DEPLOY_PATH"
+          sudo cp -a "$RUNNER_TEMP/livegen-uat-publish/." "$DEPLOY_PATH/"
+          sudo chown -R www-data:www-data "$DEPLOY_PATH"
+
+      - name: Restart UAT API
+        run: |
+          sudo systemctl restart "$API_SERVICE"
+          sudo systemctl is-active "$API_SERVICE"
+
+      - name: Validate Nginx
+        run: |
+          sudo nginx -t
+          sudo systemctl reload nginx
+
+      - name: Deployment Summary
+        run: |
+          echo "UAT deployment completed."
+          echo "URL: https://uat.livegentechnologies.com"
+          echo "API service: $API_SERVICE"
+

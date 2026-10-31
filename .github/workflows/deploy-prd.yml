@@ -1,0 +1,62 @@
+name: LiveGen PRODUCTION Deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: livegen-production
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Production Release
+    if: github.ref == 'refs/heads/main'
+
+    runs-on: [self-hosted, linux, x64]
+
+    environment:
+      name: production
+      url: https://livegentechnologies.com
+
+    steps:
+      - name: Checkout Production Source
+        uses: actions/checkout@v4
+
+      - name: Verify Production Branch
+        run: |
+          set -e
+
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            echo "ERROR: Production deployment requires main."
+            exit 1
+          fi
+
+          echo "Production release validation"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
+          hostname
+
+      - name: Validate Build Tools
+        run: |
+          dotnet --version
+          node --version
+          npm --version
+
+      - name: Build Production
+        run: |
+          dotnet publish -c Release -o "$RUNNER_TEMP/livegen-prd-publish"
+
+      - name: Verify Publish Output
+        run: |
+          test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
+
+      - name: Release Validation Summary
+        run: |
+          echo "Production build validation succeeded."
+          echo "No production files were changed."
+          echo "No production services were restarted."
+          echo "Commit: $GITHUB_SHA"
+
