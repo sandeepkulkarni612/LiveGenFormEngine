@@ -1,0 +1,51 @@
+@baseUrl = https://localhost:44383
+@token = replace-with-a-valid-bearer-token
+
+### Load the sample form catalog from livegen.sample_forms
+GET {{baseUrl}}/api/SampleForms
+Authorization: Bearer {{token}}
+Accept: application/json
+
+### Add a generated form to the sample form catalog
+POST {{baseUrl}}/api/SampleForms
+Authorization: Bearer {{token}}
+Content-Type: application/json
+Accept: application/json
+
+{
+  "name": "Vehicle Maintenance",
+  "description": "AI-generated vehicle maintenance form.",
+  "icon": "auto_awesome",
+  "schema": {
+    "fields": [
+      {
+        "name": "vehicleid",
+        "type": "text",
+        "label": "Vehicle ID",
+        "isRequired": true
+      },
+      {
+        "name": "serviceitems",
+        "type": "section",
+        "label": "Service Items",
+        "fields": [
+          {
+            "name": "servicecategory",
+            "type": "select",
+            "label": "Service Category",
+            "optionItems": [
+              { "text": "Oil and filters", "value": "oil-filters" },
+              { "text": "Brakes", "value": "brakes" }
+            ]
+          }
+
+        ]
+      }
+    ]
+  }
+}
+
+### Retrieve a sample form by its generated form code
+GET {{baseUrl}}/api/SampleForms/vehicle-maintenance-0123456789ab
+Authorization: Bearer {{token}}
+Accept: application/json

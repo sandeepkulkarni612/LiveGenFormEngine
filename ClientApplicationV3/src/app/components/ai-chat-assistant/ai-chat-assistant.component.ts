@@ -96,7 +96,7 @@ export class AIChatAssistantComponent implements AfterViewChecked, OnChanges {
       const result = await this.aiService.validateForm(this.formData, this.formTitle);
       this.validationResult = result;
       const reply = result.isValid
-        ? 'I reviewed your entries — everything looks good! ✅'
+        ? 'I reviewed your entries - everything looks good! '
         : `I found ${result.issues.length} issue(s). See the details above the input box.`;
       this.messages.push({ role: 'assistant', content: reply });
     } catch (err: any) {
@@ -117,3 +117,4 @@ export class AIChatAssistantComponent implements AfterViewChecked, OnChanges {
     } catch {}
   }
 }
+

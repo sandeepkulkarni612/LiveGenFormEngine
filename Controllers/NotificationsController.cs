@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Repository;
+using LiveGenFormEngineServer.Repository;
 using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +21,7 @@ namespace LiveGenFormEngineServer.Controllers
             _tokenService = tokenService;
         }
 
-        // ── helper ────────────────────────────────────────────────────────────
+        //  helper 
 
         private IActionResult? RequireEmail(out string email)
         {
@@ -31,7 +31,7 @@ namespace LiveGenFormEngineServer.Controllers
             return null;
         }
 
-        // ── GET /api/Notifications/GetAll ─────────────────────────────────────
+        //  GET /api/Notifications/GetAll 
         /// <summary>Returns all active notifications for the authenticated user.</summary>
         [HttpGet("GetAll")]
         public async Task<IActionResult> GetAll()
@@ -40,10 +40,10 @@ namespace LiveGenFormEngineServer.Controllers
             if (err != null) return err;
 
             var data = await _repo.GetAllForUserAsync(email);
-            return Ok(new { apidata = data });
+            return Ok(new { apiData = data });
         }
 
-        // ── GET /api/Notifications/UnreadCount ───────────────────────────────
+        //  GET /api/Notifications/UnreadCount 
         /// <summary>Returns the number of unread notifications for the authenticated user.</summary>
         [HttpGet("UnreadCount")]
         public async Task<IActionResult> UnreadCount()
@@ -55,7 +55,7 @@ namespace LiveGenFormEngineServer.Controllers
             return Ok(new { unreadCount = count });
         }
 
-        // ── PATCH /api/Notifications/MarkAsRead/{notificationId} ─────────────
+        //  PATCH /api/Notifications/MarkAsRead/{notificationId} 
         /// <summary>Marks a single notification as read.</summary>
         [HttpPatch("MarkAsRead/{notificationId}")]
         public async Task<IActionResult> MarkAsRead(string notificationId)
@@ -70,7 +70,7 @@ namespace LiveGenFormEngineServer.Controllers
             return Ok(new { message = "Marked as read." });
         }
 
-        // ── PATCH /api/Notifications/MarkAllAsRead ───────────────────────────
+        //  PATCH /api/Notifications/MarkAllAsRead 
         /// <summary>Marks all notifications as read for the authenticated user.</summary>
         [HttpPatch("MarkAllAsRead")]
         public async Task<IActionResult> MarkAllAsRead()
@@ -82,7 +82,7 @@ namespace LiveGenFormEngineServer.Controllers
             return Ok(new { message = "All marked as read." });
         }
 
-        // ── DELETE /api/Notifications/PermanentDelete/{notificationId} ────────
+        //  DELETE /api/Notifications/PermanentDelete/{notificationId} 
         /// <summary>Permanently deletes a notification record (no soft-delete).</summary>
         [HttpDelete("PermanentDelete/{notificationId}")]
         public async Task<IActionResult> PermanentDelete(string notificationId)
@@ -97,12 +97,12 @@ namespace LiveGenFormEngineServer.Controllers
             return Ok(new { message = "Notification permanently deleted." });
         }
 
-        // ── POST /api/Notifications/RemindMe ─────────────────────────────────
+        //  POST /api/Notifications/RemindMe 
         /// <summary>
-        /// Snoozes a notification — it will re-appear after the specified time.
+        /// Snoozes a notification  it will re-appear after the specified time.
         /// Body: { "notificationId": "...", "remindAt": "2026-05-10T09:00:00Z" }
         /// </summary>
-        // ── GET /api/Notifications/EmailJobDetails/{emailJobRecordId} ──────────
+        //  GET /api/Notifications/EmailJobDetails/{emailJobRecordId} 
         /// <summary>Returns full email job details for the notification detail popup.</summary>
         [HttpGet("EmailJobDetails/{emailJobRecordId}")]
         public async Task<IActionResult> GetEmailJobDetails(string emailJobRecordId)
@@ -115,15 +115,16 @@ namespace LiveGenFormEngineServer.Controllers
 
             var details = await _repo.GetEmailJobDetailsAsync(emailJobRecordId);
             if (details == null) return NotFound(new { message = "Email job not found." });
-            return Ok(new { apidata = details });
+            return Ok(new { apiData = details });
         }
     }
 
-    // ── Request DTO ───────────────────────────────────────────────────────────
+    //  Request DTO 
     public sealed class RemindMeRequest
     {
         public string NotificationId { get; set; } = string.Empty;
         public DateTime RemindAt { get; set; }
     }
 }
+
 

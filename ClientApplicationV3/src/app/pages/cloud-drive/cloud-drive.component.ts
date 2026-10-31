@@ -7,6 +7,7 @@ import { DriveService } from '../../services/Drive.service';
 import { PageTitleService } from '../../services/PageTitle.service';
 import { AIService } from '../../services/AI.service';
 import { ToastrNotificationService } from '../../services/ToastrNotification.service';
+import { MatIconModule } from '@angular/material/icon';
 
 interface DriveFile {
   name: string;
@@ -23,35 +24,33 @@ interface DriveFile {
 @Component({
   selector: 'app-cloud-drive',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MatIconModule],
   template: `
 <div class="flex h-screen bg-gray-50 font-sans overflow-hidden">
 
-  <!-- ═══════════════════════════════════════════════════════
-       LEFT SIDEBAR
-  ════════════════════════════════════════════════════════ -->
+  <!-- LEFT SIDEBAR -->
   <aside class="w-56 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col py-4 px-3 gap-1">
     <!-- Logo / Brand -->
     <div class="flex items-center gap-2 px-2 mb-4">
-      <i class="fa-solid fa-cloud text-blue-500 text-xl"></i>
+      <mat-icon class="text-blue-500" style="font-size:20px;width:20px;height:20px;line-height:20px;">cloud</mat-icon>
       <span class="font-bold text-gray-800 text-base">Cloud Drive</span>
     </div>
 
     <!-- Upload button -->
     <label class="flex items-center justify-center gap-2 w-full py-2 px-3 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-sm font-semibold cursor-pointer transition mb-2 shadow-sm">
-      <i class="fa-solid fa-upload"></i> Upload file
+      <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">upload</mat-icon> Upload file
       <input type="file" class="hidden" (change)="onFileSelected($event)" multiple>
     </label>
 
     <!-- Create button -->
     <button (click)="showNewFolder = !showNewFolder"
       class="flex items-center justify-center gap-2 w-full py-2 px-3 border border-gray-300 hover:bg-gray-100 text-gray-700 rounded-xl text-sm font-semibold transition mb-3">
-      <i class="fa-solid fa-plus"></i> Create
+      <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">add</mat-icon> Create
     </button>
 
     <button (click)="openAiDocumentModal()"
       class="flex items-center justify-center gap-2 w-full py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition mb-3 shadow-sm">
-      <i class="fa-solid fa-wand-magic-sparkles"></i> AI Document
+      <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">auto_awesome</mat-icon> AI Document
     </button>
 
     <!-- Nav items -->
@@ -64,7 +63,7 @@ interface DriveFile {
         [class.font-semibold]="sidebarSection==='all'"
         [class.text-gray-700]="sidebarSection!=='all'"
         [class.hover:bg-gray-100]="sidebarSection!=='all'">
-        <i class="fa-solid fa-folder-open w-4 text-center text-violet-400"></i> All files
+        <mat-icon class="text-violet-400" style="font-size:16px;width:16px;height:16px;line-height:16px;">folder_open</mat-icon> All files
       </button>
 
       <!-- Recent -->
@@ -75,7 +74,7 @@ interface DriveFile {
         [class.font-semibold]="sidebarSection==='recent'"
         [class.text-gray-700]="sidebarSection!=='recent'"
         [class.hover:bg-gray-100]="sidebarSection!=='recent'">
-        <i class="fa-solid fa-clock w-4 text-center"></i> Recent files
+        <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">history</mat-icon> Recent files
       </button>
 
       <div class="my-1 border-t border-gray-100"></div>
@@ -86,7 +85,7 @@ interface DriveFile {
         [class.text-violet-700]="sidebarSection==='docs'"
         [class.font-semibold]="sidebarSection==='docs'"
         (click)="setSidebarSection('docs')">
-        <i class="fa-solid fa-file-word w-4 text-center"></i> Documents
+        <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">description</mat-icon> Documents
       </button>
       <button
         class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition"
@@ -94,7 +93,7 @@ interface DriveFile {
         [class.text-violet-700]="sidebarSection==='images'"
         [class.font-semibold]="sidebarSection==='images'"
         (click)="setSidebarSection('images')">
-        <i class="fa-solid fa-image w-4 text-center text-green-500"></i> Image
+        <mat-icon class="text-green-500" style="font-size:16px;width:16px;height:16px;line-height:16px;">image</mat-icon> Image
       </button>
       <button
         class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition"
@@ -102,7 +101,7 @@ interface DriveFile {
         [class.text-violet-700]="sidebarSection==='videos'"
         [class.font-semibold]="sidebarSection==='videos'"
         (click)="setSidebarSection('videos')">
-        <i class="fa-solid fa-film w-4 text-center text-purple-500"></i> Videos
+        <mat-icon class="text-purple-500" style="font-size:16px;width:16px;height:16px;line-height:16px;">movie</mat-icon> Videos
       </button>
       <button
         class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition"
@@ -110,7 +109,7 @@ interface DriveFile {
         [class.text-violet-700]="sidebarSection==='audios'"
         [class.font-semibold]="sidebarSection==='audios'"
         (click)="setSidebarSection('audios')">
-        <i class="fa-solid fa-music w-4 text-center text-yellow-500"></i> Audios
+        <mat-icon class="text-yellow-500" style="font-size:16px;width:16px;height:16px;line-height:16px;">audiotrack</mat-icon> Audios
       </button>
       <button
         class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-700 hover:bg-gray-100 transition"
@@ -118,14 +117,14 @@ interface DriveFile {
         [class.text-violet-700]="sidebarSection==='trash'"
         [class.font-semibold]="sidebarSection==='trash'"
         (click)="setSidebarSection('trash')">
-        <i class="fa-solid fa-trash w-4 text-center text-red-400"></i> Deleted files
+        <mat-icon class="text-red-400" style="font-size:16px;width:16px;height:16px;line-height:16px;">delete</mat-icon> Deleted files
       </button>
     </nav>
   </aside>
 
-  <!-- ═══════════════════════════════════════════════════════
+  <!--                                                       
        MAIN CONTENT AREA
-  ════════════════════════════════════════════════════════ -->
+                                                          -->
   <main class="flex-1 flex flex-col overflow-hidden">
 
     <!-- Top bar -->
@@ -133,13 +132,13 @@ interface DriveFile {
       <!-- User chip (left) -->
       <div class="flex items-center gap-2 flex-shrink-0 hidden">
         <div class="w-8 h-8 rounded-full bg-violet-100 flex items-center justify-center">
-          <i class="fa-solid fa-user text-violet-600 text-sm"></i>
+          <mat-icon class="text-violet-600" style="font-size:14px;width:14px;height:14px;line-height:14px;">person</mat-icon>
         </div>
         <span class="text-xs text-gray-500 max-w-36 truncate hidden sm:block">{{ userEmail || 'Guest' }}</span>
       </div>
       <!-- Search (centered, full width) -->
       <div class="flex-1 relative">
-        <i class="fa-solid fa-magnifying-glass absolute left-3 top-7 -translate-y-1/2 text-gray-400 text-sm pointer-events-none"></i>
+        <mat-icon class="absolute left-3 top-7 -translate-y-1/2 text-gray-400 pointer-events-none" style="font-size:16px;width:16px;height:16px;line-height:16px;">search</mat-icon>
         <input type="text" [(ngModel)]="searchQuery" (ngModelChange)="filterFiles()"
           placeholder="Search files and folders..."
           class="w-full pl-9 pr-4 py-2 bg-gray-100 border border-transparent rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-violet-400 focus:bg-white transition">
@@ -149,15 +148,15 @@ interface DriveFile {
     <!-- Scrollable body -->
     <div class="flex-1 overflow-y-auto flex">
 
-      <!-- ─── File list panel ─────────────────────────────── -->
+      <!--     File list panel                                 -->
       <div class="flex-1 px-6 py-4 overflow-y-auto">
 
         <!-- Error banner -->
         <div *ngIf="errorMessage" class="mb-3 px-4 py-3 bg-red-50 border border-red-300 text-red-700 rounded-xl text-sm flex items-center justify-between">
-          <span><i class="fa-solid fa-circle-exclamation mr-2"></i>{{ errorMessage }}</span>
+          <span><mat-icon class="mr-2 align-middle" style="font-size:16px;width:16px;height:16px;line-height:16px;">error</mat-icon>{{ errorMessage }}</span>
           <div class="flex items-center gap-2">
             <button (click)="loadFiles()" class="px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg text-xs font-medium transition">
-              <i class="fa-solid fa-rotate-right mr-1"></i>Retry
+              <mat-icon class="mr-1 align-middle" style="font-size:14px;width:14px;height:14px;line-height:14px;">refresh</mat-icon>Retry
             </button>
             <button (click)="errorMessage = ''" class="ml-1 text-red-500 hover:text-red-700 font-bold text-base">&times;</button>
           </div>
@@ -189,7 +188,7 @@ interface DriveFile {
         <nav *ngIf="currentPath" class="flex items-center gap-1 mb-3 text-sm text-gray-500">
           <button (click)="navigateTo('')" class="hover:text-violet-600 font-medium">All files</button>
           <ng-container *ngFor="let crumb of breadcrumbs">
-            <i class="fa-solid fa-chevron-right text-xs text-gray-400"></i>
+            <mat-icon class="text-gray-400" style="font-size:12px;width:12px;height:12px;line-height:12px;">chevron_right</mat-icon>
             <button (click)="navigateTo(crumb.path)" class="hover:text-violet-600">{{ crumb.label }}</button>
           </ng-container>
         </nav>
@@ -201,18 +200,18 @@ interface DriveFile {
             <!-- Clear trash button -->
             <button *ngIf="sidebarSection === 'trash' && deletedFiles.length > 0" (click)="clearTrash()"
               class="px-3 py-1 text-xs text-red-500 hover:bg-red-50 border border-red-200 rounded-lg transition font-medium flex items-center gap-1">
-              <i class="fa-solid fa-broom"></i> Clear all
+              <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">cleaning_services</mat-icon> Clear all
             </button>
             <!-- View toggle -->
             <button (click)="listView = false" title="Grid" class="p-1.5 rounded-lg transition"
               [class.bg-violet-100]="!listView" [class.text-violet-700]="!listView"
               [class.text-gray-400]="listView" [class.hover:bg-gray-100]="listView">
-              <i class="fa-solid fa-grip"></i>
+              <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">grid_view</mat-icon>
             </button>
             <button (click)="listView = true" title="List" class="p-1.5 rounded-lg transition"
               [class.bg-violet-100]="listView" [class.text-violet-700]="listView"
               [class.text-gray-400]="!listView" [class.hover:bg-gray-100]="!listView">
-              <i class="fa-solid fa-list"></i>
+              <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">view_list</mat-icon>
             </button>
           </div>
         </div>
@@ -226,24 +225,24 @@ interface DriveFile {
 
         <!-- Loading -->
         <div *ngIf="isLoading" class="flex items-center justify-center py-20 text-gray-400">
-          <i class="fa-solid fa-spinner fa-spin text-2xl mr-3 text-violet-400"></i>
+          <mat-icon class="animate-spin mr-3 text-violet-400" style="font-size:24px;width:24px;height:24px;line-height:24px;">progress_activity</mat-icon>
           <span class="text-sm">Loading files...</span>
         </div>
 
         <!-- Empty state -->
         <div *ngIf="!isLoading && filteredFiles.length === 0 && sidebarSection !== 'trash'" class="flex flex-col items-center justify-center py-20 text-gray-400">
-          <i class="fa-solid fa-folder-open text-5xl mb-4 text-gray-300"></i>
+          <mat-icon class="mb-4 text-gray-300" style="font-size:48px;width:48px;height:48px;line-height:48px;">folder_open</mat-icon>
           <p class="text-sm font-medium">No files found</p>
           <p class="text-xs text-gray-400 mt-1">Upload files or create a folder to get started</p>
         </div>
         <!-- Trash empty state -->
         <div *ngIf="!isLoading && sidebarSection === 'trash' && deletedFiles.length === 0" class="flex flex-col items-center justify-center py-20 text-gray-400">
-          <i class="fa-solid fa-trash text-5xl mb-4 text-gray-300"></i>
+          <mat-icon class="mb-4 text-gray-300" style="font-size:48px;width:48px;height:48px;line-height:48px;">delete</mat-icon>
           <p class="text-sm font-medium">Trash is empty</p>
           <p class="text-xs text-gray-400 mt-1">Deleted files will appear here</p>
         </div>
 
-        <!-- ──────── LIST VIEW ──────── -->
+        <!--          LIST VIEW          -->
         <div *ngIf="!isLoading && filteredFiles.length > 0 && listView">
           <!-- Table header -->
           <div class="grid text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200 pb-2 mb-1"
@@ -279,18 +278,18 @@ interface DriveFile {
               </div>
 
               <ng-container *ngIf="renamingFile !== file.name">
-                <i *ngIf="file.isFolder" class="fa-solid fa-folder text-amber-400 text-xl flex-shrink-0"></i>
-                <i *ngIf="!file.isFolder && isImage(file.mimeType)" class="fa-solid fa-image text-green-500 text-xl flex-shrink-0"></i>
-                <i *ngIf="!file.isFolder && isPdf(file.mimeType)" class="fa-solid fa-file-pdf text-red-500 text-xl flex-shrink-0"></i>
-                <i *ngIf="!file.isFolder && isExcel(file.mimeType)" class="fa-solid fa-file-excel text-green-700 text-xl flex-shrink-0"></i>
-                <i *ngIf="!file.isFolder && isWord(file.mimeType)" class="fa-solid fa-file-word text-blue-600 text-xl flex-shrink-0"></i>
-                <i *ngIf="!file.isFolder && isVideo(file.mimeType)" class="fa-solid fa-file-video text-purple-500 text-xl flex-shrink-0"></i>
-                <i *ngIf="!file.isFolder && isAudio(file.mimeType)" class="fa-solid fa-file-audio text-pink-500 text-xl flex-shrink-0"></i>
-                <i *ngIf="!file.isFolder && isZip(file.mimeType)" class="fa-solid fa-file-zipper text-orange-400 text-xl flex-shrink-0"></i>
-                <i *ngIf="!file.isFolder && isGeneric(file.mimeType)" class="fa-solid fa-file text-gray-400 text-xl flex-shrink-0"></i>
+                <mat-icon *ngIf="file.isFolder" class="text-amber-400 flex-shrink-0" style="font-size:20px;width:20px;height:20px;line-height:20px;">folder</mat-icon>
+                <mat-icon *ngIf="!file.isFolder && isImage(file.mimeType)" class="text-green-500 flex-shrink-0" style="font-size:20px;width:20px;height:20px;line-height:20px;">image</mat-icon>
+                <mat-icon *ngIf="!file.isFolder && isPdf(file.mimeType)" class="text-red-500 flex-shrink-0" style="font-size:20px;width:20px;height:20px;line-height:20px;">picture_as_pdf</mat-icon>
+                <mat-icon *ngIf="!file.isFolder && isExcel(file.mimeType)" class="text-green-700 flex-shrink-0" style="font-size:20px;width:20px;height:20px;line-height:20px;">table_chart</mat-icon>
+                <mat-icon *ngIf="!file.isFolder && isWord(file.mimeType)" class="text-blue-600 flex-shrink-0" style="font-size:20px;width:20px;height:20px;line-height:20px;">description</mat-icon>
+                <mat-icon *ngIf="!file.isFolder && isVideo(file.mimeType)" class="text-purple-500 flex-shrink-0" style="font-size:20px;width:20px;height:20px;line-height:20px;">video_file</mat-icon>
+                <mat-icon *ngIf="!file.isFolder && isAudio(file.mimeType)" class="text-pink-500 flex-shrink-0" style="font-size:20px;width:20px;height:20px;line-height:20px;">audio_file</mat-icon>
+                <mat-icon *ngIf="!file.isFolder && isZip(file.mimeType)" class="text-orange-400 flex-shrink-0" style="font-size:20px;width:20px;height:20px;line-height:20px;">folder_zip</mat-icon>
+                <mat-icon *ngIf="!file.isFolder && isGeneric(file.mimeType)" class="text-gray-400 flex-shrink-0" style="font-size:20px;width:20px;height:20px;line-height:20px;">insert_drive_file</mat-icon>
                 <span class="text-sm text-gray-800 truncate font-medium">{{ file.name }}</span>
                 <span *ngIf="file['encrypted']" title="AES-256 Encrypted" class="ml-1 text-xs text-violet-400 flex-shrink-0">
-                  <i class="fa-solid fa-lock"></i>
+                  <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">lock</mat-icon>
                 </span>
               </ng-container>
             </div>
@@ -299,7 +298,7 @@ interface DriveFile {
             <div class="text-sm text-gray-500 truncate pr-2">{{ ownerDisplay }}</div>
 
             <!-- Size -->
-            <div class="text-sm text-gray-500 text-right pr-4">{{ file.size || '—' }}</div>
+            <div class="text-sm text-gray-500 text-right pr-4">{{ file.size || '-' }}</div>
 
             <!-- Date -->
             <div class="text-sm text-gray-500">{{ file.updatedAt | date:'MMM d, yyyy' }}</div>
@@ -309,42 +308,42 @@ interface DriveFile {
               <ng-container *ngIf="sidebarSection !== 'trash'">
                 <button *ngIf="!file.isFolder" (click)="openViewer(file); $event.stopPropagation()" title="Preview"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-indigo-500 hover:bg-indigo-100 transition text-sm">
-                  <i class="fa-solid fa-eye"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">visibility</mat-icon>
                 </button>
                 <button *ngIf="!file.isFolder" (click)="shareFile(file); $event.stopPropagation()" title="Share"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-green-500 hover:bg-green-100 transition text-sm">
-                  <i class="fa-solid fa-share-nodes"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">share</mat-icon>
                 </button>
                 <button *ngIf="!file.isFolder" (click)="downloadFile(file); $event.stopPropagation()" title="Download"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-blue-500 hover:bg-blue-100 transition text-sm">
-                  <i class="fa-solid fa-download"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">download</mat-icon>
                 </button>
                 <button *ngIf="isAiEditable(file)" (click)="openAiEditModal(file); $event.stopPropagation()" title="Edit with AI"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-blue-600 hover:bg-blue-100 transition text-sm">
-                  <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">auto_awesome</mat-icon>
                 </button>
                 <button (click)="startRename(file); $event.stopPropagation()" title="Rename"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-yellow-500 hover:bg-yellow-100 transition text-sm">
-                  <i class="fa-solid fa-pencil"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">edit</mat-icon>
                 </button>
                 <button (click)="deleteFile(file); $event.stopPropagation()" title="Delete"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-100 transition text-sm">
-                  <i class="fa-solid fa-trash"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">delete</mat-icon>
                 </button>
               </ng-container>
               <button *ngIf="sidebarSection === 'trash'" (click)="restoreFile(file); $event.stopPropagation()" title="Restore"
                 class="w-7 h-7 flex items-center justify-center rounded-lg text-violet-500 hover:bg-violet-100 transition text-sm">
-                <i class="fa-solid fa-rotate-left"></i>
+                <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">restore</mat-icon>
               </button>
               <button *ngIf="sidebarSection === 'trash'" (click)="removeFromTrash(file); $event.stopPropagation()" title="Remove from list"
                 class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-200 transition text-sm">
-                <i class="fa-solid fa-xmark"></i>
+                <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">close</mat-icon>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- ──────── GRID VIEW ──────── -->
+        <!--          GRID VIEW          -->
         <div *ngIf="!isLoading && filteredFiles.length > 0 && !listView"
           class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(130px, 1fr))">
           <div *ngFor="let file of filteredFiles"
@@ -364,20 +363,20 @@ interface DriveFile {
 
             <!-- Lock badge -->
             <div *ngIf="!file.isFolder" class="absolute top-2 right-2 text-violet-300 text-xs" title="AES-256 Encrypted">
-              <i class="fa-solid fa-lock"></i>
+              <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">lock</mat-icon>
             </div>
 
             <!-- Icon -->
             <div class="mb-2 flex items-center justify-center" style="height:52px">
-              <i *ngIf="file.isFolder" class="fa-solid fa-folder fa-3x text-amber-400"></i>
-              <i *ngIf="!file.isFolder && isImage(file.mimeType)" class="fa-solid fa-image fa-3x text-green-500"></i>
-              <i *ngIf="!file.isFolder && isPdf(file.mimeType)" class="fa-solid fa-file-pdf fa-3x text-red-500"></i>
-              <i *ngIf="!file.isFolder && isExcel(file.mimeType)" class="fa-solid fa-file-excel fa-3x text-green-700"></i>
-              <i *ngIf="!file.isFolder && isWord(file.mimeType)" class="fa-solid fa-file-word fa-3x text-blue-600"></i>
-              <i *ngIf="!file.isFolder && isVideo(file.mimeType)" class="fa-solid fa-file-video fa-3x text-purple-500"></i>
-              <i *ngIf="!file.isFolder && isAudio(file.mimeType)" class="fa-solid fa-file-audio fa-3x text-pink-500"></i>
-              <i *ngIf="!file.isFolder && isZip(file.mimeType)" class="fa-solid fa-file-zipper fa-3x text-orange-400"></i>
-              <i *ngIf="!file.isFolder && isGeneric(file.mimeType)" class="fa-solid fa-file fa-3x text-gray-400"></i>
+              <mat-icon *ngIf="file.isFolder" class="text-amber-400" style="font-size:46px;width:46px;height:46px;line-height:46px;">folder</mat-icon>
+              <mat-icon *ngIf="!file.isFolder && isImage(file.mimeType)" class="text-green-500" style="font-size:46px;width:46px;height:46px;line-height:46px;">image</mat-icon>
+              <mat-icon *ngIf="!file.isFolder && isPdf(file.mimeType)" class="text-red-500" style="font-size:46px;width:46px;height:46px;line-height:46px;">picture_as_pdf</mat-icon>
+              <mat-icon *ngIf="!file.isFolder && isExcel(file.mimeType)" class="text-green-700" style="font-size:46px;width:46px;height:46px;line-height:46px;">table_chart</mat-icon>
+              <mat-icon *ngIf="!file.isFolder && isWord(file.mimeType)" class="text-blue-600" style="font-size:46px;width:46px;height:46px;line-height:46px;">description</mat-icon>
+              <mat-icon *ngIf="!file.isFolder && isVideo(file.mimeType)" class="text-purple-500" style="font-size:46px;width:46px;height:46px;line-height:46px;">video_file</mat-icon>
+              <mat-icon *ngIf="!file.isFolder && isAudio(file.mimeType)" class="text-pink-500" style="font-size:46px;width:46px;height:46px;line-height:46px;">audio_file</mat-icon>
+              <mat-icon *ngIf="!file.isFolder && isZip(file.mimeType)" class="text-orange-400" style="font-size:46px;width:46px;height:46px;line-height:46px;">folder_zip</mat-icon>
+              <mat-icon *ngIf="!file.isFolder && isGeneric(file.mimeType)" class="text-gray-400" style="font-size:46px;width:46px;height:46px;line-height:46px;">insert_drive_file</mat-icon>
             </div>
 
             <p class="text-xs text-gray-700 text-center break-all leading-tight font-medium" style="-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden">{{ file.name }}</p>
@@ -388,36 +387,36 @@ interface DriveFile {
               <ng-container *ngIf="sidebarSection !== 'trash'">
                 <button *ngIf="!file.isFolder" (click)="openViewer(file); $event.stopPropagation()" title="Preview"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-indigo-500 hover:bg-indigo-100 text-xs transition">
-                  <i class="fa-solid fa-eye"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">visibility</mat-icon>
                 </button>
                 <button *ngIf="!file.isFolder" (click)="shareFile(file); $event.stopPropagation()" title="Share"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-green-500 hover:bg-green-100 text-xs transition">
-                  <i class="fa-solid fa-share-nodes"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">share</mat-icon>
                 </button>
                 <button *ngIf="!file.isFolder" (click)="downloadFile(file); $event.stopPropagation()" title="Download"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-blue-500 hover:bg-blue-100 text-xs transition">
-                  <i class="fa-solid fa-download"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">download</mat-icon>
                 </button>
                 <button *ngIf="isAiEditable(file)" (click)="openAiEditModal(file); $event.stopPropagation()" title="Edit with AI"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-blue-600 hover:bg-blue-100 text-xs transition">
-                  <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">auto_awesome</mat-icon>
                 </button>
                 <button (click)="startRename(file); $event.stopPropagation()" title="Rename"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-yellow-500 hover:bg-yellow-100 text-xs transition">
-                  <i class="fa-solid fa-pencil"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">edit</mat-icon>
                 </button>
                 <button (click)="deleteFile(file); $event.stopPropagation()" title="Delete"
                   class="w-7 h-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-100 text-xs transition">
-                  <i class="fa-solid fa-trash"></i>
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">delete</mat-icon>
                 </button>
               </ng-container>
               <button *ngIf="sidebarSection === 'trash'" (click)="restoreFile(file); $event.stopPropagation()" title="Restore"
                 class="w-7 h-7 flex items-center justify-center rounded-lg text-violet-500 hover:bg-violet-100 text-xs transition">
-                <i class="fa-solid fa-rotate-left"></i>
+                <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">restore</mat-icon>
               </button>
               <button *ngIf="sidebarSection === 'trash'" (click)="removeFromTrash(file); $event.stopPropagation()" title="Remove from list"
                 class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-200 text-xs transition">
-                <i class="fa-solid fa-xmark"></i>
+                <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">close</mat-icon>
               </button>
             </div>
           </div>
@@ -425,12 +424,12 @@ interface DriveFile {
 
       </div><!-- end file list panel -->
 
-      <!-- ─── RIGHT STORAGE PANEL ────────────────────────── -->
+      <!--     RIGHT STORAGE PANEL                            -->
       <aside class="w-64 flex-shrink-0 bg-white border-l border-gray-200 py-5 px-4 overflow-y-auto hidden xl:flex flex-col gap-5">
 
         <h3 class="text-sm font-bold text-gray-700">Storage usage</h3>
 
-        <!-- Arc gauge — 220° arc (7 o'clock → 5 o'clock over the top) -->
+        <!-- Arc gauge - 220 arc (7 o'clock  5 o'clock over the top) -->
         <div class="flex flex-col items-center">
           <div class="relative mx-auto" style="width:160px;height:110px">
             <svg viewBox="0 0 120 85" class="w-full h-full" overflow="visible">
@@ -444,9 +443,9 @@ interface DriveFile {
                 [attr.stroke-dashoffset]="192 - (storagePercent/100)*192"
                 style="transition:stroke-dashoffset 0.6s ease"/>
             </svg>
-            <!-- Text overlay centered on arc circle (center at ~60,60 → ~71% down) -->
+            <!-- Text overlay centered on arc circle (center at ~60,60  ~71% down) -->
             <div class="absolute inset-0 flex flex-col items-center" style="padding-top:30%">
-              <i class="fa-solid fa-database text-gray-300 text-xs mb-0.5"></i>
+              <mat-icon class="text-gray-300 mb-0.5" style="font-size:14px;width:14px;height:14px;line-height:14px;">database</mat-icon>
               <span class="text-base font-bold text-gray-800 leading-none">{{ storageSummary.used }}</span>
               <span class="text-xs text-gray-400 mt-0.5">of {{ storageSummary.total }}</span>
             </div>
@@ -467,18 +466,18 @@ interface DriveFile {
         <div class="flex flex-col gap-2.5">
           <div *ngFor="let t of storageTypeBreakdown" class="flex items-center gap-3">
             <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" [style.background-color]="t.bgColor">
-              <i [class]="t.icon + ' text-sm'" [style.color]="t.color"></i>
+              <mat-icon class="text-sm" [style.color]="t.color" style="font-size:16px;width:16px;height:16px;line-height:16px;">{{ resolveMaterialIcon(t.icon) }}</mat-icon>
             </div>
             <div class="flex-1 min-w-0">
               <div class="text-xs font-semibold text-gray-700">{{ t.label }}</div>
-              <div class="text-xs text-gray-400">{{ t.count }} Files · {{ t.size }}</div>
+              <div class="text-xs text-gray-400">{{ t.count }} Files  {{ t.size }}</div>
             </div>
           </div>
         </div>
 
         <!-- <div class="mt-auto rounded-2xl bg-gray-50 border border-gray-200 p-4 text-center">
           <div class="w-10 h-10 rounded-full bg-white border border-gray-200 flex items-center justify-center mx-auto mb-2 shadow-sm">
-            <i class="fa-solid fa-dollar-sign text-gray-500"></i>
+            <mat-icon class="text-gray-500" style="font-size:18px;width:18px;height:18px;line-height:18px;">paid</mat-icon>
           </div>
           <p class="text-sm font-semibold text-gray-700 mb-1">Get more space for your files</p>
           <p class="text-xs text-gray-400 mb-3">Upgrade your account to pro to get more storage</p>
@@ -492,29 +491,29 @@ interface DriveFile {
     </div><!-- end scrollable body -->
   </main><!-- end main -->
 
-  <!-- ═══════════════════════════════════════════════════════
+  <!--                                                       
        DOCUMENT VIEWER MODAL
-  ════════════════════════════════════════════════════════ -->
+                                                          -->
   <div *ngIf="viewerOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70" (click)="closeViewer()">
-    <div class="relative bg-white rounded-2xl shadow-2xl flex flex-col" style="width:92vw;max-width:1100px;height:88vh" (click)="$event.stopPropagation()">
+    <div class="relative bg-white rounded-2xl shadow-2xl flex flex-col p-3 pt-0" style="width:92vw;max-width:1100px;height:88vh" (click)="$event.stopPropagation()">
       <div class="flex items-center justify-between px-5 py-3 border-b border-gray-200 flex-shrink-0">
         <div class="flex items-center gap-3 min-w-0">
-          <i class="fa-solid fa-eye text-violet-500"></i>
+          <mat-icon class="text-violet-500" style="font-size:18px;width:18px;height:18px;line-height:18px;">visibility</mat-icon>
           <span class="font-semibold text-gray-800 truncate text-sm">{{ viewerFile?.name }}</span>
           <span class="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">{{ viewerFile?.size }}</span>
           <span class="text-xs text-violet-500 bg-violet-50 px-2 py-0.5 rounded-full flex items-center gap-1">
-            <i class="fa-solid fa-lock text-xs"></i> AES-256
+            <mat-icon style="font-size:12px;width:12px;height:12px;line-height:12px;">lock</mat-icon> AES-256
           </span>
         </div>
         <div class="flex items-center gap-2 flex-shrink-0">
           <button (click)="shareFile(viewerFile!)" class="px-3 py-1.5 bg-green-50 text-green-600 border border-green-200 rounded-lg text-xs font-medium hover:bg-green-100 transition flex items-center gap-1">
-            <i class="fa-solid fa-share-nodes"></i> Share
+            <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">share</mat-icon> Share
           </button>
           <button (click)="downloadFile(viewerFile!)" class="px-3 py-1.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg text-xs font-medium hover:bg-blue-100 transition flex items-center gap-1">
-            <i class="fa-solid fa-download"></i> Download
+            <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">download</mat-icon> Download
           </button>
           <button *ngIf="viewerFile && isAiEditable(viewerFile)" (click)="openAiEditModal(viewerFile)" class="px-3 py-1.5 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg text-xs font-medium hover:bg-blue-100 transition flex items-center gap-1">
-            <i class="fa-solid fa-wand-magic-sparkles"></i> Edit with AI
+            <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">auto_awesome</mat-icon> Edit with AI
           </button>
           <button (click)="closeViewer()" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500 text-lg leading-none">&times;</button>
         </div>
@@ -526,48 +525,48 @@ interface DriveFile {
           <source [src]="viewerUrl" [type]="viewerFile?.mimeType">
         </video>
         <div *ngIf="viewerType === 'audio'" class="flex flex-col items-center gap-6 p-12">
-          <i class="fa-solid fa-file-audio fa-5x text-pink-400"></i>
+          <mat-icon class="text-pink-400" style="font-size:56px;width:56px;height:56px;line-height:56px;">audio_file</mat-icon>
           <p class="text-gray-600 font-medium">{{ viewerFile?.name }}</p>
           <audio controls class="w-80"><source [src]="viewerUrl" [type]="viewerFile?.mimeType"></audio>
         </div>
         <pre *ngIf="viewerType === 'text'" class="w-full h-full overflow-auto p-6 text-xs text-gray-700 bg-white font-mono whitespace-pre-wrap">{{ viewerText }}</pre>
         <iframe *ngIf="viewerType === 'office'" [src]="viewerSafeUrl" class="w-full h-full border-0 rounded-b-2xl" allow="fullscreen"></iframe>
         <div *ngIf="viewerType === 'unsupported'" class="flex flex-col items-center gap-4 p-12 text-gray-400">
-          <i class="fa-solid fa-file-circle-question fa-5x"></i>
+          <mat-icon style="font-size:56px;width:56px;height:56px;line-height:56px;">help</mat-icon>
           <p class="text-sm">Preview not available for this file type.</p>
           <button (click)="downloadFile(viewerFile!)" class="px-4 py-2 bg-violet-600 text-white rounded-xl text-sm hover:bg-violet-700 flex items-center gap-2">
-            <i class="fa-solid fa-download"></i> Download instead
+            <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">download</mat-icon> Download instead
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ═══════════════════════════════════════════════════════
+  <!--                                                       
        SHARE MODAL
-  ════════════════════════════════════════════════════════ -->
+                                                          -->
   <div *ngIf="shareModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60" (click)="shareModalOpen = false">
     <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-lg mx-4" (click)="$event.stopPropagation()">
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-base font-bold text-gray-800 flex items-center gap-2">
-          <i class="fa-solid fa-share-nodes text-green-500"></i> Share Document
+          <mat-icon class="text-green-500" style="font-size:18px;width:18px;height:18px;line-height:18px;">share</mat-icon> Share Document
         </h3>
         <button (click)="shareModalOpen = false" class="text-gray-400 hover:text-gray-700 text-xl leading-none">&times;</button>
       </div>
       <div *ngIf="shareGenerating" class="flex items-center justify-center py-8 text-gray-400">
-        <i class="fa-solid fa-spinner fa-spin text-2xl mr-3 text-violet-400"></i>
+        <mat-icon class="animate-spin text-violet-400 mr-3" style="font-size:24px;width:24px;height:24px;line-height:24px;">progress_activity</mat-icon>
         <span>Generating link...</span>
       </div>
       <div *ngIf="!shareGenerating && shareLink">
         <p class="text-sm text-gray-500 mb-3">
-          <i class="fa-solid fa-lock mr-1 text-violet-400"></i>
+          <mat-icon class="mr-1 text-violet-400 align-middle" style="font-size:14px;width:14px;height:14px;line-height:14px;">lock</mat-icon>
           <strong>{{ shareFileName }}</strong>
           <span class="ml-2 text-xs bg-violet-50 text-violet-600 px-2 py-0.5 rounded-full">AES-256 encrypted</span>
         </p>
         <div class="flex gap-2 mb-3">
           <input readonly [value]="shareLink" class="flex-1 px-3 py-2 border border-gray-300 rounded-xl text-sm bg-gray-50" (click)="$any($event.target).select()">
           <button (click)="downloadShareFile()" class="px-4 py-2 rounded-xl text-sm font-medium transition flex items-center gap-1 bg-blue-600 text-white hover:bg-blue-700">
-            <i class="fa-solid fa-download"></i>
+            <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">download</mat-icon>
             Download
           </button>
         </div>
@@ -575,14 +574,15 @@ interface DriveFile {
           <input readonly [value]="shareViewerLink" class="flex-1 px-3 py-2 border border-indigo-200 rounded-xl text-sm bg-indigo-50 text-indigo-700" (click)="$any($event.target).select()">
           <button (click)="copyViewerLink()" class="px-4 py-2 rounded-xl text-sm font-medium transition flex items-center gap-1"
             [class]="viewerLinkCopied ? 'bg-indigo-100 text-indigo-700' : 'bg-indigo-600 text-white hover:bg-indigo-700'">
-            <i [class]="viewerLinkCopied ? 'fa-solid fa-check' : 'fa-solid fa-copy'"></i>
+            <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">{{ viewerLinkCopied ? 'check' : 'content_copy' }}</mat-icon>
             {{ viewerLinkCopied ? 'Copied!' : 'Copy View Link' }}
           </button>
         </div>
         <div class="flex items-center gap-3 text-sm text-gray-500 pt-3 border-t border-gray-100">
-          <i class="fa-solid fa-clock text-gray-400"></i>
+          <mat-icon class="text-gray-400" style="font-size:14px;width:14px;height:14px;line-height:14px;">schedule</mat-icon>
           <span>Expires in</span>
           <select [(ngModel)]="shareExpiryHours" (change)="reshareFile()" class="px-2 py-1 border border-gray-300 rounded-lg text-sm">
+            <option [value]="1">1 hour</option>
             <option [value]="24">24 hours</option>
             <option [value]="48">48 hours</option>
             <option [value]="72">3 days</option>
@@ -595,14 +595,14 @@ interface DriveFile {
     </div>
   </div>
 
-  <!-- ═══════════════════════════════════════════════════════
+  <!--                                                       
        DELETE CONFIRMATION MODAL
-  ════════════════════════════════════════════════════════ -->
+                                                          -->
   <div *ngIf="confirmDeleteOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50" (click)="cancelDelete()">
     <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4" (click)="$event.stopPropagation()">
       <div class="flex flex-col items-center text-center gap-4">
         <div class="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center">
-          <i class="fa-solid fa-trash-can text-red-500 text-2xl"></i>
+          <mat-icon class="text-red-500" style="font-size:24px;width:24px;height:24px;line-height:24px;">delete</mat-icon>
         </div>
         <div>
           <h3 class="text-base font-bold text-gray-800 mb-1">Delete file?</h3>
@@ -619,21 +619,21 @@ interface DriveFile {
           </button>
           <button (click)="confirmDelete()"
             class="flex-1 py-2.5 bg-red-500 text-white rounded-xl text-sm font-medium hover:bg-red-600 transition flex items-center justify-center gap-2">
-            <i class="fa-solid fa-trash-can"></i> Delete
+            <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">delete</mat-icon> Delete
           </button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ═══════════════════════════════════════════════════════
+  <!--                                                       
        AI DOCUMENT MODAL
-  ════════════════════════════════════════════════════════ -->
+                                                          -->
   <div *ngIf="aiDocModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50" (click)="closeAiDocumentModal()">
     <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-2xl mx-4" (click)="$event.stopPropagation()">
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-base font-bold text-gray-800 flex items-center gap-2">
-          <i class="fa-solid fa-wand-magic-sparkles text-blue-500"></i> AI Document Generator
+          <mat-icon class="text-blue-500" style="font-size:18px;width:18px;height:18px;line-height:18px;">auto_awesome</mat-icon> AI Document Generator
         </h3>
         <button (click)="closeAiDocumentModal()" class="text-gray-400 hover:text-gray-700 text-xl leading-none">&times;</button>
       </div>
@@ -702,22 +702,22 @@ interface DriveFile {
           class="px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-200 disabled:opacity-60">Cancel</button>
         <button (click)="generateAiDocument()" [disabled]="aiDocGenerating"
           class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 disabled:opacity-60 flex items-center gap-2">
-          <i *ngIf="aiDocGenerating" class="fa-solid fa-spinner fa-spin"></i>
-          <i *ngIf="!aiDocGenerating" class="fa-solid fa-file-circle-plus"></i>
+          <mat-icon *ngIf="aiDocGenerating" class="animate-spin" style="font-size:16px;width:16px;height:16px;line-height:16px;">progress_activity</mat-icon>
+          <mat-icon *ngIf="!aiDocGenerating" style="font-size:16px;width:16px;height:16px;line-height:16px;">note_add</mat-icon>
           {{ aiDocGenerating ? 'Generating...' : 'Generate and Save' }}
         </button>
       </div>
     </div>
   </div>
 
-  <!-- ═══════════════════════════════════════════════════════
+  <!--                                                       
        EDIT WITH AI MODAL
-  ════════════════════════════════════════════════════════ -->
+                                                          -->
   <div *ngIf="aiEditModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50" (click)="closeAiEditModal()">
     <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-2xl mx-4" (click)="$event.stopPropagation()">
       <div class="flex items-center justify-between mb-4">
         <h3 class="text-base font-bold text-gray-800 flex items-center gap-2">
-          <i class="fa-solid fa-pen-to-square text-blue-500"></i> Edit with AI
+          <mat-icon class="text-blue-500" style="font-size:18px;width:18px;height:18px;line-height:18px;">edit_note</mat-icon> Edit with AI
         </h3>
         <button (click)="closeAiEditModal()" class="text-gray-400 hover:text-gray-700 text-xl leading-none">&times;</button>
       </div>
@@ -766,8 +766,8 @@ interface DriveFile {
           class="px-4 py-2 bg-gray-100 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-200 disabled:opacity-60">Cancel</button>
         <button (click)="submitAiEdit()" [disabled]="aiEditProcessing"
           class="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 disabled:opacity-60 flex items-center gap-2">
-          <i *ngIf="aiEditProcessing" class="fa-solid fa-spinner fa-spin"></i>
-          <i *ngIf="!aiEditProcessing" class="fa-solid fa-file-pen"></i>
+          <mat-icon *ngIf="aiEditProcessing" class="animate-spin" style="font-size:16px;width:16px;height:16px;line-height:16px;">progress_activity</mat-icon>
+          <mat-icon *ngIf="!aiEditProcessing" style="font-size:16px;width:16px;height:16px;line-height:16px;">description</mat-icon>
           {{ aiEditProcessing ? 'Applying...' : 'Apply and Save' }}
         </button>
       </div>
@@ -790,7 +790,7 @@ export class CloudDriveComponent implements OnInit {
   listView = true;
   sidebarSection: 'all' | 'recent' | 'docs' | 'images' | 'videos' | 'audios' | 'trash' = 'all';
 
-  // ── Viewer state ───────────────────────────────
+  //    Viewer state                                
   viewerOpen = false;
   viewerFile: DriveFile | null = null;
   viewerType: 'image' | 'pdf' | 'video' | 'audio' | 'text' | 'office' | 'unsupported' = 'unsupported';
@@ -798,7 +798,7 @@ export class CloudDriveComponent implements OnInit {
   viewerSafeUrl: SafeResourceUrl = '';
   viewerText = '';
 
-  // ── Share state ────────────────────────────────
+  //    Share state                                 
   shareModalOpen = false;
   shareGenerating = false;
   shareFile_: DriveFile | null = null;
@@ -816,14 +816,14 @@ export class CloudDriveComponent implements OnInit {
   renameValue = '';
   uploadQueue: { name: string; progress: number }[] = [];
 
-  // ── Delete confirmation ────────────────────────
+  //    Delete confirmation                         
   confirmDeleteOpen = false;
   confirmDeleteFile: DriveFile | null = null;
 
-  // ── Deleted files (trash) ─────────────────────
+  //    Deleted files (trash)                      
   deletedFiles: DriveFile[] = [];
 
-  // ── Storage stats (computed after load) ───────
+  //    Storage stats (computed after load)        
   storagePercent = 40;
   storageSummary = { used: '104.6 GB', total: '256 GB' };
   storageTypeBreakdown: { label: string; count: number; size: string; icon: string; color: string; bgColor: string }[] = [];
@@ -861,7 +861,7 @@ export class CloudDriveComponent implements OnInit {
     { label: 'ZIP',       color: '#ef4444' }
   ];
 
-  get ownerDisplay() { return this.userEmail || '—'; }
+  get ownerDisplay() { return this.userEmail || '-'; }
   get folderCount()  { return this.files.filter(f => f.isFolder).length; }
   get fileCount()    { return this.files.filter(f => !f.isFolder).length; }
 
@@ -919,7 +919,7 @@ export class CloudDriveComponent implements OnInit {
         const status = err?.status;
         const msg    = err?.error?.message || err?.message || '';
         this.errorMessage = status === 401
-          ? 'Session expired — please log in again.'
+          ? 'Session expired - please log in again.'
           : status === 500
             ? `Server error: ${msg || 'check server logs.'}`
             : `Failed to load files (${status || 'network error'}). ${msg}`;
@@ -951,6 +951,33 @@ export class CloudDriveComponent implements OnInit {
       error: () => {}, // storage panel stays at defaults on error
       complete: () => { this.cdr.detectChanges(); }
     });
+  }
+
+  resolveMaterialIcon(rawIcon: any): string {
+    const value = String(rawIcon ?? '').trim();
+    if (!value) return 'insert_drive_file';
+    if (/^[a-z0-9_]+$/i.test(value)) return value;
+
+    const lowered = value.toLowerCase();
+    const map: Record<string, string> = {
+      'fa-file-word': 'description',
+      'fa-file-pdf': 'picture_as_pdf',
+      'fa-image': 'image',
+      'fa-film': 'movie',
+      'fa-music': 'audiotrack',
+      'fa-folder': 'folder',
+      'fa-file-audio': 'audio_file',
+      'fa-file-video': 'video_file',
+      'fa-file-excel': 'table_chart',
+      'fa-file-zipper': 'folder_zip',
+      'fa-file': 'insert_drive_file'
+    };
+
+    for (const key of Object.keys(map)) {
+      if (lowered.includes(key)) return map[key];
+    }
+
+    return 'insert_drive_file';
   }
 
   filterFiles() {
@@ -985,7 +1012,7 @@ export class CloudDriveComponent implements OnInit {
     else { this.openViewer(file); }
   }
 
-  // ── Document Viewer ────────────────────────────
+  //    Document Viewer                             
   openViewer(file: DriveFile) {
     this.viewerFile = file;
     this.viewerText = '';
@@ -1021,7 +1048,7 @@ export class CloudDriveComponent implements OnInit {
     this.viewerUrl = ''; this.viewerSafeUrl = ''; this.viewerText = '';
   }
 
-  // ── Share ──────────────────────────────────────
+  //    Share                                       
   shareFile(file: DriveFile) {
     this.shareFile_ = file; this.shareFileName = file.name;
     this.shareLink = ''; this.shareViewerLink = '';
@@ -1052,7 +1079,7 @@ export class CloudDriveComponent implements OnInit {
   }
   copyViewerLink() { navigator.clipboard.writeText(this.shareViewerLink).then(() => { this.viewerLinkCopied = true; setTimeout(() => this.viewerLinkCopied = false, 2500); }); }
 
-  // ── Navigation ─────────────────────────────────
+  //    Navigation                                  
   navigateInto(folderName: string) {
     this.currentPath = this.currentPath ? `${this.currentPath}/${folderName}` : folderName;
     this.buildBreadcrumbs(); this.searchQuery = ''; this.sidebarSection = 'all'; this.loadFiles();
@@ -1066,7 +1093,7 @@ export class CloudDriveComponent implements OnInit {
     this.breadcrumbs = parts.map((label, i) => ({ label, path: parts.slice(0, i + 1).join('/') }));
   }
 
-  // ── Upload ─────────────────────────────────────
+  //    Upload                                      
   onFileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
     if (!input.files?.length) return;
@@ -1109,7 +1136,7 @@ export class CloudDriveComponent implements OnInit {
     });
   }
 
-  // ── CRUD ───────────────────────────────────────
+  //    CRUD                                        
   deleteFile(file: DriveFile) {
     this.confirmDeleteFile = file;
     this.confirmDeleteOpen = true;
@@ -1173,7 +1200,7 @@ export class CloudDriveComponent implements OnInit {
         if (this.sidebarSection === 'trash') this.filterFiles();
         this.cdr.detectChanges();
       },
-      error: () => {} // non-critical — trash just stays empty
+      error: () => {} // non-critical - trash just stays empty
     });
 
     this.cdr.detectChanges();
@@ -1380,7 +1407,7 @@ export class CloudDriveComponent implements OnInit {
     return 'txt';
   }
 
-  // ── MIME helpers ───────────────────────────────
+  //    MIME helpers                                
   isImage(m?: string)  { return !!m?.startsWith('image/'); }
   isPdf(m?: string)    { return m === 'application/pdf'; }
   isExcel(m?: string)  { return !!m?.includes('excel') || !!m?.includes('spreadsheet'); }

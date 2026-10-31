@@ -33,15 +33,14 @@ namespace LiveGenFormEngineServer.Controllers
 
                 if (result == null || result.Count == 0)
                 {
-
-                    return Ok(new { apidata = 0 });
+                    return Ok(new { apiData = new List<Dictionary<string, object>>() });
                 }
 
                 string[] selectedKeys = { "RecordId", "FirstName", "LastName", "Email", "MobileNumber", "LicenseCode", "QrSecrateKey", "LicenseRegisterDate", "LicenseExpiryDate", "UserActive", "CreatedDate", "CreatedBy"};
 
                 var updatedList = StringUtilityService.FilterJsonFields(result, selectedKeys);
 
-                var apiResult = new { apidata = updatedList };
+                var apiResult = new { apiData = updatedList };
 
                 return Ok(apiResult);
 
@@ -70,7 +69,7 @@ namespace LiveGenFormEngineServer.Controllers
 
                 var updatedList = StringUtilityService.FilterJsonFields(result, selectedKeys);
 
-                var apiResult = new { apidata = updatedList };
+                var apiResult = new { apiData = updatedList };
 
                 return Ok(apiResult);
 
@@ -95,7 +94,7 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 var result = await _mobileUsersOperationService.InsertNewMobileUserService(userRegistration);
 
-                var apiResult = new { apidata = result };
+                var apiResult = new { apiData = result };
                 return Ok(apiResult);
 
             }
@@ -119,7 +118,7 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 var result = await _mobileUsersOperationService.UpdateMobileUserByRecordIdService(userRegistration);
 
-                var apiResult = new { apidata = result };
+                var apiResult = new { apiData = result };
 
                 return Ok(apiResult);
 
@@ -144,7 +143,7 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 var result = await _mobileUsersOperationService.DeleteMobileUserByRecordIdService(RecordId, DeletingUser);
 
-                var apiResult = new { apidata = result };
+                var apiResult = new { apiData = result };
 
                 return Ok(apiResult);
 
@@ -169,11 +168,11 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 var result = await _mobileUsersOperationService.GetAllMobileJobService();
 
-                string[] selectedKeys = { "RecordId", "FormName", "RecordIdForTableJoin", "JobAssignedUser", "JobInformation", "JobSubmitionStartDate", "JobSubmitionEndDate", "JobStatus", "JobSubmittedDate", "JobNote", "JobLink" };
+                string[] selectedKeys = { "RecordId", "FormName", "FormCode", "RecordIdForTableJoin", "ProjectName", "JobAssignedUser", "JobInformation", "JobSubmissionStartDate", "JobSubmissionEndDate", "JobStatus", "JobSubmittedDate", "JobNote", "JobLink" };
 
                 var updatedList = StringUtilityService.FilterJsonFields(result, selectedKeys);
 
-                var apiResult = new { apidata = updatedList };
+                var apiResult = new { apiData = updatedList };
 
                 return Ok(apiResult);
 
@@ -198,7 +197,7 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 var result = await _mobileUsersOperationService.GetListOfAllMobileJobsAssignedByUserService(User);
 
-                string[] selectedKeys = { "RecordId", "FormName", "FormCode", "RecordIdForTableJoin", "JobAssignedUser", "JobInformation", "JobSubmissionStartDate", "JobSubmissionEndDate", "JobStatus", "JobSubmittedDate", "JobNote", "JobLink" };
+                string[] selectedKeys = { "RecordId", "FormName", "FormCode", "RecordIdForTableJoin", "ProjectName", "JobAssignedUser", "JobInformation", "JobSubmissionStartDate", "JobSubmissionEndDate", "JobStatus", "JobSubmittedDate", "JobNote", "JobLink", "FirstName", "LastName" };
 
                 var updatedList = StringUtilityService.FilterJsonFields(result, selectedKeys);
 
@@ -273,7 +272,7 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 var result = await _mobileUsersOperationService.UpdateMobileJobByRecordIdService(commonPayload);
 
-                var apiResult = new { apidata = result };
+                var apiResult = new { apiData = result };
 
                 return Ok(apiResult);
 
@@ -507,3 +506,4 @@ namespace LiveGenFormEngineServer.Controllers
 
     }
 }
+

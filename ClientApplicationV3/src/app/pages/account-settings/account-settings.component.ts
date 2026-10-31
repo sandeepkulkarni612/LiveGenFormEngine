@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+﻿import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormControl, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -42,7 +42,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                   class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   [class.border-red-400]="isInvalid('currentPassword')">
                 <button type="button" (click)="showCurrent = !showCurrent"
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  class="absolute right-3 top-1/2 mt-2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path *ngIf="!showCurrent" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M15 12a3 3 0 11-6 0 3 3 0 016 0M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
@@ -62,7 +62,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                   class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   [class.border-red-400]="isInvalid('newPassword')">
                 <button type="button" (click)="showNew = !showNew"
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  class="absolute right-3 top-1/2 mt-2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path *ngIf="!showNew" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M15 12a3 3 0 11-6 0 3 3 0 016 0M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
@@ -84,7 +84,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                   class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   [class.border-red-400]="isInvalid('confirmPassword') || (passwordForm.hasError('passwordMismatch') && passwordForm.get('confirmPassword')?.touched)">
                 <button type="button" (click)="showConfirm = !showConfirm"
-                  class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  class="absolute right-3 top-1/2 mt-2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path *ngIf="!showConfirm" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M15 12a3 3 0 11-6 0 3 3 0 016 0M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
@@ -250,4 +250,6 @@ export class AccountSettingsComponent {
     }
   }
 }
+
+
 

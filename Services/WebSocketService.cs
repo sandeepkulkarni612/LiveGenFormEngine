@@ -1,11 +1,11 @@
-﻿using System.Net.WebSockets;
+using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 
 namespace LiveGenFormEngineServer.Services
 {
     /// <summary>
-    /// Per-connection record — tracks socket + authenticated user e-mail.
+    /// Per-connection record  tracks socket + authenticated user e-mail.
     /// </summary>
     public sealed record SocketEntry(WebSocket Socket, string? UserEmail);
 

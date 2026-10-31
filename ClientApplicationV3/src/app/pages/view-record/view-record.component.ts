@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+﻿import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -109,7 +109,7 @@ export class ViewRecordComponent implements OnInit {
     this.recordId = this.route.snapshot.queryParamMap.get('recordId') || '';
 
     if (!this.formCode || !this.recordId) {
-      this.errorMessage = 'Invalid link – form code or record ID is missing.';
+      this.errorMessage = 'Invalid link form code or record ID is missing.';
       this.isLoading = false;
       return;
     }
@@ -182,7 +182,7 @@ export class ViewRecordComponent implements OnInit {
         }
       });
     } catch {
-      // best-effort – fall back to fieldLabels from formJson
+      // best-effort  fall back to fieldLabels from formJson
     }
   }
 
@@ -339,10 +339,10 @@ export class ViewRecordComponent implements OnInit {
               + `/${encodeURIComponent(this.recordId)}`
               + `/${encodeURIComponent(key)}`;
             const res: any = await firstValueFrom(this.http.get<any>(apiUrl));
-            const list: any[] = Array.isArray(res?.apidata) ? res.apidata : [];
+            const list: any[] = Array.isArray(res?.apiData) ? res.apiData : [];
             this.fileLinksData[key.toLowerCase()] = list.map(f => this.mapFileEntry(f));
           } catch {
-            // silent — leave files empty
+            // silent - leave files empty
           }
         })
     );
@@ -369,4 +369,7 @@ export class ViewRecordComponent implements OnInit {
     };
   }
 }
+
+
+
 

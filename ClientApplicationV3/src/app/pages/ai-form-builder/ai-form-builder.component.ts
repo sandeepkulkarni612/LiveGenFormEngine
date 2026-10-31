@@ -1,36 +1,48 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+﻿import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { CommonModule, DatePipe } from '@angular/common';
+import { AbstractControl, FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { MatIconModule } from '@angular/material/icon';
 import { AIService } from '../../services/AI.service';
 import { ToastrNotificationService } from '../../services/ToastrNotification.service';
 import { PageTitleService } from '../../services/PageTitle.service';
+import { DynamicSectionComponent } from '../form-builder/dynamic-section/dynamic-section.component';
+import { SampleFormsService } from '../../services/SampleForms.service';
+import { ConfirmPageExitPopupComponent } from '../../components/confirm-page-exit-popup.component';
 
 @Component({
   selector: 'app-ai-form-builder',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, MatIconModule, DynamicSectionComponent, ConfirmPageExitPopupComponent],
+  providers: [DatePipe],
   templateUrl: './ai-form-builder.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AIFormBuilderComponent implements OnInit, OnDestroy {
   description = '';
   isGenerating = false;
+  isSavingSample = false;
+  sampleSaved = false;
   generatedSchema: any = null;
+  previewForm = new FormGroup({});
   errorMessage = '';
   showJson = false;
 
   // Form identity carried from the designer so we can navigate back to the same form
   sourceFormCode = '';
   sourceFormRecordId = '';
+  showLeaveConfirmationPopup = false;
+  leaveConfirmationMessage = '';
+  private leaveConfirmationResolver: ((confirmed: boolean) => void) | null = null;
 
   progressSteps = [
-    { label: 'Analyzing your description',   icon: '🔍', done: false, active: false },
-    { label: 'Designing form sections',       icon: '📐', done: false, active: false },
-    { label: 'Generating form fields',        icon: '⚙️', done: false, active: false },
-    { label: 'Applying types & validation',   icon: '✅', done: false, active: false },
+    { label: 'Analyzing your description',   icon: 'search', done: false, active: false },
+    { label: 'Designing form sections',      icon: 'view_quilt', done: false, active: false },
+    { label: 'Generating form fields',       icon: 'tune', done: false, active: false },
+    { label: 'Applying types & validation',  icon: 'task_alt', done: false, active: false },
   ];
   private stepTimer: any;
+  private skipExitConfirmationOnce = false;
 
   examples = [
     'A job application form with full name, email, phone, date of birth, education, work experience, skills and resume upload',
@@ -41,6 +53,16 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     'A site inspection form with GPS location capture, inspector name, inspection date and time, equipment list with running hours and last maintenance date, condition notes textarea, photo upload, warranty status checkbox, and technician signature with job closure confirmation',
     'A field maintenance report with job ID hidden field, technician details section (name, email, phone), asset section (asset ID, warranty checkbox, repair history repeater with repair date and description), site condition section (GPS location, notes), and approval section (customer signature, feedback, invoice amount and date)',
     'A delivery confirmation form with order ID hidden field, delivery date and time, customer section (name, email, contact number), items delivered repeater (item name, quantity, condition), GPS location capture, delivery notes textarea, recipient signature, and job closure checkbox',
+    'An employee onboarding form with personal details, department and role dropdowns, joining date, laptop requirement toggle, document upload for ID proof, and manager approval section',
+    'A leave request form with employee name, employee ID, leave type dropdown, start date, end date, reason textarea, attachment upload, and reporting manager approval',
+    'A travel reimbursement form with employee details, trip dates, destination, expense category dropdown, amount number field, receipt upload repeater, and finance approval section',
+    'A customer support ticket form with customer details, issue category dropdown, priority radio buttons, issue description, screenshot upload, and SLA acknowledgement checkbox',
+    'A purchase request form with requester details, item list repeater (item name, quantity, estimated cost), vendor preference, business justification, and multi-level approval',
+    'An incident report form with incident date and time, location, severity dropdown, people involved repeater, incident description, immediate action taken, and supervisor sign-off',
+    'A vehicle inspection checklist with vehicle details, odometer reading, fuel level, tyre condition checkboxes, damages photo upload, remarks textarea, and driver signature',
+    'A training feedback form with participant name, training topic, trainer rating scale, content quality rating, key learnings textarea, and improvement suggestions',
+    'A vendor registration form with company details, contact person, GST and PAN fields, bank details section, service categories multiselect, and KYC document uploads',
+    'A warehouse stock audit form with audit date, warehouse location, item scan section, expected vs actual quantity fields, variance reason dropdown, and auditor approval',
   ];
 
   private readonly STATE_KEY = 'ai_builder_state';
@@ -50,6 +72,7 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     private router: Router,
     private toastr: ToastrNotificationService,
     private pageTitleService: PageTitleService,
+    private sampleFormsService: SampleFormsService,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -61,6 +84,7 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
         const state = JSON.parse(saved);
         if (state.schema) {
           this.generatedSchema = this.normalizeSchema(state.schema);
+          this.previewForm = this.createPreviewForm(this.generatedSchema);
           this.progressSteps.forEach(s => { s.done = true; s.active = false; });
         }
         if (state.description)     this.description       = state.description;
@@ -75,37 +99,43 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     clearInterval(this.stepTimer);
   }
 
+  canLeavePage(): boolean | Promise<boolean> {
+    if (this.skipExitConfirmationOnce) {
+      this.skipExitConfirmationOnce = false;
+      return true;
+    }
+
+    const hasFormData = !!this.generatedSchema || !!this.description.trim() || !!this.sourceFormCode;
+    if (!hasFormData) return true;
+
+    const formName = String(
+      this.generatedSchema?.formTitle ||
+      this.sourceFormCode ||
+      'AI form'
+    ).trim();
+    this.leaveConfirmationMessage = `You are leaving "${formName}". Are you sure you want to leave this form?`;
+    this.showLeaveConfirmationPopup = true;
+    return new Promise<boolean>((resolve) => {
+      this.leaveConfirmationResolver = resolve;
+      this.cdr.markForCheck();
+    });
+  }
+
+  resolveLeaveConfirmation(confirmed: boolean): void {
+    this.showLeaveConfirmationPopup = false;
+    const resolve = this.leaveConfirmationResolver;
+    this.leaveConfirmationResolver = null;
+    resolve?.(confirmed);
+  }
+
   private resetSteps() {
     this.progressSteps.forEach(s => { s.done = false; s.active = false; });
   }
 
-  /**
-   * Convert testchildrens.json-style flat fields array into sections[].
-   * Section-type fields at the root level become top-level sections.
-   * Regular fields before the first section are grouped into a "General" prefix section.
-   */
+  /** Wrap a flat schema without changing the parent/child field structure. */
   private flatFieldsToSections(schema: any): any {
     const fields: any[] = schema.fields ?? [];
-    const sectionFields = fields.filter((f: any) => f.type === 'section' || f.type === 'repeater');
-    const regularFields = fields.filter((f: any) => f.type !== 'section' && f.type !== 'repeater');
-
-    if (sectionFields.length === 0) {
-      // No section-type fields — wrap all in a single section
-      schema.sections = [{ id: 'section_1', type: 'section', label: 'Form Fields', fields }];
-    } else {
-      schema.sections = [];
-      if (regularFields.length > 0) {
-        schema.sections.push({ id: 'section_general', type: 'section', label: 'General', fields: regularFields });
-      }
-      sectionFields.forEach((sf: any, i: number) => {
-        schema.sections.push({
-          id:     sf.name || `section_${i + 1}`,
-          type:   'section',
-          label:  sf.label,
-          fields: sf.fields ?? []
-        });
-      });
-    }
+    schema.sections = [{ id: 'section_1', type: 'section', label: 'Form Fields', fields }];
     delete schema.fields;
     return schema;
   }
@@ -137,6 +167,9 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
       }
       if (Array.isArray(field.fields)) {
         this.normalizeFieldsRecursive(field.fields);
+      }
+      if (Array.isArray(field.children)) {
+        this.normalizeFieldsRecursive(field.children);
       }
     });
   }
@@ -172,6 +205,8 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
       clearInterval(this.stepTimer);
       this.progressSteps.forEach(s => { s.active = false; s.done = true; });
       this.generatedSchema = schema;
+      this.previewForm = this.createPreviewForm(schema);
+      this.sampleSaved = false;
       sessionStorage.setItem(this.STATE_KEY, JSON.stringify({
         schema,
         description:   this.description,
@@ -199,17 +234,53 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
       formCode:     this.sourceFormCode     || undefined,
       formRecordId: this.sourceFormRecordId || undefined,
     }));
+    this.skipExitConfirmationOnce = true;
     this.router.navigate(['/dashboard/form-designer'], { queryParams: { source: 'ai' } });
   }
 
   clearSchema(): void {
     this.generatedSchema = null;
+    this.previewForm = new FormGroup({});
+    this.sampleSaved = false;
     this.description = '';
     this.showJson = false;
     this.errorMessage = '';
     this.resetSteps();
     sessionStorage.removeItem(this.STATE_KEY);
     this.cdr.markForCheck();
+  }
+
+  async addToSampleForms(): Promise<void> {
+    if (!this.generatedSchema || this.isSavingSample || this.sampleSaved) return;
+
+    const fields = (this.generatedSchema.sections ?? []).map((section: any, index: number) => ({
+      name: section.name || section.id || `section_${index + 1}`,
+      type: 'section',
+      label: section.label || `Section ${index + 1}`,
+      fields: [...(section.fields ?? []), ...(section.children ?? [])]
+    }));
+    this.isSavingSample = true;
+    this.cdr.markForCheck();
+
+    try {
+      await this.sampleFormsService.create({
+        name: String(this.generatedSchema.formTitle || '').trim() || 'AI Generated Form',
+        description: this.description.trim() || 'AI-generated sample form.',
+        icon: 'auto_awesome',
+        schema: { fields }
+      });
+      this.sampleSaved = true;
+      this.toastr.showSuccess('Form added to Sample Forms.');
+    } catch (error: any) {
+      console.error('Failed to add generated form to Sample Forms:', error);
+      const message = error?.error?.detail
+        ?? error?.error?.title
+        ?? 'Unable to add this form to Sample Forms. Please try again.';
+      this.toastr.showError(message);
+    } finally {
+      this.isSavingSample = false;
+      this.cdr.markForCheck();
+    }
   }
 
   toggleJsonView(): void {
@@ -229,49 +300,44 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     );
   }
 
-  /** Returns true for field types that should span both columns */
-  isFullWidth(field: any): boolean {
-    return ['textarea', 'file', 'radio', 'multiselect', 'range'].includes(field.type?.toLowerCase());
+  private createPreviewForm(schema: any): FormGroup {
+    const fields = (schema?.sections ?? []).flatMap((section: any) => [
+      ...(section.fields ?? []),
+      ...(section.children ?? [])
+    ]);
+    return this.createFormGroup(fields);
   }
 
-  /** Returns the HTML input type for native input elements */
-  inputType(type: string): string {
-    const map: Record<string, string> = {
-      text: 'text', email: 'email', tel: 'tel', number: 'number',
-      url: 'url', password: 'password', date: 'date', time: 'time', datetime: 'datetime-local'
-    };
-    return map[type?.toLowerCase()] ?? 'text';
+  private createFormGroup(fields: any[]): FormGroup {
+    const controls: Record<string, AbstractControl> = {};
+
+    fields.forEach(field => {
+      const fieldType = String(field.type ?? '').toLowerCase();
+      const fieldName = field.name || field.id;
+      if (!fieldName) return;
+
+      if (fieldType === 'section') {
+        controls[fieldName] = this.createFormGroup([
+          ...(field.fields ?? []),
+          ...(field.children ?? [])
+        ]);
+      } else if (fieldType === 'repeater' || fieldType === 'repeatable-section') {
+        controls[fieldName] = new FormArray([
+          this.createFormGroup([
+            ...(field.fields ?? []),
+            ...(field.children ?? [])
+          ])
+        ]);
+      } else {
+        const initialValue = field.type === 'checkbox' || field.type === 'toggle' ? false : '';
+        controls[fieldName] = new FormControl(
+          initialValue,
+          field.isRequired ? Validators.required : null
+        );
+      }
+    });
+
+    return new FormGroup(controls);
   }
 
-  isNativeInput(type: string): boolean {
-    return ['text','email','tel','number','url','password','date','time','datetime'].includes(type?.toLowerCase());
-  }
-
-  fieldTypeClass(type: string): string {
-    const map: Record<string, string> = {
-      text:        'bg-blue-50 text-blue-700',
-      email:       'bg-purple-50 text-purple-700',
-      tel:         'bg-green-50 text-green-700',
-      number:      'bg-yellow-50 text-yellow-700',
-      password:    'bg-slate-100 text-slate-700',
-      url:         'bg-sky-50 text-sky-700',
-      date:        'bg-orange-50 text-orange-700',
-      time:        'bg-amber-50 text-amber-700',
-      datetime:    'bg-lime-50 text-lime-700',
-      select:      'bg-pink-50 text-pink-700',
-      multiselect: 'bg-fuchsia-50 text-fuchsia-700',
-      radio:       'bg-indigo-50 text-indigo-700',
-      checkbox:    'bg-teal-50 text-teal-700',
-      textarea:    'bg-gray-100 text-gray-700',
-      toggle:      'bg-cyan-50 text-cyan-700',
-      file:        'bg-rose-50 text-rose-700',
-      range:       'bg-violet-50 text-violet-700',
-      hidden:      'bg-gray-50 text-gray-400',
-      gps:         'bg-emerald-50 text-emerald-700',
-      signature:   'bg-amber-50 text-amber-700',
-      section:     'bg-violet-100 text-violet-700',
-      repeater:    'bg-indigo-50 text-indigo-700',
-    };
-    return map[type?.toLowerCase()] ?? 'bg-gray-100 text-gray-600';
-  }
 }

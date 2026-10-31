@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -126,8 +126,17 @@ type AttachmentPreviewType = 'image' | 'pdf' | 'other';
                 type="button"
                 class="flex w-full items-center justify-between border-b border-slate-100 px-2 py-2 text-left text-sm hover:bg-slate-50"
                 (click)="onBoardRowClick(board)">
-                <span class="truncate">{{ board.title || 'Untitled Whiteboard' }}</span>
-                <mat-icon class="text-slate-500" style="font-size:16px;width:16px;height:16px;line-height:16px;">chevron_right</mat-icon>
+                <span class="truncate pr-2">{{ board.title || 'Untitled Whiteboard' }}</span>
+                <span class="flex items-center gap-1">
+                  <button
+                    type="button"
+                    class="icon-btn icon-btn-sm"
+                    title="Delete board"
+                    (click)="deleteSavedBoard(board, $event)">
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                  <mat-icon class="text-slate-500" style="font-size:16px;width:16px;height:16px;line-height:16px;">chevron_right</mat-icon>
+                </span>
               </button>
             </div>
           </div>
@@ -277,6 +286,33 @@ type AttachmentPreviewType = 'image' | 'pdf' | 'other';
           </div>
         </div>
       </div>
+
+      <div *ngIf="showDeleteBoardConfirmPopup" class="fixed inset-0 z-70 flex items-center justify-center bg-black/45 p-4">
+        <div class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-4 shadow-2xl" (click)="$event.stopPropagation()">
+          <h4 class="mb-2 text-sm font-semibold text-slate-800">Delete Saved Board</h4>
+          <p class="mb-4 text-sm text-slate-600">
+            Are you sure you want to delete
+            <span class="font-semibold text-slate-800">{{ pendingDeleteBoardTitle || 'Untitled Whiteboard' }}</span>?
+          </p>
+
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+              (click)="cancelDeleteSavedBoard()"
+              [disabled]="isDeletingBoard">
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="rounded bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:opacity-60"
+              (click)="confirmDeleteSavedBoard()"
+              [disabled]="isDeletingBoard">
+              {{ isDeletingBoard ? 'Deleting...' : 'Delete' }}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   `,
   styles: [`
@@ -361,6 +397,10 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
   inputPopupTitle = '';
   inputPopupPlaceholder = '';
   inputPopupValue = '';
+  showDeleteBoardConfirmPopup = false;
+  pendingDeleteBoardId = '';
+  pendingDeleteBoardTitle = '';
+  isDeletingBoard = false;
 
   private previewPopupDragging = false;
   private previewPopupResizing = false;
@@ -438,6 +478,58 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     this.loadBoard(recordId);
+  }
+
+  async deleteSavedBoard(board: any, event?: Event): Promise<void> {
+    event?.stopPropagation();
+
+    const recordId = String(board?.recordId || board?.recordID || board?.recordid || board?.id || '').trim();
+    if (!recordId) {
+      this.toastr.showInfo('Board id not found for selected item.', 'Whiteboard');
+      return;
+    }
+
+    this.pendingDeleteBoardId = recordId;
+    this.pendingDeleteBoardTitle = String(board?.title || 'Untitled Whiteboard').trim();
+    this.showDeleteBoardConfirmPopup = true;
+  }
+
+  cancelDeleteSavedBoard(): void {
+    if (this.isDeletingBoard) {
+      return;
+    }
+
+    this.showDeleteBoardConfirmPopup = false;
+    this.pendingDeleteBoardId = '';
+    this.pendingDeleteBoardTitle = '';
+  }
+
+  async confirmDeleteSavedBoard(): Promise<void> {
+    const recordId = this.pendingDeleteBoardId;
+    if (!recordId || this.isDeletingBoard) {
+      return;
+    }
+
+    this.isDeletingBoard = true;
+
+    try {
+      await this.whiteboardService.deleteBoard(recordId);
+      const deletedCurrentBoard = this.selectedBoardId === recordId;
+      await this.refreshBoards();
+
+      if (deletedCurrentBoard) {
+        this.createNewBoard();
+      }
+
+      this.toastr.showSuccess('Board deleted successfully', 'Whiteboard');
+    } catch {
+      this.toastr.showError('Failed to delete board', 'Whiteboard');
+    } finally {
+      this.isDeletingBoard = false;
+      this.showDeleteBoardConfirmPopup = false;
+      this.pendingDeleteBoardId = '';
+      this.pendingDeleteBoardTitle = '';
+    }
   }
 
   createNewBoard(): void {
@@ -786,7 +878,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
       };
 
       const res = await this.whiteboardService.saveBoard(payload);
-      const guid = String(res?.apidata?.resultGuid || this.selectedBoardId || '');
+      const guid = String(res?.apiData?.resultGuid || this.selectedBoardId || '');
       if (guid) {
         this.selectedBoardId = guid;
       }
@@ -1261,3 +1353,5 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     };
   }
 }
+
+

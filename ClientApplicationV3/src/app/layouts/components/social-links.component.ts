@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+﻿import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PrivacyPolicyComponent } from './privacy-policy.component';
 import { TermsOfServiceComponent } from './terms-of-service.component';
@@ -12,14 +12,14 @@ import { CookiePolicyComponent } from './cookie-policy.component';
      <!-- Bottom Footer -->
         <div class="border-t border-gray-800 pt-2 flex flex-col md:flex-row justify-between items-center text-sm text-gray-400">
        
-            <!-- Contact Us — horizontal single line, left aligned -->
+            <!-- Contact Us - horizontal single line, left aligned -->
           <div class="flex items-center gap-3 text-sm flex-wrap">
             <span class="font-semibold text-white">Contact Us:</span>
-            <a href="mailto:support@livegenformengine.com" class="flex items-center gap-1.5 hover:text-blue-400 transition">
+            <a href="mailto:support@livegentechnologies.com" class="flex items-center gap-1.5 hover:text-blue-400 transition">
               <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
               </svg>
-              support&#64;livegentechnologies.com , support&#64;livegenformengine.com
+              support&#64;livegentechnologies.com 
             </a>
             <a href="tel:+919975263368" class="flex items-center gap-1.5 hover:text-blue-400 transition">
               <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -32,19 +32,17 @@ import { CookiePolicyComponent } from './cookie-policy.component';
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
               </svg>
-              <!-- 104, Vasant Vihar Street, Puna Naka, Solapur, India -->
+              <!-- 104, Aryanandi Nagar, Vasant Vihar Street, Puna Naka,   Solapur, India -->
             </span>
-          </div>
-
-          
-            <p>&copy; {{ currentYear }} <strong>LiveGen Technologies</strong>    Designed & Developed by <strong>Sandeep Kulkarni</strong>.
+          </div>          
+            <p>&copy; {{ currentYear }} <strong>LiveGen </strong>   Developed by <strong>Sandeep Kulkarni</strong>.
           All Rights Reserved.</p>
           <div class="flex gap-3 mt-1 md:mt-0">
             <button (click)="showPrivacy = true" class="hover:text-gray-200 transition cursor-pointer">Privacy Policy</button>
             <button (click)="showTerms = true" class="hover:text-gray-200 transition cursor-pointer">Terms of Service</button>
             <button (click)="showCookies = true" class="hover:text-gray-200 transition cursor-pointer">Cookie Policy</button>
           </div>
-          <!-- Social Icons — right side -->
+          <!-- Social Icons - right side -->
           <div class="flex items-center gap-2">
 
           <!-- Facebook -->
@@ -117,3 +115,4 @@ export class SocialLinksComponent {
   showTerms = false;
   showCookies = false;
 }
+

@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "installationid", "type": "text", "label": "Installation ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Installation ID", "errorMessage": "Installation ID is required", "regexPattern": "" },
+    { "name": "customername", "type": "text", "label": "Customer Name", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Customer Name", "errorMessage": "Customer name is required", "regexPattern": "" },
+    { "name": "equipmentmodel", "type": "text", "label": "Equipment Model", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Equipment Model", "errorMessage": "Equipment model is required", "regexPattern": "" },
+    { "name": "installationdate", "type": "date", "label": "Installation Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Installation Date", "errorMessage": "Installation date is required", "regexPattern": "" },
+    { "name": "installchecks", "type": "section", "label": "Installation Checks", "fields": [
+      { "name": "serialnumber", "type": "text", "label": "Serial Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Serial Number", "errorMessage": "Serial number is required", "regexPattern": "" },
+      { "name": "commissioned", "type": "checkbox", "label": "Commissioning Complete", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Commissioned", "errorMessage": "Commissioning status is required", "regexPattern": "" },
+      { "name": "installationnotes", "type": "textarea", "label": "Installation Notes", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Installation Notes", "errorMessage": "Installation notes are required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Installation Checks", "errorMessage": "Installation checks are required", "regexPattern": "" },
+    { "name": "customerapproval", "type": "checkbox", "label": "Customer Approval", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Customer Approval", "errorMessage": "Customer approval is required", "regexPattern": "" }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "checklistid", "type": "text", "label": "Checklist ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Checklist ID", "errorMessage": "Checklist ID is required", "regexPattern": "" },
+    { "name": "jobreference", "type": "text", "label": "Job Reference", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Job Reference", "errorMessage": "Job reference is required", "regexPattern": "" },
+    { "name": "reviewdate", "type": "date", "label": "Review Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Review Date", "errorMessage": "Review date is required", "regexPattern": "" },
+    { "name": "qualitychecks", "type": "section", "label": "Quality Checks", "fields": [
+      { "name": "workmatchesbrief", "type": "checkbox", "label": "Work Matches Job Brief", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Work matches brief", "errorMessage": "Work match status is required", "regexPattern": "" },
+      { "name": "safetystandardsmet", "type": "checkbox", "label": "Safety Standards Met", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Safety standards met", "errorMessage": "Safety status is required", "regexPattern": "" },
+      { "name": "qualitynotes", "type": "textarea", "label": "Quality Notes", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Observations and actions", "errorMessage": "Quality notes are required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Quality Checks", "errorMessage": "Quality checks are required", "regexPattern": "" },
+    { "name": "qualityrating", "type": "select", "label": "Quality Rating", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "optionItems": [{ "text": "Excellent", "value": "excellent" }, { "text": "Acceptable", "value": "acceptable" }, { "text": "Needs rework", "value": "rework" }], "placeholder": "Select rating", "errorMessage": "Rating is required", "regexPattern": "" },
+    { "name": "reviewer", "type": "text", "label": "Reviewer", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Reviewer Name", "errorMessage": "Reviewer is required", "regexPattern": "" }
+  ]
+}

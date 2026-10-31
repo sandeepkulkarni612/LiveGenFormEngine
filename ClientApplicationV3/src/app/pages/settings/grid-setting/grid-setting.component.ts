@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
+﻿import { ChangeDetectorRef, Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -12,11 +12,12 @@ import { FormGridSettingService } from '../../../services/FormGridSetting.servic
 import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.service';
 import { UtilityHelperService } from '../../../utils/UtilityHelper.service';
 import { AddSpaceAfterCapitalPipe } from '../../../pipe/add-space-after-capital.pipe';
+import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-grid-setting',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule, AddSpaceAfterCapitalPipe],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule, AddSpaceAfterCapitalPipe, MatIconModule],
   template: `
  @if(!showModel) {
 <div class="w-full">
@@ -113,6 +114,23 @@ import { AddSpaceAfterCapitalPipe } from '../../../pipe/add-space-after-capital.
                                 <option value="false">No</option>
                             </select>
                         </div>
+                            } @else if (isPipePatternField(field.key)) {
+                            <div>
+                              <label class="block text-md font-medium text-gray-700">
+                                {{ field.key | addSpaceAfterCapital }}
+                              </label>
+                              <select class="form-select block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                                [formControlName]="field.key"
+                                (change)="UpdateValue(field.key, form.get(field.key)?.value)">
+                                <option value="">-- Select pattern --</option>
+                                @for (pattern of getPipePatternsForField(field.key); track pattern) {
+                                <option [value]="pattern">{{ pattern }}</option>
+                                }
+                              </select>
+                              <p class="text-xs text-gray-500 mt-1">
+                                Suggested by data type: {{ getCurrentFieldTypeLabel() || 'text' }}
+                              </p>
+                            </div>
                         } @else {
                         <div>
                             <label class="block text-md font-medium text-gray-700">
@@ -152,10 +170,10 @@ import { AddSpaceAfterCapitalPipe } from '../../../pipe/add-space-after-capital.
     <div class="bg-white rounded-lg overflow-hidden shadow-lg max-w-sm w-full">
         <div class="p-4 pb-2 border-b flex items-center">
             <div *ngIf="popupMessage.includes('Success')" class="text-green-500">
-                <i class="fas fa-check-circle fa-lg"></i>
+            <mat-icon style="font-size:22px;width:22px;height:22px;line-height:22px;">check_circle</mat-icon>
             </div>
             <div *ngIf="popupMessage.includes('Error')" class="text-red-500">
-                <i class="fas fa-times-circle fa-lg"></i>
+            <mat-icon style="font-size:22px;width:22px;height:22px;line-height:22px;">cancel</mat-icon>
             </div>
             <h3 class="text-lg font-semibold ml-2 pl-2">{{ popupMessage.substring(0, popupMessage.lastIndexOf(':') - 1)
                 }}
@@ -200,6 +218,14 @@ export class GridSettingComponent {
     'yyyy-MM-dd',
     'dd MMMM yyyy'
   ];
+
+  private readonly pipeFieldKeys = new Set(['pipe', 'pipe_name', 'pipename', 'pipeformat', 'format']);
+  private readonly datePipePatterns = ['MM/dd/yyyy', 'dd/MM/yyyy', 'yyyy-MM-dd', 'dd MMM yyyy', 'dd MMMM yyyy'];
+  private readonly timePipePatterns = ['HH:mm', 'HH:mm:ss', 'hh:mm a', 'hh:mm:ss a'];
+  private readonly dateTimePipePatterns = ['yyyy-MM-dd HH:mm:ss', 'dd/MM/yyyy hh:mm a', 'MM/dd/yyyy hh:mm a'];
+  private readonly emailMaskPatterns = ['1-@-1', '2-@-1', '2-@-2', '3-@-2'];
+  private readonly phoneMaskPatterns = ['2-*-2', '3-*-2', '3-*-3'];
+  private readonly textMaskPatterns = ['*', '#'];
 
   constructor(private fb: FormBuilder, private http: HttpClient,
     private authService: AuthService, private toastrNotificationService: ToastrNotificationService,
@@ -260,6 +286,53 @@ export class GridSettingComponent {
 
   DropdownOrTextBoxCheck(fieldName: string) {
     return this.DropDownFields.includes(fieldName);
+  }
+
+  isPipePatternField(fieldName: string): boolean {
+    return this.pipeFieldKeys.has(String(fieldName || '').toLowerCase());
+  }
+
+  private getCurrentRowControlType(): string {
+    const row = this.currentRow || {};
+    const controlType = String(row.controlType ?? row.control_type ?? '').trim().toLowerCase();
+    return controlType.replace(/\s+/g, '');
+  }
+
+  getCurrentFieldTypeLabel(): string {
+    return this.getCurrentRowControlType();
+  }
+
+  getPipePatternsForCurrentRow(): string[] {
+    const type = this.getCurrentRowControlType();
+    if (!type) return [...this.textMaskPatterns];
+
+    switch (type) {
+      case 'date':
+        return [...this.datePipePatterns];
+      case 'time':
+        return [...this.timePipePatterns];
+      case 'datetime':
+        return [...this.dateTimePipePatterns];
+      case 'email':
+        return [...this.emailMaskPatterns];
+      case 'tel':
+      case 'phone':
+      case 'mobile':
+        return [...this.phoneMaskPatterns];
+      case 'text':
+      case 'textarea':
+      case 'password':
+        return [...this.textMaskPatterns];
+      default:
+        return [...this.textMaskPatterns];
+    }
+  }
+
+  getPipePatternsForField(fieldKey: string): string[] {
+    const suggestions = this.getPipePatternsForCurrentRow();
+    const current = String(this.form?.get(fieldKey)?.value ?? this.currentRow?.[fieldKey] ?? '').trim();
+    if (!current) return suggestions;
+    return suggestions.includes(current) ? suggestions : [current, ...suggestions];
   }
 
   ConvertValue(value: any): string {
@@ -362,3 +435,5 @@ export class GridSettingComponent {
   }
 
 }
+
+

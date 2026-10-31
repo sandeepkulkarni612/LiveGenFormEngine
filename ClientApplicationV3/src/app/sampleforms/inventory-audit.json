@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "auditid", "type": "text", "label": "Audit ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Audit ID", "errorMessage": "Audit ID is required", "regexPattern": "" },
+    { "name": "warehouse", "type": "text", "label": "Warehouse / Store", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Location", "errorMessage": "Location is required", "regexPattern": "" },
+    { "name": "auditdate", "type": "date", "label": "Audit Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Audit Date", "errorMessage": "Audit date is required", "regexPattern": "" },
+    { "name": "auditor", "type": "text", "label": "Auditor", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Auditor Name", "errorMessage": "Auditor is required", "regexPattern": "" },
+    { "name": "audititems", "type": "repeater", "label": "Audited Items", "fields": [
+      { "name": "sku", "type": "text", "label": "SKU / Part Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "SKU", "errorMessage": "SKU is required", "regexPattern": "" },
+      { "name": "expectedquantity", "type": "number", "label": "Expected Quantity", "dataType": "integer", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Expected", "errorMessage": "Expected quantity is required", "regexPattern": "" },
+      { "name": "countedquantity", "type": "number", "label": "Counted Quantity", "dataType": "integer", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Counted", "errorMessage": "Counted quantity is required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Audited Items", "errorMessage": "Audited items are required", "regexPattern": "" },
+    { "name": "discrepancyaction", "type": "textarea", "label": "Discrepancy / Action Notes", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Explain discrepancies", "errorMessage": "Discrepancy notes are required", "regexPattern": "" }
+  ]
+}

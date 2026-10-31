@@ -3,7 +3,7 @@ import { AppComponent } from './app/app.component';
 import { appConfig } from './app/app.config';
 
 bootstrapApplication(AppComponent, appConfig).then(() => {
-  console.log('✓ Application loaded successfully');
+  console.log(' Application loaded successfully');
 }).catch(err => {
-  console.error('✗ Application failed to load:', err);
+  console.error(' Application failed to load:', err);
 });

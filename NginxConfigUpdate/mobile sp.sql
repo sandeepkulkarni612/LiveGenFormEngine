@@ -1,4 +1,4 @@
-﻿-- USE [LiveGenFormEngineDB2]
+-- USE [LiveGenFormEngineDB2]
 -- GO
 -- /****** Object:  StoredProcedure [dbo].[SP_MobileUsersOperations]    Script Date: 06/02/2026 10:09:06 AM ******/
 -- SET ANSI_NULLS ON
@@ -80,7 +80,7 @@
 --                 WHERE LicenseCode = @LicenseKey;
 --             END
     
---             -- Now key is unique – continue
+--             -- Now key is unique  continue
 --             DECLARE @ExpiryDate DATETIME = DATEADD(YEAR, 1, GETUTCDATE());
 --             DECLARE @RegisterDate DATETIME = GETUTCDATE();
     

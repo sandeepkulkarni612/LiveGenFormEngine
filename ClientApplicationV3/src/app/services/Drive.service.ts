@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+﻿import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../environments/environment';
@@ -75,7 +75,7 @@ export class DriveService {
   /**
    * Returns a preview URL including the JWT token as a query param.
    * Required because browser-native <img src>, <video src>, <iframe src>
-   * cannot set the Authorization header — the server validates ?token= instead.
+   * cannot set the Authorization header - the server validates ?token= instead.
    */
   getPreviewUrl(path: string): string {
     const token = localStorage.getItem('authGuard') || '';

@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "commissioningid", "type": "text", "label": "Commissioning ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Commissioning ID", "errorMessage": "Commissioning ID is required", "regexPattern": "" },
+    { "name": "equipmentname", "type": "text", "label": "Equipment Name", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Equipment Name", "errorMessage": "Equipment name is required", "regexPattern": "" },
+    { "name": "manufacturer", "type": "text", "label": "Manufacturer", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Manufacturer", "errorMessage": "Manufacturer is required", "regexPattern": "" },
+    { "name": "commissioningdate", "type": "date", "label": "Commissioning Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Commissioning Date", "errorMessage": "Commissioning date is required", "regexPattern": "" },
+    { "name": "testresults", "type": "section", "label": "Commissioning Tests", "fields": [
+      { "name": "operationaltest", "type": "checkbox", "label": "Operational Test Passed", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Operational Test Passed", "errorMessage": "Operational test status is required", "regexPattern": "" },
+      { "name": "safetystest", "type": "checkbox", "label": "Safety Test Passed", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Safety Test Passed", "errorMessage": "Safety test status is required", "regexPattern": "" },
+      { "name": "testnotes", "type": "textarea", "label": "Test Notes", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Test readings and observations", "errorMessage": "Test notes are required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Commissioning Tests", "errorMessage": "Test results are required", "regexPattern": "" },
+    { "name": "commissionedby", "type": "text", "label": "Commissioned By", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Technician Name", "errorMessage": "Technician is required", "regexPattern": "" }
+  ]
+}

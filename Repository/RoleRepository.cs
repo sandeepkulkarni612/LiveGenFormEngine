@@ -208,7 +208,7 @@ namespace LiveGenFormEngineServer.Repository
                         { "ResultMessage", "Role with this name already exists" }
                     };
 
-                // Build a clean insert dict — only columns that exist in livegen.roles
+                // Build a clean insert dict - only columns that exist in livegen.roles
                 // Do NOT call ApplyCommonDefaults (it adds client_id/client_code which don't exist
                 // in this table and causes a duplicate-key error when normalizing keys to snake_case).
                 var insertData = new Dictionary<string, object>
@@ -338,6 +338,7 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(currentSchema))
                     return new List<Dictionary<string, object>>();
 
+                await EnsureRoleAccessPermissionColumnsSafeAsync();
                 var hasPermissionColumns = await HasRoleAccessPermissionColumnsAsync();
 
                 string sql = hasPermissionColumns
@@ -347,6 +348,19 @@ namespace LiveGenFormEngineServer.Repository
                            rfa.can_insert,
                            rfa.can_update,
                            rfa.can_delete,
+                              rfa.can_show_action_menu,
+                              rfa.can_view_menu,
+                              rfa.can_edit_menu,
+                              rfa.can_share_menu,
+                              rfa.can_generate_qr_menu,
+                              rfa.can_email_menu,
+                              rfa.can_copy_menu,
+                              rfa.can_generate_pdf_menu,
+                              rfa.can_export_excel_menu,
+                              rfa.can_export_word_menu,
+                              rfa.can_export_image_menu,
+                              rfa.can_export_rtf_menu,
+                              rfa.can_send_to_mobile_menu,
                            fc.client_form_name, fc.form_icon
                     FROM livegen.role_form_access rfa
                                         JOIN livegen.roles r ON r.record_id = rfa.role_id AND r.is_delete = false
@@ -361,6 +375,19 @@ namespace LiveGenFormEngineServer.Repository
                            true AS can_insert,
                            true AS can_update,
                            true AS can_delete,
+                                    true AS can_show_action_menu,
+                                    true AS can_view_menu,
+                                    true AS can_edit_menu,
+                                    true AS can_share_menu,
+                                    true AS can_generate_qr_menu,
+                                    true AS can_email_menu,
+                                    true AS can_copy_menu,
+                                    true AS can_generate_pdf_menu,
+                                    true AS can_export_excel_menu,
+                                    true AS can_export_word_menu,
+                                    true AS can_export_image_menu,
+                                    true AS can_export_rtf_menu,
+                                    true AS can_send_to_mobile_menu,
                            fc.client_form_name, fc.form_icon
                     FROM livegen.role_form_access rfa
                                         JOIN livegen.roles r ON r.record_id = rfa.role_id AND r.is_delete = false
@@ -389,11 +416,26 @@ namespace LiveGenFormEngineServer.Repository
             {
                 { "CanInsert", false },
                 { "CanUpdate", false },
-                { "CanDelete", false }
+                { "CanDelete", false },
+                { "CanShowActionMenu", false },
+                { "CanViewMenu", false },
+                { "CanEditMenu", false },
+                { "CanShareMenu", false },
+                { "CanGenerateQrMenu", false },
+                { "CanEmailMenu", false },
+                { "CanCopyMenu", false },
+                { "CanGeneratePdfMenu", false },
+                { "CanExportExcelMenu", false },
+                { "CanExportWordMenu", false },
+                { "CanExportImageMenu", false },
+                { "CanExportRtfMenu", false },
+                { "CanSendToMobileMenu", false }
             };
 
             if (string.IsNullOrWhiteSpace(currentSchema) || string.IsNullOrWhiteSpace(formCode))
                 return denied;
+
+            await EnsureRoleAccessPermissionColumnsSafeAsync();
 
             string roleSql = @"
                 SELECT ur.role_id, r.name AS role_name
@@ -422,7 +464,20 @@ namespace LiveGenFormEngineServer.Repository
                 {
                     { "CanInsert", true },
                     { "CanUpdate", true },
-                    { "CanDelete", true }
+                    { "CanDelete", true },
+                    { "CanShowActionMenu", true },
+                    { "CanViewMenu", true },
+                    { "CanEditMenu", true },
+                    { "CanShareMenu", true },
+                    { "CanGenerateQrMenu", true },
+                    { "CanEmailMenu", true },
+                    { "CanCopyMenu", true },
+                    { "CanGeneratePdfMenu", true },
+                    { "CanExportExcelMenu", true },
+                    { "CanExportWordMenu", true },
+                    { "CanExportImageMenu", true },
+                    { "CanExportRtfMenu", true },
+                    { "CanSendToMobileMenu", true }
                 };
             }
 
@@ -430,7 +485,12 @@ namespace LiveGenFormEngineServer.Repository
                 return denied;
 
             string permissionSql = @"
-                SELECT rfa.can_insert, rfa.can_update, rfa.can_delete
+                  SELECT rfa.can_insert, rfa.can_update, rfa.can_delete, rfa.can_show_action_menu,
+                      rfa.can_view_menu, rfa.can_edit_menu, rfa.can_share_menu,
+                      rfa.can_generate_qr_menu, rfa.can_email_menu, rfa.can_copy_menu,
+                      rfa.can_generate_pdf_menu, rfa.can_export_excel_menu,
+                      rfa.can_export_word_menu, rfa.can_export_image_menu,
+                      rfa.can_export_rtf_menu, rfa.can_send_to_mobile_menu
                 FROM livegen.role_form_access rfa
                 JOIN livegen.roles r ON r.record_id = rfa.role_id
                     AND r.is_delete = false
@@ -514,18 +574,52 @@ namespace LiveGenFormEngineServer.Repository
                     var canInsert = hasEntry ? entry!.CanInsert : true;
                     var canUpdate = hasEntry ? entry!.CanUpdate : true;
                     var canDelete = hasEntry ? entry!.CanDelete : true;
+                    var canShowActionMenu = hasEntry ? entry!.CanShowActionMenu : true;
+                    var canViewMenu = hasEntry ? entry!.CanViewMenu : true;
+                    var canEditMenu = hasEntry ? entry!.CanEditMenu : true;
+                    var canShareMenu = hasEntry ? entry!.CanShareMenu : true;
+                    var canGenerateQrMenu = hasEntry ? entry!.CanGenerateQrMenu : true;
+                    var canEmailMenu = hasEntry ? entry!.CanEmailMenu : true;
+                    var canCopyMenu = hasEntry ? entry!.CanCopyMenu : true;
+                    var canGeneratePdfMenu = hasEntry ? entry!.CanGeneratePdfMenu : true;
+                    var canExportExcelMenu = hasEntry ? entry!.CanExportExcelMenu : true;
+                    var canExportWordMenu = hasEntry ? entry!.CanExportWordMenu : true;
+                    var canExportImageMenu = hasEntry ? entry!.CanExportImageMenu : true;
+                    var canExportRtfMenu = hasEntry ? entry!.CanExportRtfMenu : true;
+                    var canSendToMobileMenu = hasEntry ? entry!.CanSendToMobileMenu : true;
 
                     string upsertSql = hasPermissionColumns
                         ? @"
                         INSERT INTO livegen.role_form_access
-                            (record_id, role_id, form_code, can_insert, can_update, can_delete, is_active, is_delete, created_by, created_date)
+                            (record_id, role_id, form_code, can_insert, can_update, can_delete, can_show_action_menu,
+                             can_view_menu, can_edit_menu, can_share_menu, can_generate_qr_menu, can_email_menu, can_copy_menu,
+                             can_generate_pdf_menu, can_export_excel_menu, can_export_word_menu, can_export_image_menu,
+                             can_export_rtf_menu, can_send_to_mobile_menu,
+                             is_active, is_delete, created_by, created_date)
                         VALUES
-                            (gen_random_uuid(), @roleId, @formCode, @canInsert, @canUpdate, @canDelete, true, false, @createdBy, NOW())
+                            (gen_random_uuid(), @roleId, @formCode, @canInsert, @canUpdate, @canDelete, @canShowActionMenu,
+                             @canViewMenu, @canEditMenu, @canShareMenu, @canGenerateQrMenu, @canEmailMenu, @canCopyMenu,
+                             @canGeneratePdfMenu, @canExportExcelMenu, @canExportWordMenu, @canExportImageMenu,
+                             @canExportRtfMenu, @canSendToMobileMenu,
+                             true, false, @createdBy, NOW())
                         ON CONFLICT (role_id, form_code)
                         DO UPDATE SET
                             can_insert = EXCLUDED.can_insert,
                             can_update = EXCLUDED.can_update,
                             can_delete = EXCLUDED.can_delete,
+                            can_show_action_menu = EXCLUDED.can_show_action_menu,
+                            can_view_menu = EXCLUDED.can_view_menu,
+                            can_edit_menu = EXCLUDED.can_edit_menu,
+                            can_share_menu = EXCLUDED.can_share_menu,
+                            can_generate_qr_menu = EXCLUDED.can_generate_qr_menu,
+                            can_email_menu = EXCLUDED.can_email_menu,
+                            can_copy_menu = EXCLUDED.can_copy_menu,
+                            can_generate_pdf_menu = EXCLUDED.can_generate_pdf_menu,
+                            can_export_excel_menu = EXCLUDED.can_export_excel_menu,
+                            can_export_word_menu = EXCLUDED.can_export_word_menu,
+                            can_export_image_menu = EXCLUDED.can_export_image_menu,
+                            can_export_rtf_menu = EXCLUDED.can_export_rtf_menu,
+                            can_send_to_mobile_menu = EXCLUDED.can_send_to_mobile_menu,
                             is_active = true,
                             is_delete = false,
                             updated_date = NOW();"
@@ -548,6 +642,19 @@ namespace LiveGenFormEngineServer.Repository
                         insCmd.Parameters.AddWithValue("@canInsert", canInsert);
                         insCmd.Parameters.AddWithValue("@canUpdate", canUpdate);
                         insCmd.Parameters.AddWithValue("@canDelete", canDelete);
+                        insCmd.Parameters.AddWithValue("@canShowActionMenu", canShowActionMenu);
+                        insCmd.Parameters.AddWithValue("@canViewMenu", canViewMenu);
+                        insCmd.Parameters.AddWithValue("@canEditMenu", canEditMenu);
+                        insCmd.Parameters.AddWithValue("@canShareMenu", canShareMenu);
+                        insCmd.Parameters.AddWithValue("@canGenerateQrMenu", canGenerateQrMenu);
+                        insCmd.Parameters.AddWithValue("@canEmailMenu", canEmailMenu);
+                        insCmd.Parameters.AddWithValue("@canCopyMenu", canCopyMenu);
+                        insCmd.Parameters.AddWithValue("@canGeneratePdfMenu", canGeneratePdfMenu);
+                        insCmd.Parameters.AddWithValue("@canExportExcelMenu", canExportExcelMenu);
+                        insCmd.Parameters.AddWithValue("@canExportWordMenu", canExportWordMenu);
+                        insCmd.Parameters.AddWithValue("@canExportImageMenu", canExportImageMenu);
+                        insCmd.Parameters.AddWithValue("@canExportRtfMenu", canExportRtfMenu);
+                        insCmd.Parameters.AddWithValue("@canSendToMobileMenu", canSendToMobileMenu);
                     }
                     insCmd.Parameters.AddWithValue("@createdBy", userEmail);
                     await insCmd.ExecuteNonQueryAsync();
@@ -573,7 +680,20 @@ namespace LiveGenFormEngineServer.Repository
             const string sql = @"
                 ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_insert BOOLEAN NOT NULL DEFAULT true;
                 ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_update BOOLEAN NOT NULL DEFAULT true;
-                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_delete BOOLEAN NOT NULL DEFAULT true;";
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_delete BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_show_action_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_view_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_edit_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_share_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_generate_qr_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_email_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_copy_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_generate_pdf_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_export_excel_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_export_word_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_export_image_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_export_rtf_menu BOOLEAN NOT NULL DEFAULT true;
+                ALTER TABLE livegen.role_form_access ADD COLUMN IF NOT EXISTS can_send_to_mobile_menu BOOLEAN NOT NULL DEFAULT true;";
 
             using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
@@ -600,18 +720,22 @@ namespace LiveGenFormEngineServer.Repository
                 FROM information_schema.columns
                 WHERE table_schema = 'livegen'
                   AND table_name = 'role_form_access'
-                  AND column_name IN ('can_insert', 'can_update', 'can_delete');";
+                                                                        AND column_name IN (
+                                                                            'can_insert', 'can_update', 'can_delete', 'can_show_action_menu',
+                                                                            'can_view_menu', 'can_edit_menu', 'can_share_menu', 'can_generate_qr_menu',
+                                                                            'can_email_menu', 'can_copy_menu', 'can_generate_pdf_menu', 'can_export_excel_menu',
+                                                                            'can_export_word_menu', 'can_export_image_menu', 'can_export_rtf_menu', 'can_send_to_mobile_menu');";
 
             using var conn = new NpgsqlConnection(_connectionString);
             await conn.OpenAsync();
             using var cmd = new NpgsqlCommand(sql, conn);
             var result = await cmd.ExecuteScalarAsync();
             var count = Convert.ToInt32(result ?? 0);
-            return count >= 3;
+            return count >= 16;
         }
 
         // ------------------------------------------------------------------
-        // User ↔ Role assignment
+        // User  Role assignment
         // ------------------------------------------------------------------
 
         public async Task<List<Dictionary<string, object>>> GetAllUsersWithRolesAsync()
@@ -624,16 +748,25 @@ namespace LiveGenFormEngineServer.Repository
                                         return new List<Dictionary<string, object>>();
 
                 // Show only: the current user themselves, plus any users they created.
-                // Individual users → see only themselves.
-                // Organisation admins → see themselves + all team members they created.
+                // Individual users  see only themselves.
+                // Organisation admins  see themselves + all team members they created.
                 string sql = @"
+                    WITH current_users AS (
+                        SELECT DISTINCT ON (lower(ur.email))
+                               ur.id, ur.record_id, ur.first_name, ur.last_name, ur.email, ur.role_id
+                        FROM livegen.user_registration ur
+                        WHERE ur.is_delete = false
+                          AND ur.user_schema_name = @currentSchema
+                          AND (ur.email = @currentEmail OR ur.created_by = @currentEmail)
+                        ORDER BY lower(ur.email), ur.id DESC
+                    )
                     SELECT ur.record_id, ur.first_name, ur.last_name, ur.email,
                            ur.role_id, r.name AS role_name
-                    FROM livegen.user_registration ur
-                                        LEFT JOIN livegen.roles r ON r.record_id = ur.role_id AND r.is_delete = false AND r.user_schema_name = @currentSchema
-                    WHERE ur.is_delete = false
-                                            AND ur.user_schema_name = @currentSchema
-                      AND (ur.email = @currentEmail OR ur.created_by = @currentEmail)
+                    FROM current_users ur
+                    LEFT JOIN livegen.roles r
+                      ON r.record_id = ur.role_id
+                     AND r.is_delete = false
+                     AND r.user_schema_name = @currentSchema
                     ORDER BY ur.id ASC;";
 
                 return await _pgSqlQueryExecutor.QueryListAsync(sql,
@@ -647,9 +780,8 @@ namespace LiveGenFormEngineServer.Repository
             }
         }
 
-        // Returns the STATIC_ page codes the current user is allowed to see.
-        // Admin / no-role → returns ["ALL"] (all static pages visible).
-        // Non-admin       → returns only the STATIC_* codes assigned via role_form_access.
+        // Returns the form codes the current user is allowed to see.
+        // Admin / no-role returns ["ALL"].
         public async Task<List<string>> GetMyStaticFormCodesAsync()
         {
             try
@@ -677,19 +809,18 @@ namespace LiveGenFormEngineServer.Repository
                 string? roleId   = rows[0].TryGetValue("RoleId",   out var ri) ? ri?.ToString() : null;
                 string  roleName = rows[0].TryGetValue("RoleName", out var rn) ? rn?.ToString() ?? string.Empty : string.Empty;
 
-                // Admin or no role assigned → all static pages visible
+                // Admin or no role assigned: all forms visible.
                 if (string.IsNullOrEmpty(roleId) ||
                     string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase))
                     return new List<string> { "ALL" };
 
-                // Non-admin → return only the STATIC_* codes assigned to this role
+                // Return actual sidebar/form codes. Legacy aliases are normalized client-side.
                 string sql = @"
                                         SELECT rfa.form_code
                                         FROM livegen.role_form_access rfa
                                         JOIN livegen.roles r ON r.record_id = rfa.role_id AND r.is_delete = false
                                         WHERE rfa.role_id = @roleId
                                             AND r.user_schema_name = @currentSchema
-                      AND form_code LIKE 'STATIC_%'
                                             AND rfa.is_delete = false
                                             AND rfa.is_active = true;";
 

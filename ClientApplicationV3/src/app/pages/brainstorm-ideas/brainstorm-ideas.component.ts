@@ -1,4 +1,4 @@
-import { CommonModule } from '@angular/common';
+﻿import { CommonModule } from '@angular/common';
 import { CdkDragDrop, DragDropModule, moveItemInArray, transferArrayItem } from '@angular/cdk/drag-drop';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -389,11 +389,7 @@ export class BrainstormIdeasComponent implements OnInit, OnDestroy {
       const response = await this.brainstormService.saveIdea(payload);
       const ideaId =
         this.selectedIdeaId ||
-        response?.apiData?.resultGuid ||
-        response?.apidata?.resultGuid ||
-        response?.apiData?.ResultGuid ||
-        response?.apidata?.ResultGuid ||
-        '';
+        response?.apiData?.resultGuid || '';
 
       if (ideaId && this.pendingFiles.length > 0) {
         await this.brainstormService.uploadFilesForIdea(ideaId, this.pendingFiles);
@@ -794,3 +790,5 @@ export class BrainstormIdeasComponent implements OnInit, OnDestroy {
     await this.loadNotifications();
   }
 }
+
+

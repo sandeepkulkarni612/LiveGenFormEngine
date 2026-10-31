@@ -35,7 +35,7 @@ namespace LiveGenFormEngineServer.Controllers
 
                 var result = await _checkBoxListService.InsertCheckBoxList(commonPayload);//.SaveFileAsync(file, "Single", 0, FormName, UserEmail, RecordId, FileUploadColumnName);
 
-                var apiResult = new { apidata = result };
+                var apiResult = new { apiData = result };
 
                 return Ok(apiResult);
             }
@@ -116,3 +116,4 @@ namespace LiveGenFormEngineServer.Controllers
         }
     }
 }
+

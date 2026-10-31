@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "quotationnumber", "type": "text", "label": "Quotation Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Quotation Number", "errorMessage": "Quotation number is required", "regexPattern": "" },
+    { "name": "customername", "type": "text", "label": "Customer Name", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Customer Name", "errorMessage": "Customer name is required", "regexPattern": "" },
+    { "name": "validuntil", "type": "date", "label": "Valid Until", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Valid Until", "errorMessage": "Valid-until date is required", "regexPattern": "" },
+    { "name": "quotelines", "type": "repeater", "label": "Quoted Work / Parts", "fields": [
+      { "name": "itemdescription", "type": "text", "label": "Item Description", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Description", "errorMessage": "Item description is required", "regexPattern": "" },
+      { "name": "quantity", "type": "number", "label": "Quantity", "dataType": "integer", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Quantity", "errorMessage": "Quantity is required", "regexPattern": "" },
+      { "name": "unitprice", "type": "number", "label": "Unit Price", "dataType": "decimal", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Unit Price", "errorMessage": "Unit price is required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Quoted Work / Parts", "errorMessage": "Quotation lines are required", "regexPattern": "" },
+    { "name": "taxamount", "type": "number", "label": "Tax Amount", "dataType": "decimal", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Tax Amount", "errorMessage": "Tax amount is required", "regexPattern": "" },
+    { "name": "terms", "type": "textarea", "label": "Terms and Conditions", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Quotation terms", "errorMessage": "Terms are required", "regexPattern": "" }
+  ]
+}

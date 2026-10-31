@@ -1,4 +1,4 @@
-using LiveGenFormEngineServer.Models;
+﻿using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +21,7 @@ namespace LiveGenFormEngineServer.Controllers
         public async Task<IActionResult> GetSettings()
         {
             Dictionary<string, object> result = await _liveMeetingService.GetSettingsAsync();
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPost("SaveSettings")]
@@ -31,7 +31,8 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Live meeting settings payload is required.");
 
             Dictionary<string, object> result = await _liveMeetingService.SaveSettingsAsync(model);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
     }
 }
+
