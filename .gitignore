@@ -1,34 +1,27 @@
 # Visual Studio
-
 .vs/
 .vscode/
 *.user
 *.suo
 *.cache
 
-# .NET Build Output
-
+# .NET
 [Bb]in/
 [Oo]bj/
 
-# Build Artifacts (only if generated)
-
+# Generated build artifacts
 artifacts/
 
 # Logs
-
 *.log
 
-# Node.js
-
+# Angular / Node
 node_modules/
 dist/
 
-# OS Files
-
+# OS
 .DS_Store
 Thumbs.db
 
-# Demo Videos
-
+# Demo videos
 *.mp4
