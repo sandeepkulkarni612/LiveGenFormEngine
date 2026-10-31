@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "visitid", "type": "text", "label": "Visit ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Visit ID", "errorMessage": "Visit ID is required", "regexPattern": "" },
+    { "name": "customer", "type": "text", "label": "Customer", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Customer", "errorMessage": "Customer is required", "regexPattern": "" },
+    { "name": "visitdate", "type": "date", "label": "Visit Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Visit Date", "errorMessage": "Visit date is required", "regexPattern": "" },
+    { "name": "arrivaltime", "type": "time", "label": "Arrival Time", "dataType": "timestamp", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Arrival Time", "errorMessage": "Arrival time is required", "regexPattern": "" },
+    { "name": "visitreport", "type": "section", "label": "Visit Summary", "fields": [
+      { "name": "reportedissue", "type": "textarea", "label": "Reported Issue", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Customer-reported issue", "errorMessage": "Reported issue is required", "regexPattern": "" },
+      { "name": "actionsperformed", "type": "textarea", "label": "Actions Performed", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Actions and outcomes", "errorMessage": "Actions performed are required", "regexPattern": "" },
+      { "name": "visitoutcome", "type": "select", "label": "Visit Outcome", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "optionItems": [{ "text": "Resolved", "value": "resolved" }, { "text": "Follow-up required", "value": "follow-up" }, { "text": "No access", "value": "no-access" }], "placeholder": "Select outcome", "errorMessage": "Outcome is required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Visit Summary", "errorMessage": "Visit summary is required", "regexPattern": "" },
+    { "name": "customeremail", "type": "email", "label": "Customer Email", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Customer Email", "errorMessage": "Enter a valid email", "regexPattern": "" }
+  ]
+}

@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Background_Workers;
+using LiveGenFormEngineServer.Background_Workers;
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
@@ -99,13 +99,16 @@ namespace LiveGenFormEngineServer.Repository
 
                     userSchema = userDetails[0]["UserSchemaName"]?.ToString();
                 }
-                else if (formOperation.LicenseCode != null)
+                else if (!string.IsNullOrWhiteSpace(formOperation.LicenseCode))
                 {
                     //var tokenData = _jwtTokenGenerationService.ValidateMobileQrSecrateToken(formOperation.DeviceToken);
 
                     string getMobileUserDetails = await _pgSqlQueryExecutor.GetTableColumnSingleValue("MobileUsers", "CreatedBy", "LicenseCode", formOperation.LicenseCode);
 
                     var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", getMobileUserDetails);
+
+                    if (userDetails == null || userDetails.Count == 0)
+                        return new List<Dictionary<string, object>>();
 
                     userSchema = userDetails[0]["UserSchemaName"]?.ToString();
 
@@ -644,7 +647,7 @@ namespace LiveGenFormEngineServer.Repository
 
                     var list = JsonSerializer.Deserialize<List<JsonElement>>(formOperation.JsonData);
 
-                    // ---------- BULK-LOAD field metadata in ONE query (avoids N×2 per-field round-trips) ----------
+                    // ---------- BULK-LOAD field metadata in ONE query (avoids N2 per-field round-trips) ----------
                     var fieldMetaRows = await _pgSqlQueryExecutor.QueryListAsync(
                         @"SELECT form_field_unique_name, data_type, control_type
                           FROM livegen.form_grid_table_info
@@ -660,7 +663,7 @@ namespace LiveGenFormEngineServer.Repository
                     {
                         string column = item.GetProperty("key").GetString();
 
-                        // Resolve from pre-loaded dictionary — no extra DB round-trip
+                        // Resolve from pre-loaded dictionary  no extra DB round-trip
                         var fieldDataType = fieldMeta.TryGetValue(column ?? "", out var m1) ? m1.DataType : null;
                         var fieldControlType = fieldMeta.TryGetValue(column ?? "", out var m2) ? m2.ControlType : null;
 
@@ -792,7 +795,7 @@ namespace LiveGenFormEngineServer.Repository
                                 {
                                     string column = item["FormFieldUniqueName"]?.ToString();
 
-                                    // Reuse pre-loaded metadata — no extra DB round-trip
+                                    // Reuse pre-loaded metadata  no extra DB round-trip
                                     string? getControType = fieldMeta.TryGetValue(column ?? "", out var fmInsert) ? fmInsert.ControlType : null;
 
                                     if (getControType == "multiselect")
@@ -977,7 +980,7 @@ namespace LiveGenFormEngineServer.Repository
                         string column = item.GetProperty("key").GetString();
                         //string valueElement = item.GetProperty("value");
 
-                        // Resolve from pre-loaded dictionary — no extra DB round-trip
+                        // Resolve from pre-loaded dictionary  no extra DB round-trip
                         var fieldDataType = fieldMetaUpd.TryGetValue(column ?? "", out var mu1) ? mu1.DataType : null;
                         var fieldControlType = fieldMetaUpd.TryGetValue(column ?? "", out var mu2) ? mu2.ControlType : null;
 
@@ -1089,7 +1092,7 @@ namespace LiveGenFormEngineServer.Repository
                                 {
                                     string column = item["FormFieldUniqueName"]?.ToString();
 
-                                    // Reuse pre-loaded metadata — no extra DB round-trip
+                                    // Reuse pre-loaded metadata  no extra DB round-trip
                                     string? getControType = fieldMetaUpd.TryGetValue(column ?? "", out var fmUpd) ? fmUpd.ControlType : null;
 
                                     if (getControType == "multiselect")
@@ -1685,7 +1688,7 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(fieldName))
                     continue;
 
-                // Use reusable resolver — batch fetch for all recordIds at once
+                // Use reusable resolver  batch fetch for all recordIds at once
                 var valueMap = await _optionResolver.ResolveMultiSelectBatchAsync(
                     formCode, fieldName, recordIds);
 
@@ -1827,7 +1830,7 @@ namespace LiveGenFormEngineServer.Repository
                                                                          new NpgsqlParameter("@recordId", formOperation.RecordId.ToLower()),
                                                                          new NpgsqlParameter("@newTempRecordId", formOperation.NewRecordTempRecordId.ToLower()));
 
-                var apiResult = new { apidata = list };
+                var apiResult = new { apiData = list };
 
                 return list;
             }
@@ -1859,7 +1862,7 @@ namespace LiveGenFormEngineServer.Repository
 
             try
             {
-                // ⚠ Identifiers must be injected, NOT parameterized
+                //  Identifiers must be injected, NOT parameterized
                 string sql = $@" 
                                 SELECT id As data_value, {loadDropdown.FieldName} As data_text FROM 
                                 {userSchema}.{loadDropdown.TableName}
@@ -1920,7 +1923,7 @@ namespace LiveGenFormEngineServer.Repository
 
             //    if (dataList.Count > 0)
             //    {
-            //        var apiResult = new { apidata = dataList };
+            //        var apiResult = new { apiData = dataList };
             //        return apiResult;
             //    }
             //    else
@@ -1970,7 +1973,7 @@ namespace LiveGenFormEngineServer.Repository
 
             //    if (dataList.Count > 0)
             //    {
-            //        var apiResult = new { apidata = dataList };
+            //        var apiResult = new { apiData = dataList };
             //        return apiResult;
             //    }
             //    else
@@ -2113,7 +2116,7 @@ namespace LiveGenFormEngineServer.Repository
 
         public async Task<object> ExecuteOperationByLink(FormOperation formOperation)
         {
-            // 4️⃣ Prepare lists for output
+            // 4 Prepare lists for output
             var originalData = new List<Dictionary<string, object>>();
             string formJson = null;
 
@@ -2268,7 +2271,7 @@ namespace LiveGenFormEngineServer.Repository
 
                 await connection.CloseAsync();
 
-                // var apiResult = new { apidata = dataList };
+                // var apiResult = new { apiData = dataList };
 
                 return dataList;
             }
@@ -2444,4 +2447,5 @@ namespace LiveGenFormEngineServer.Repository
 //                            }
 //                        }
 //                    };
+
 

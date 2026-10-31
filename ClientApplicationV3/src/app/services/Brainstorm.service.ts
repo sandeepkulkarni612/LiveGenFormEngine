@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+﻿import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from './AuthService';
 import { EnvService } from './EnvService';
@@ -58,7 +58,7 @@ export class BrainstormService {
       this.http.post<any>(url, payload ?? {}, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          resolve(Array.isArray(camelData?.apidata) ? camelData.apidata : []);
+          resolve(Array.isArray(camelData?.apiData) ? camelData.apiData : []);
         },
         error: (error: unknown) => reject(error)
       });
@@ -97,7 +97,7 @@ export class BrainstormService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          resolve(Array.isArray(camelData?.apidata) ? camelData.apidata : []);
+          resolve(Array.isArray(camelData?.apiData) ? camelData.apiData : []);
         },
         error: (error: unknown) => reject(error)
       });
@@ -136,7 +136,7 @@ export class BrainstormService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          resolve(Array.isArray(camelData?.apidata) ? camelData.apidata : []);
+          resolve(Array.isArray(camelData?.apiData) ? camelData.apiData : []);
         },
         error: (error: unknown) => reject(error)
       });
@@ -163,7 +163,7 @@ export class BrainstormService {
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
           const camelData = this.utilityHelperService.toCamelCaseKeys(data);
-          resolve(Array.isArray(camelData?.apidata) ? camelData.apidata : []);
+          resolve(Array.isArray(camelData?.apiData) ? camelData.apiData : []);
         },
         error: (error: unknown) => reject(error)
       });
@@ -224,7 +224,7 @@ export class BrainstormService {
 
       this.http.get<any>(url, { headers }).subscribe({
         next: (data: any) => {
-          const files = Array.isArray(data?.apidata) ? data.apidata : [];
+          const files = Array.isArray(data?.apiData) ? data.apiData : [];
           resolve(files.map((item: any) => {
             const file = this.utilityHelperService.toCamelCaseKeys(item);
             const name = file.issueName ?? file.originalFileName ?? file.azureFileName ?? file.fileName ?? file.name ?? 'Attachment';
@@ -261,3 +261,5 @@ export class BrainstormService {
     });
   }
 }
+
+

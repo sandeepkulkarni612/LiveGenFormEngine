@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Drawing.Charts;
+using DocumentFormat.OpenXml.Drawing.Charts;
 using LiveGenFormEngineServer.Connections;
 using LiveGenFormEngineServer.Models;
 using Newtonsoft.Json.Linq;
@@ -48,7 +48,7 @@ namespace LiveGenFormEngineServer.Services
                 string[] selectedList = commonPayload.selectedItemList
                     .Split(',', StringSplitOptions.RemoveEmptyEntries);
 
-                // 1️⃣ Soft delete existing selections
+                // 1 Soft delete existing selections
                 string deleteSql = @"
                     UPDATE livegen.check_box_list_data
                     SET is_delete = true,is_active = false,
@@ -66,7 +66,7 @@ namespace LiveGenFormEngineServer.Services
                     new NpgsqlParameter("@columnName", commonPayload.CheckBoxListColumnName)
                 );
 
-                // 2️⃣ Insert new selections
+                // 2 Insert new selections
                 string insertSql = @"
                     INSERT INTO livegen.check_box_list_data
                     (

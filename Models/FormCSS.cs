@@ -57,11 +57,10 @@
         public string? CreatedDate { get; set; }
         public string? Information { get; set; }
         public string? FormInformation { get; set; }
-
-          
-
-
-
+        public string? FormReportNote { get; set; }
+        public string? FormReportDescription { get; set; }
+        public int? Sortorder { get; set; }
+        public string? Group { get; set; }
 
         //For Error Handling
         public bool? isError { get; set; }

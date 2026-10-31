@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, NgZone, ChangeDetectorRef } from '@angular/core';
-import { CommonModule, AsyncPipe } from '@angular/common';
+import { CommonModule, AsyncPipe, DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { interval, Observable, Subscription, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -11,6 +11,8 @@ import { SidebarStateService } from '../../services/SidebarState.service';
 import { MatIconModule } from '@angular/material/icon';
 import { FormCSSService } from '../../services/FormCSS.service';
 import { SessionStateService } from '../../services/SessionState.service';
+import { HttpClient } from '@angular/common/http';
+import { EnvService } from '../../services/EnvService';
 
 @Component({
   selector: 'app-top-navbar',
@@ -18,6 +20,7 @@ import { SessionStateService } from '../../services/SessionState.service';
   imports: [
     CommonModule,
     AsyncPipe,
+    DatePipe,
     MatIconModule,
     UserProfileMenuComponent,
     SettingsMenuComponent,
@@ -47,6 +50,14 @@ import { SessionStateService } from '../../services/SessionState.service';
 
         <!-- Right: Actions -->
         <div class="flex items-center gap-6">
+          <div class="whitespace-nowrap text-md font-medium text-gray-600" title="Server time (UTC)">
+            <ng-container *ngIf="serverDateTime; else serverTimeLoading">
+              {{ serverDateTime | date:'dd-MMM-yyyy h:mm a':'UTC' }}
+            </ng-container>
+            <ng-template #serverTimeLoading>--</ng-template>
+            <span class="text-gray-400">UTC</span>
+          </div>
+
           <!-- Session Countdown -->
           <div class="flex items-center gap-2 bg-red-50 border border-red-300 rounded-lg px-3 py-1.5">
             <mat-icon class="text-red-500" style="font-size:18px;width:18px;height:18px;line-height:18px;">timer</mat-icon>
@@ -129,14 +140,19 @@ import { SessionStateService } from '../../services/SessionState.service';
 })
 export class TopNavbarComponent implements OnInit, OnDestroy {
   sessionCountdown: string = '--:--';
+  serverDateTime: Date | null = null;
   sessionWarning = false;
   showSessionExtendPopup = false;
   formTitle$: Observable<string>;
   sidebarCollapsed = false;
   private timeSubscription: Subscription | null = null;
+  private serverClockSubscription: Subscription | null = null;
+  private serverSyncSubscription: Subscription | null = null;
   private destroy$ = new Subject<void>();
   private sessionDurationSeconds = 0;
   private hasShownOneMinuteSessionPopup = false;
+  private serverTimeUtc = 0;
+  private serverTimeSyncedAt = 0;
 
   constructor(
     private router: Router,
@@ -145,12 +161,22 @@ export class TopNavbarComponent implements OnInit, OnDestroy {
     private pageTitleService: PageTitleService,
     private sidebarState: SidebarStateService,
     private formCSSService: FormCSSService,
-    private sessionState: SessionStateService
+    private sessionState: SessionStateService,
+    private http: HttpClient,
+    private envService: EnvService
   ) {
     this.formTitle$ = this.pageTitleService.title;
   }
 
   ngOnInit() {
+    this.syncServerTime();
+    this.serverClockSubscription = interval(1000).subscribe(() => {
+      this.updateServerDateTime();
+    });
+    this.serverSyncSubscription = interval(60_000).subscribe(() => {
+      this.syncServerTime();
+    });
+
     this.sidebarState.isCollapsed$
       .pipe(takeUntil(this.destroy$))
       .subscribe(collapsed => {
@@ -179,8 +205,42 @@ export class TopNavbarComponent implements OnInit, OnDestroy {
     if (this.timeSubscription) {
       this.timeSubscription.unsubscribe();
     }
+    this.serverClockSubscription?.unsubscribe();
+    this.serverSyncSubscription?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  private syncServerTime(): void {
+    this.http.get<{ serverTimeUtc: string }>(
+      `${this.envService.siteUrl}/api/PublicStats/GetServerTime`
+    ).pipe(takeUntil(this.destroy$)).subscribe({
+      next: ({ serverTimeUtc }) => {
+        const serverTimestamp = Date.parse(serverTimeUtc);
+        if (!Number.isFinite(serverTimestamp)) {
+          console.error('Server returned an invalid server time.');
+          return;
+        }
+
+        this.serverTimeUtc = serverTimestamp;
+        this.serverTimeSyncedAt = Date.now();
+        this.updateServerDateTime();
+        this.cdr.markForCheck();
+      },
+      error: (error) => {
+        console.error('Unable to load server time:', error);
+      }
+    });
+  }
+
+  private updateServerDateTime(): void {
+    if (!this.serverTimeUtc || !this.serverTimeSyncedAt) {
+      return;
+    }
+
+    const currentServerTime = new Date(this.serverTimeUtc + Date.now() - this.serverTimeSyncedAt);
+    this.serverDateTime = currentServerTime;
+    this.cdr.markForCheck();
   }
 
   private updateCountdown() {

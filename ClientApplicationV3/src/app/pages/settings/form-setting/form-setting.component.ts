@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
+﻿import { ChangeDetectorRef, Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -12,11 +12,12 @@ import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.serv
 import { FormFieldSettingService } from '../../../services/FormFieldSetting.service';
 import { UtilityHelperService } from '../../../utils/UtilityHelper.service';
 import { AddSpaceAfterCapitalPipe } from '../../../pipe/add-space-after-capital.pipe';
+import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-form-setting',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, AddSpaceAfterCapitalPipe],
+  imports: [CommonModule, ReactiveFormsModule, AddSpaceAfterCapitalPipe, MatIconModule],
   template: `
  @if(!showModel) {
 <div class="w-full">
@@ -154,10 +155,10 @@ import { AddSpaceAfterCapitalPipe } from '../../../pipe/add-space-after-capital.
     <div class="bg-white rounded-lg overflow-hidden shadow-lg max-w-sm w-full">
         <div class="p-4 pb-2 border-b flex items-center">
             <div *ngIf="popupMessage.includes('Success')" class="text-green-500">
-                <i class="fas fa-check-circle fa-lg"></i>
+            <mat-icon style="font-size:22px;width:22px;height:22px;line-height:22px;">check_circle</mat-icon>
             </div>
             <div *ngIf="popupMessage.includes('Error')" class="text-red-500">
-                <i class="fas fa-times-circle fa-lg"></i>
+            <mat-icon style="font-size:22px;width:22px;height:22px;line-height:22px;">cancel</mat-icon>
             </div>
             <h3 class="text-lg font-semibold ml-2 pl-2">{{ popupMessage.substring(0, popupMessage.lastIndexOf(':') - 1)
                 }}
@@ -381,3 +382,4 @@ export class FormSettingComponent implements OnInit {
  }
  
  
+

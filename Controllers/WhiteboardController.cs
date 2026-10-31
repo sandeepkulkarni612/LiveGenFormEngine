@@ -1,4 +1,4 @@
-using LiveGenFormEngineServer.Models;
+﻿using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,14 +24,14 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Whiteboard payload is required.");
 
             Dictionary<string, object> result = await _whiteboardService.SaveBoardAsync(board);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("ListBoards")]
         public async Task<IActionResult> ListBoards()
         {
             List<Dictionary<string, object>> result = await _whiteboardService.ListBoardsAsync();
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("GetBoard/{recordId}")]
@@ -42,9 +42,9 @@ namespace LiveGenFormEngineServer.Controllers
 
             Dictionary<string, object>? result = await _whiteboardService.GetBoardByIdAsync(parsedRecordId);
             if (result == null)
-                return NotFound(new { apidata = new { message = "Whiteboard not found" } });
+                return NotFound(new { apiData = new { message = "Whiteboard not found" } });
 
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpDelete("DeleteBoard/{recordId}")]
@@ -54,7 +54,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid recordId format.");
 
             Dictionary<string, object> result = await _whiteboardService.DeleteBoardAsync(parsedRecordId);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPost("AddComment/{recordId}")]
@@ -67,7 +67,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("CommentText is required.");
 
             Dictionary<string, object> result = await _whiteboardService.AddCommentAsync(parsedRecordId, comment);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("ListComments/{recordId}")]
@@ -77,7 +77,8 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid recordId format.");
 
             List<Dictionary<string, object>> result = await _whiteboardService.ListCommentsAsync(parsedRecordId);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
     }
 }
+

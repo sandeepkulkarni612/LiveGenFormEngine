@@ -13,6 +13,7 @@ import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.serv
 import { FormFieldSettingService } from '../../../services/FormFieldSetting.service';
 import { MobileUsersService } from '../../../services/MobileUsers.service';
 import { AddSpaceAfterCapitalPipe } from '../../../pipe/add-space-after-capital.pipe';
+import { RoleService } from '../../../services/Role.service';
 
 const formControlList: any = {
   FirstName: { value: '', required: true, regexPattern: '^[a-zA-Z\\s]+$' },
@@ -52,7 +53,7 @@ const formControlList: any = {
             class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-full">
             Refresh
           </button>
-          <button (click)="openPopup('New', null)"
+          <button *ngIf="canInsertPermission" (click)="openPopup('New', null)"
             class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
             {{titleHeader}}
           </button>
@@ -134,11 +135,11 @@ const formControlList: any = {
                                 class="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-3 py-1 rounded-lg shadow-md transform hover:scale-105 transition">
                                 New License
                             </button> &nbsp;&nbsp; -->
-                            <button (click)="openPopup('Edit',row)"
+                            <button *ngIf="canUpdatePermission" (click)="openPopup('Edit',row)"
                                 class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
                                 Edit
                             </button> &nbsp;&nbsp;
-                            <button (click)="openPopup('Delete',row)"
+                            <button *ngIf="canDeletePermission" (click)="openPopup('Delete',row)"
                                 class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full">
                                 Delete
                             </button>
@@ -185,12 +186,12 @@ const formControlList: any = {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 overflow-y-auto pr-9"
                 style="max-height: calc(100vh - 250px); scrollbar-width: thin;">
 
-                <!-- ✅ Angular 19 version -->
+                <!--  Angular 19 version -->
                 @for (field of objectKeys(params); track field) {
 
                 @if(onlyEditableFields(field)) {
 
-                <!-- ✅ Textbox -->
+                <!--  Textbox -->
                 @if (!params[field].options && params[field].regexPattern) {
                 <div>
                     <label class="block text-md font-medium text-gray-700">
@@ -200,7 +201,7 @@ const formControlList: any = {
                     <input type="text" [formControlName]="field"
                         class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" />
 
-                    <!-- ✅ Regex error -->
+                    <!--  Regex error -->
                     @if (userForm.get(field)?.touched && userForm.get(field)?.errors?.['pattern']) {
                     <p class="text-red-500 text-sm mt-1">
                         Invalid {{ field | addSpaceAfterCapital }} format.
@@ -209,7 +210,7 @@ const formControlList: any = {
                 </div>
                 }
 
-                <!-- ✅ Dropdown -->
+                <!--  Dropdown -->
                 @if (params[field].options) {
                 <div>
                     <label class="block text-md font-medium text-gray-700">
@@ -227,7 +228,7 @@ const formControlList: any = {
                 </div>
                 }
 
-                <!-- ✅ Date Field -->
+                <!--  Date Field -->
                 @if (params[field].minDate) {
                 <div>
                     <label class="block text-md font-medium text-gray-700">
@@ -239,7 +240,7 @@ const formControlList: any = {
                 </div>
                 }
 
-                <!-- ✅ Numeric Field -->
+                <!--  Numeric Field -->
                 @if (params[field].min !== undefined && !params[field].options) {
                 <div>
                     <label class="block text-md font-medium text-gray-700">
@@ -255,25 +256,25 @@ const formControlList: any = {
             </div>
 
             <div class="flex justify-end space-x-4 mb-10 mr-10">
-                <button *ngIf="newUser"
+                <button *ngIf="newUser && canInsertPermission"
                     class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full"
                     type="button" (click)="SaveUser()" [disabled]="userForm.invalid">
                     Create User and Generate License
                 </button>
 
-                <button *ngIf="newLicense"
+                <button *ngIf="newLicense && canInsertPermission"
                     class="bg-purple-500 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-full"
                     type="button" (click)="SaveUser()" [disabled]="userForm.invalid">
                     Add New License
                 </button>
 
-                <button *ngIf="editUser"
+                <button *ngIf="editUser && canUpdatePermission"
                     class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full"
                     type="button" (click)="UpdateUser()">
                     Update User
                 </button>
 
-                <button *ngIf="deleteUser"
+                <button *ngIf="deleteUser && canDeletePermission"
                     class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full"
                     type="button" (click)="DeleteUser()">
                     Delete User
@@ -294,10 +295,10 @@ const formControlList: any = {
     <div class="bg-white rounded-lg overflow-hidden shadow-lg max-w-sm w-full">
         <div class="p-4 pb-2 border-b flex items-center">
             <div *ngIf="popupMessage.includes('Success')" class="text-green-500">
-                <i class="fas fa-check-circle fa-lg"></i>
+              <mat-icon style="font-size:22px;width:22px;height:22px;line-height:22px;">check_circle</mat-icon>
             </div>
             <div *ngIf="popupMessage.includes('Error')" class="text-red-500">
-                <i class="fas fa-times-circle fa-lg"></i>
+              <mat-icon style="font-size:22px;width:22px;height:22px;line-height:22px;">cancel</mat-icon>
             </div>
             <h3 class="text-lg font-semibold ml-2 pl-2">{{ popupMessage.substring(0, popupMessage.lastIndexOf(':') - 1)
                 }}
@@ -421,6 +422,9 @@ export class MobileUserRegistrationComponent implements OnInit {
 
   params: any = formControlList;
   objectKeys = Object.keys;
+  canInsertPermission = false;
+  canUpdatePermission = false;
+  canDeletePermission = false;
 
   constructor(private fb: FormBuilder,
     private http: HttpClient, private authService: AuthService,
@@ -428,6 +432,7 @@ export class MobileUserRegistrationComponent implements OnInit {
     private formCssService: FormCSSService,
     private commonDataUpdateService: CommonDataUpdateService,
     private formFieldSettingService: FormFieldSettingService, private mobileUsersService: MobileUsersService,
+    private roleService: RoleService,
     private pageTitleService: PageTitleService,
     private cdr: ChangeDetectorRef
   ) {
@@ -437,9 +442,24 @@ export class MobileUserRegistrationComponent implements OnInit {
     });
   }
 
-  ngOnInit() {
+  async ngOnInit(): Promise<void> {
     this.pageTitleService.setTitle('Mobile User Registration');
+    await this.loadPermissions();
     this.loadMobileUsersList();
+  }
+
+  private async loadPermissions(): Promise<void> {
+    try {
+      const permissions = await this.roleService.getMyFormPermissions('MOBILE-USER-CREATION-001');
+      this.canInsertPermission = permissions.canInsert;
+      this.canUpdatePermission = permissions.canUpdate;
+      this.canDeletePermission = permissions.canDelete;
+    } catch {
+      this.canInsertPermission = false;
+      this.canUpdatePermission = false;
+      this.canDeletePermission = false;
+    }
+    this.cdr.detectChanges();
   }
 
   onLabelClicked(label: string) {
@@ -512,6 +532,13 @@ export class MobileUserRegistrationComponent implements OnInit {
   newLicense: boolean = false;
 
   openPopup(action: string, row: any) {
+    if ((action === 'New' || action === 'NewLicense') && !this.canInsertPermission
+      || action === 'Edit' && !this.canUpdatePermission
+      || action === 'Delete' && !this.canDeletePermission) {
+      this.toastrNotificationService.showError('You do not have permission to perform this action.');
+      return;
+    }
+
     this.newUser = false;
     this.deleteUser = false;
     this.editUser = false;
@@ -569,7 +596,7 @@ export class MobileUserRegistrationComponent implements OnInit {
   async loadMobileUsersList() {
     var result: any = await this.mobileUsersService.getAllMobileUsersList();
     this.tableData = [];
-    this.tableData = result.apidata;
+    this.tableData = result.apiData;
 
     this.tableData = (this.tableData || []).map((row: any) => ({
       ...row,
@@ -641,6 +668,11 @@ export class MobileUserRegistrationComponent implements OnInit {
   }
 
   async SaveUser() {
+    if (!this.canInsertPermission) {
+      this.toastrNotificationService.showError('You do not have permission to create mobile users.');
+      return;
+    }
+
     const formControls: any = this.userForm.controls;
 
     // Build key-value pairs directly from form controls
@@ -662,11 +694,11 @@ export class MobileUserRegistrationComponent implements OnInit {
       this.http.post<any>(url, payload, { headers }).subscribe(
         async (data: any) => {
           try {
-            if (data.apidata[0].Result.toString().includes('Success')) {
-              this.toastrNotificationService.showSuccess(data.apidata[0].ResultMessage.toString());
+            if (data.apiData[0].Result.toString().includes('Success')) {
+              this.toastrNotificationService.showSuccess(data.apiData[0].ResultMessage.toString());
               this.closePopup();
             } else {
-              this.toastrNotificationService.showError(data.apidata[0].ResultMessage.toString());
+              this.toastrNotificationService.showError(data.apiData[0].ResultMessage.toString());
             }
 
           } catch (e) {
@@ -683,6 +715,11 @@ export class MobileUserRegistrationComponent implements OnInit {
   }
 
   UpdateUser() {
+    if (!this.canUpdatePermission) {
+      this.toastrNotificationService.showError('You do not have permission to update mobile users.');
+      return;
+    }
+
     const formControls: any = this.userForm.controls;
 
     const formValues = Object.keys(formControls).reduce((acc: any, key) => {
@@ -703,11 +740,11 @@ export class MobileUserRegistrationComponent implements OnInit {
     this.http.put<any>(url, payload, { headers }).subscribe(
       async (data: any) => {
         try {
-          if (data.apidata[0].Result.toString().includes('Success')) {
-            this.toastrNotificationService.showSuccess(data.apidata[0].ResultMessage.toString());
+          if (data.apiData[0].Result.toString().includes('Success')) {
+            this.toastrNotificationService.showSuccess(data.apiData[0].ResultMessage.toString());
             this.closePopup();
           } else {
-            this.toastrNotificationService.showError(data.apidata[0].ResultMessage.toString());
+            this.toastrNotificationService.showError(data.apiData[0].ResultMessage.toString());
           }
 
         } catch (e) {
@@ -721,16 +758,21 @@ export class MobileUserRegistrationComponent implements OnInit {
   }
 
   DeleteUser() {
+    if (!this.canDeletePermission) {
+      this.toastrNotificationService.showError('You do not have permission to delete mobile users.');
+      return;
+    }
+
     const headers = this.authService.getJwtToken();
     const url = `${this.envService.siteUrl}/api/MobileUsers/DeleteMobileUserByRecordId/${this.editingRow.RecordId}/${this.editingRow.Email}`;
     this.http.delete<any>(url, { headers }).subscribe(
       async (data: any) => {
         try {
-          if (data.apidata[0].Result.toString().includes('Success')) {
-            this.toastrNotificationService.showSuccess(data.apidata[0].ResultMessage.toString());
+          if (data.apiData[0].Result.toString().includes('Success')) {
+            this.toastrNotificationService.showSuccess(data.apiData[0].ResultMessage.toString());
             this.closePopup();
           } else {
-            this.toastrNotificationService.showError(data.apidata[0].ResultMessage.toString());
+            this.toastrNotificationService.showError(data.apiData[0].ResultMessage.toString());
           }
         } catch (e) {
           console.log('Error processing response:', e);
@@ -742,3 +784,4 @@ export class MobileUserRegistrationComponent implements OnInit {
     );
   }
 }
+

@@ -38,8 +38,8 @@ interface PublicBookingSlot {
         </div>
 
         <div class="grid gap-6 p-6 lg:grid-cols-[1.1fr_0.9fr]">
-          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div *ngIf="!bookingSubmitted" class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div *ngIf="!bookingSubmitted" class="grid grid-cols-1 md:grid-cols-2 gap-4">
 
               <!-- Select Date -->
               <div>
@@ -71,12 +71,16 @@ interface PublicBookingSlot {
                   <option [ngValue]="30">30 minutes</option>
                   <option [ngValue]="60">1 hour</option>
                   <option [ngValue]="120">2 hours</option>
+                  <option [ngValue]="180">3 hours</option>
+                  <option [ngValue]="240">4 hours</option>
+                  <option [ngValue]="360">6 hours</option>
+                  <option [ngValue]="720">Full day (8:00 AM - 8:00 PM)</option>
                 </select>
               </div>
 
             </div>
 
-           <div class="mt-4">
+           <div *ngIf="!bookingSubmitted" class="mt-4">
               <label class="text-sm font-semibold text-slate-700">
                 Available Slots
               </label>
@@ -134,11 +138,24 @@ interface PublicBookingSlot {
 
           <div class="rounded-xl border border-slate-200 bg-white p-4">
             <h2 class="text-lg font-semibold text-slate-800">Booking details</h2>
-            <div *ngIf="selectedSlot" class="mt-4 space-y-3 text-sm text-slate-600">
-              <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+            <div *ngIf="bookingSubmitted" class="mt-4 space-y-4">
+              <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+                Your booking request was submitted successfully.
+              </div>
+              <button type="button" (click)="startNewBooking()" class="w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500">
+                New booking
+              </button>
+              <button type="button" (click)="closeBookingWindow()" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Close window
+              </button>
+            </div>
+            <div *ngIf="!bookingSubmitted && (selectedSlot || isNewBookingMode)" class="mt-4 space-y-3 text-sm text-slate-600">
+              <div *ngIf="selectedSlot" class="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
                 <div class="text-sm font-semibold text-emerald-700">Selected slot</div>
                 <div class="mt-1 text-slate-800">{{ selectedSlot.label }}</div>
-                <!-- <div class="mt-1 text-slate-600">{{ selectedSlot.startTime }} - {{ selectedSlot.endTime }}</div> -->
+              </div>
+              <div *ngIf="!selectedSlot" class="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-slate-500">
+                Select an available slot to continue.
               </div>
               <div>
                 <label class="text-sm font-semibold text-slate-700">Your name</label>
@@ -149,14 +166,18 @@ interface PublicBookingSlot {
                 <input [(ngModel)]="guestEmail" type="email" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-sky-400" placeholder="Enter your email" />
               </div>
               <div>
+                <label class="text-sm font-semibold text-slate-700">Your mobile number</label>
+                <input [(ngModel)]="guestMobileNumber" type="tel" autocomplete="tel" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-sky-400" placeholder="Enter your mobile number" />
+              </div>
+              <div>
                 <label class="text-sm font-semibold text-slate-700">Notes</label>
                 <textarea [(ngModel)]="guestNotes" rows="3" class="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:border-sky-400" placeholder="Any details for the appointment"></textarea>
               </div>
-              <button type="button" (click)="submitBooking()" class="w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500">
+              <button type="button" (click)="submitBooking()" [disabled]="!selectedSlot" class="w-full rounded-lg bg-sky-600 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50">
                 Confirm booking
               </button>
             </div>
-            <div *ngIf="!selectedSlot" class="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
+            <div *ngIf="!bookingSubmitted && !selectedSlot && !isNewBookingMode" class="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
               Pick an open slot from the list to continue.
             </div>
           </div>
@@ -172,8 +193,11 @@ export class PublicBookingComponent implements OnInit {
   ownerUserEmail = '';
   selectedDate = this.toDateInputValue(new Date());
   selectedSlot: PublicBookingSlot | null = null;
+  bookingSubmitted = false;
+  isNewBookingMode = false;
   guestName = '';
   guestEmail = '';
+  guestMobileNumber = '';
   guestNotes = '';
   isLoading = false;
   durationMinutes = 30;
@@ -261,6 +285,7 @@ export class PublicBookingComponent implements OnInit {
 
   selectSlot(slot: PublicBookingSlot): void {
     this.selectedSlot = slot;
+    this.isNewBookingMode = false;
   }
 
   async submitBooking(): Promise<void> {
@@ -276,11 +301,16 @@ export class PublicBookingComponent implements OnInit {
       this.toastr.showWarning('Please enter your email.');
       return;
     }
+    if (!this.guestMobileNumber.trim()) {
+      this.toastr.showWarning('Please enter your mobile number.');
+      return;
+    }
 
     const payload: PublicBookingRequest = {
       ownerUserEmail: this.ownerUserEmail,
       guestName: this.guestName.trim(),
       guestEmail: this.guestEmail.trim(),
+      guestMobileNumber: this.guestMobileNumber.trim(),
       guestNotes: this.guestNotes.trim(),
       selectedDate: this.selectedDate,
       selectedSlotLabel: this.selectedSlot.label,
@@ -300,6 +330,8 @@ export class PublicBookingComponent implements OnInit {
       await this.loadEvents();
       this.calculateSlots();
       this.resetBookingForm();
+      this.bookingSubmitted = true;
+      this.isNewBookingMode = false;
       this.cdr.detectChanges();
       this.toastr.showSuccess(`Booking request received for ${payload.selectedSlotLabel} on ${this.formatDateForDisplay(this.selectedDate)}.`);
     } catch {
@@ -311,8 +343,19 @@ export class PublicBookingComponent implements OnInit {
     this.selectedSlot = null;
     this.guestName = '';
     this.guestEmail = '';
+    this.guestMobileNumber = '';
     this.guestNotes = '';
     this.cdr.detectChanges();
+  }
+
+  startNewBooking(): void {
+    this.bookingSubmitted = false;
+    this.isNewBookingMode = true;
+    this.resetBookingForm();
+  }
+
+  closeBookingWindow(): void {
+    window.close();
   }
 
   private formatDateForDisplay(dateValue: string): string {

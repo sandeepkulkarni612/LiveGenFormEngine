@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Drawing.Charts;
+using DocumentFormat.OpenXml.Drawing.Charts;
 using DocumentFormat.OpenXml.Spreadsheet;
 using DocumentFormat.OpenXml.Wordprocessing;
 using LiveGenFormEngineServer.Connections;
@@ -78,9 +78,18 @@ namespace LiveGenFormEngineServer.Repository
         {
             try
             {
+                var userEmail = _headerTokenValidationService.GetUserEmail();
+                if (string.IsNullOrWhiteSpace(userEmail))
+                {
+                    return new List<Dictionary<string, object>>();
+                }
+
                 string sql = @"SELECT * FROM livegen.mobile_users where is_active=true and created_by = @useremail  ORDER BY id ASC ";
 
-                List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@useremail", _headerTokenValidationService.GetUserEmail()));
+                List<Dictionary<string, object>> result = await _pgSqlQueryExecutor.QueryListAsync(
+                    sql,
+                    new NpgsqlParameter("@useremail", NpgsqlDbType.Text) { Value = userEmail }
+                );
                 return result;
             }
             catch (Exception ex)
@@ -544,6 +553,22 @@ namespace LiveGenFormEngineServer.Repository
 
                 dataList = await _pgSqlQueryExecutor.QueryListAsync(getJobList, new NpgsqlParameter("@job_assigned_user", NpgsqlDbType.Text) { Value = username });
 
+                 string getUserName = @" SELECT first_name, Last_name  FROM livegen.mobile_users  WHERE  email = @job_assigned_user AND is_active = true;";
+
+                var userNameData = await _pgSqlQueryExecutor.QueryListAsync(getUserName, new NpgsqlParameter("@job_assigned_user", NpgsqlDbType.Text) { Value = username });
+
+            if (userNameData.Count > 0)
+                {
+                    string firstName = userNameData[0]["FirstName"]?.ToString() ?? string.Empty;
+                    string lastName = userNameData[0]["LastName"]?.ToString() ?? string.Empty;
+
+                    foreach (var job in dataList)
+                    {
+                        job["FirstName"] = firstName;
+                        job["LastName"] = lastName;
+                    }
+                }
+
             }
             catch (ArgumentException ex)
             {
@@ -630,6 +655,14 @@ namespace LiveGenFormEngineServer.Repository
 
             string formattedToDate = toDate.ToString("yyyy-MM-dd");
 
+            DateTime jobSubmissionStartDate = DateTime.TryParse(commonPayload?.JobSubmissionStartDate, out var parsedJobStartDate)
+                ? parsedJobStartDate
+                : fromDate;
+
+            DateTime jobSubmissionEndDate = DateTime.TryParse(commonPayload?.JobSubmissionEndDate, out var parsedJobEndDate)
+                ? parsedJobEndDate
+                : toDate;
+
             //  1. Prepare the values
             var tableName = formName;
             var action = "GETBYRECORDID";
@@ -660,7 +693,7 @@ namespace LiveGenFormEngineServer.Repository
 
                 if (prodUrl)
                 {
-                    siteUrl = "https://livegenformengine.com/api/FormOperations/ExecuteOperationByLink";
+                    siteUrl = "https://livegentechnologies.com/api/FormOperations/ExecuteOperationByLink";
                 }
                 else
                 {
@@ -691,11 +724,15 @@ namespace LiveGenFormEngineServer.Repository
                     INSERT INTO livegen.mobile_jobs
                     (
                         client_id, client_code, form_name, form_code,user_email, is_active, is_delete, created_by, job_status, job_note, job_link, job_assigned_user, job_information, record_id_for_table_join,
+                        project_name,
+                        job_submission_start_date,
                         job_submission_end_date
                     )
                     VALUES
                     (
                         @clientId, @clientCode, @formName, @formCode, @userEmail, true, false, @createdBy, @jobStatus, @jobNote, @jobLink, @jobAssignedUser, @jobInformation, @recordId,
+                        @projectName,
+                        @jobSubmissionStartDate,
                         @jobSubmissionEndDate
                     )
                      RETURNING record_id;";
@@ -729,7 +766,12 @@ namespace LiveGenFormEngineServer.Repository
 
                     cmd.Parameters.Add("@recordId", NpgsqlDbType.Uuid).Value = recordId;
 
-                    cmd.Parameters.Add("@jobSubmissionEndDate", NpgsqlDbType.TimestampTz).Value = DateTime.UtcNow.AddDays(7);
+                    cmd.Parameters.Add("@projectName", NpgsqlDbType.Text).Value =
+                        (object?)commonPayload.ProjectName ?? DBNull.Value;
+
+                    cmd.Parameters.Add("@jobSubmissionStartDate", NpgsqlDbType.Timestamp).Value = jobSubmissionStartDate;
+
+                    cmd.Parameters.Add("@jobSubmissionEndDate", NpgsqlDbType.Timestamp).Value = jobSubmissionEndDate;
 
                     var insertedRecordId = await cmd.ExecuteScalarAsync();
 
@@ -812,7 +854,7 @@ namespace LiveGenFormEngineServer.Repository
                     (object?)commonPayload.JobInformation ?? DBNull.Value;
 
                 cmd.Parameters.Add("@JobNote", NpgsqlDbType.Text).Value =
-                    (object?)commonPayload.JobInformation ?? DBNull.Value;
+                    (object?)commonPayload.JobNote ?? DBNull.Value;
 
                 cmd.Parameters.Add("@JobStatus", NpgsqlDbType.Text).Value = "Completed";
 
@@ -1031,11 +1073,13 @@ namespace LiveGenFormEngineServer.Repository
                         DateTime licenseRegisterDate;
                         DateTime licenseExpiryDate;
 
-                        // ✅ Safely parse dates
+                        //  Safely parse dates
                         DateTime.TryParse(registerLicenseDetails[0]["LicenseRegisterDate"]?.ToString(), out licenseRegisterDate);
                         DateTime.TryParse(registerLicenseDetails[0]["LicenseExpiryDate"]?.ToString(), out licenseExpiryDate);
 
-                        // ✅ Check success before generating token
+                        string fullName = registerLicenseDetails[0]["FirstName"]?.ToString() ?? string.Empty + " " + registerLicenseDetails[0]["LastName"]?.ToString() ?? string.Empty;
+
+                        //  Check success before generating token
 
                         token = _jwtTokenGenerationService.GenerateTokenForMobileRegister(
                              licenseCode,
@@ -1061,7 +1105,7 @@ namespace LiveGenFormEngineServer.Repository
                         data["ToEmail"] = userEmail;
                         data["Subject"] = "Mobile User Registration";
 
-                        string fullName = registerLicenseDetails[0]["FirstName"]?.ToString() ?? string.Empty + " " + registerLicenseDetails[0]["LastName"]?.ToString() ?? string.Empty;
+                        
 
                         string emailBodyMatter = LicenseCodeRegisteredEmailBody(fullName, licenseCode, licenseRegisterDate, licenseExpiryDate);
 

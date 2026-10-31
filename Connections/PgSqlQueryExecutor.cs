@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Spreadsheet;
+using DocumentFormat.OpenXml.Spreadsheet;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
@@ -69,7 +69,7 @@ namespace LiveGenFormEngineServer.Connections
                     if (string.IsNullOrWhiteSpace(str))
                         return DBNull.Value;
 
-                    // UUID → uuid
+                    // UUID  uuid
                     if (Guid.TryParse(str, out var guid))
                         return guid;
 
@@ -85,7 +85,7 @@ namespace LiveGenFormEngineServer.Connections
                     if (decimal.TryParse(str, NumberStyles.Number, CultureInfo.InvariantCulture, out var decVal))
                         return decVal;
 
-                    // Timestamp → UTC timestamptz
+                    // Timestamp  UTC timestamptz
                     if (DateTimeOffset.TryParse(
                             str,
                             CultureInfo.InvariantCulture,
@@ -93,7 +93,7 @@ namespace LiveGenFormEngineServer.Connections
                             out var dto))
                         return dto.UtcDateTime;
 
-                    // Fallback → text
+                    // Fallback  text
                     return str;
                 }
                 else if (json.ValueKind == JsonValueKind.Number)
@@ -151,7 +151,7 @@ namespace LiveGenFormEngineServer.Connections
             if (value is DateTimeOffset dtoVal)
                 return dtoVal.UtcDateTime;   // timestamptz
 
-            // Fallback → text / jsonb / bytea
+            // Fallback  text / jsonb / bytea
             return value;
         }
 
@@ -171,13 +171,13 @@ namespace LiveGenFormEngineServer.Connections
                 bool addUnderscore =
                     i > 0 &&
                     (
-                        // Case change: lower/digit → upper
+                        // Case change: lower/digit  upper
                         (char.IsUpper(current) && (char.IsLower(prev.Value) || char.IsDigit(prev.Value))) ||
 
-                        // Acronym end: APIKey → api_key
+                        // Acronym end: APIKey  api_key
                         (char.IsUpper(current) && char.IsUpper(prev.Value) && next.HasValue && char.IsLower(next.Value)) ||
 
-                        // Letter → number
+                        // Letter  number
                         (char.IsDigit(current) && char.IsLetter(prev.Value))
                     );
 
@@ -344,6 +344,8 @@ namespace LiveGenFormEngineServer.Connections
                     event_title       TEXT NOT NULL,
                     event_description TEXT NULL,
                     event_location    TEXT NULL,
+                    event_email       VARCHAR(320) NULL,
+                    event_mobile_number VARCHAR(50) NULL,
                     event_date        DATE NOT NULL,
                     start_time        TIME NULL,
                     end_time          TIME NULL,
@@ -372,6 +374,12 @@ namespace LiveGenFormEngineServer.Connections
 
                 ALTER TABLE ""{schemaName}"".""calendar_events""
                     ADD COLUMN IF NOT EXISTS recurring_day SMALLINT NULL;
+
+                ALTER TABLE ""{schemaName}"".""calendar_events""
+                    ADD COLUMN IF NOT EXISTS event_email VARCHAR(320) NULL;
+
+                ALTER TABLE ""{schemaName}"".""calendar_events""
+                    ADD COLUMN IF NOT EXISTS event_mobile_number VARCHAR(50) NULL;
 
                 CREATE UNIQUE INDEX IF NOT EXISTS calendar_events_record_id_uidx
                     ON ""{schemaName}"".""calendar_events"" (record_id);
@@ -670,7 +678,7 @@ namespace LiveGenFormEngineServer.Connections
 
         //public async Task<List<Dictionary<string, object>>> GetGridVisibleColumnList(string userEmail , string formCode)
         //{
-        //    // Identifiers cannot be parameterized → sanitize strictly
+        //    // Identifiers cannot be parameterized  sanitize strictly
         //    formCode = SanitizeIdentifier(ToSnakeCase(formCode));
         //    string sql = $@"
         //                       SELECT *
@@ -958,7 +966,7 @@ namespace LiveGenFormEngineServer.Connections
         {
             try
             {
-                // Identifiers cannot be parameterized → sanitize strictly
+                // Identifiers cannot be parameterized  sanitize strictly
                 tableName = _keyCaseConverter.StringConvertToSnakeCase(tableName);
                 conditionColumn = _keyCaseConverter.StringConvertToSnakeCase(conditionColumn);
                 string sql = string.Empty;

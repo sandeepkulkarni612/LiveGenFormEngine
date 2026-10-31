@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "requestid", "type": "text", "label": "Request ID", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Request ID", "errorMessage": "Request ID is required", "regexPattern": "" },
+    { "name": "requestedby", "type": "text", "label": "Requested By", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Technician name", "errorMessage": "Requester is required", "regexPattern": "" },
+    { "name": "jobnumber", "type": "text", "label": "Related Job Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Job Number", "errorMessage": "Job number is required", "regexPattern": "" },
+    { "name": "neededby", "type": "date", "label": "Needed By", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Needed By", "errorMessage": "Needed-by date is required", "regexPattern": "" },
+    { "name": "partdetails", "type": "repeater", "label": "Requested Parts", "fields": [
+      { "name": "partnumber", "type": "text", "label": "Part Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Part Number", "errorMessage": "Part number is required", "regexPattern": "" },
+      { "name": "partdescription", "type": "text", "label": "Description", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Part Description", "errorMessage": "Description is required", "regexPattern": "" },
+      { "name": "quantity", "type": "number", "label": "Quantity", "dataType": "integer", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Quantity", "errorMessage": "Quantity is required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Requested Parts", "errorMessage": "Parts are required", "regexPattern": "" },
+    { "name": "priority", "type": "select", "label": "Request Priority", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "optionItems": [{ "text": "Standard", "value": "standard" }, { "text": "Urgent", "value": "urgent" }], "placeholder": "Select priority", "errorMessage": "Priority is required", "regexPattern": "" }
+  ]
+}

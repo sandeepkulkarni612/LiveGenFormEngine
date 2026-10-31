@@ -17,7 +17,7 @@ namespace LiveGenFormEngineServer.Services
         private readonly PgSqlQueryExecutor _pgSqlQueryExecutor;
         private readonly IHttpClientFactory _httpClientFactory;
 
-        // Per-request in-memory cache: formCode → parsed form_json root element
+        // Per-request in-memory cache: formCode  parsed form_json root element
         private readonly Dictionary<string, JsonElement?> _formJsonCache =
             new(StringComparer.OrdinalIgnoreCase);
 
@@ -29,11 +29,11 @@ namespace LiveGenFormEngineServer.Services
             _httpClientFactory  = httpClientFactory;
         }
 
-        // ─────────────────────────────────────────────────────────────────────
+        //                                                                      
         // PUBLIC: Resolve single-select display text
-        //   selectedValue  — the raw value stored in the form data column
-        //   returns        — matching option text, or selectedValue if not found
-        // ─────────────────────────────────────────────────────────────────────
+        //   selectedValue  - the raw value stored in the form data column
+        //   returns        - matching option text, or selectedValue if not found
+        //                                                                      
         public async Task<string> ResolveSelectDisplayTextAsync(
             string formCode, string fieldName, string selectedValue)
         {
@@ -50,11 +50,11 @@ namespace LiveGenFormEngineServer.Services
             return !string.IsNullOrEmpty(match?.Text) ? match!.Text : selectedValue;
         }
 
-        // ─────────────────────────────────────────────────────────────────────
+        //                                                                      
         // PUBLIC: Resolve multiselect display text (single record)
-        //   recordId — UUID stored in the form data column
-        //   returns  — comma-separated display texts of selected options
-        // ─────────────────────────────────────────────────────────────────────
+        //   recordId - UUID stored in the form data column
+        //   returns  - comma-separated display texts of selected options
+        //                                                                      
         public async Task<string> ResolveMultiSelectDisplayTextAsync(
             string formCode, string fieldName, string recordId)
         {
@@ -102,11 +102,11 @@ namespace LiveGenFormEngineServer.Services
             return string.Join(", ", displayTexts);
         }
 
-        // ─────────────────────────────────────────────────────────────────────
+        //                                                                      
         // PUBLIC: Resolve multiselect for a batch of record IDs at once
         //   Avoids N+1 queries when resolving an entire grid result set.
-        //   Returns: recordId (string) → comma-separated display text
-        // ─────────────────────────────────────────────────────────────────────
+        //   Returns: recordId (string)  comma-separated display text
+        //                                                                      
         public async Task<Dictionary<string, string>> ResolveMultiSelectBatchAsync(
             string formCode, string fieldName, Guid[] recordIds)
         {
@@ -162,12 +162,12 @@ namespace LiveGenFormEngineServer.Services
             return result;
         }
 
-        // ─────────────────────────────────────────────────────────────────────
+        
         // PUBLIC: Get all options for a field
         //   Reads form_css.form_json, locates the field, returns its options.
-        //   Choice 1 – API  : optionSource == "api" → calls optionApiUrl
-        //   Choice 2 – JSON : uses optionItems array embedded in form_json
-        // ─────────────────────────────────────────────────────────────────────
+        //   Choice 1  API  : optionSource == "api"  calls optionApiUrl
+        //   Choice 2  JSON : uses optionItems array embedded in form_json
+       
         public async Task<List<FieldOption>?> GetFieldOptionsAsync(string formCode, string fieldName)
         {
             try
@@ -178,7 +178,7 @@ namespace LiveGenFormEngineServer.Services
 
                 var field = fieldDef.Value;
 
-                // ── Choice 1: API source ──────────────────────────────────
+                //    Choice 1: API source                                   
                 if (field.TryGetProperty("optionSource", out var srcProp) &&
                     string.Equals(srcProp.GetString(), "api", StringComparison.OrdinalIgnoreCase))
                 {
@@ -217,7 +217,7 @@ namespace LiveGenFormEngineServer.Services
                     return apiOptions;
                 }
 
-                // ── Choice 2: JSON / manual optionItems ───────────────────
+                //    Choice 2: JSON / manual optionItems                    
                 if (!field.TryGetProperty("optionItems", out var optionItemsProp) ||
                     optionItemsProp.ValueKind != JsonValueKind.Array)
                     return null;
@@ -238,10 +238,10 @@ namespace LiveGenFormEngineServer.Services
             }
         }
 
-        // ─────────────────────────────────────────────────────────────────────
+        //                                                                      
         // PRIVATE: Load and cache form_css.form_json, then find the field by name
         // Searches recursively through 'fields' and 'children' arrays
-        // ─────────────────────────────────────────────────────────────────────
+        //                                                                      
         private async Task<JsonElement?> GetFieldDefinitionFromFormJsonAsync(string formCode, string fieldName)
         {
             try
@@ -319,3 +319,4 @@ namespace LiveGenFormEngineServer.Services
     /// <summary>Simple value object for a single field option (text/value pair).</summary>
     public sealed record FieldOption(string Text, string Value);
 }
+

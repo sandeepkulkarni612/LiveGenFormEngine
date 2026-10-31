@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+﻿import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -7,7 +7,7 @@ import { FormCSSService } from '../../../services/FormCSS.service';
 import { RoleService } from '../../../services/Role.service';
 import { ToastrNotificationService } from '../../../services/ToastrNotification.service';
 import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.service';
-import { FormAccessItem, RoleItem, STATIC_FORMS } from './role-management.models';
+import { FormAccessItem, RoleItem, STATIC_FORMS, normalizeRoleFormCode } from './role-management.models';
 import { PageTitleService } from '../../../services/PageTitle.service';
 
 @Component({
@@ -41,7 +41,7 @@ import { PageTitleService } from '../../../services/PageTitle.service';
       <button (click)="loadRoles()" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-full">
         Refresh
       </button>
-      <button (click)="openRoleForm('New', null)"
+      <button *ngIf="canCreateRole" (click)="openRoleForm('New', null)"
         class="flex items-center gap-2 bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
         <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">add</mat-icon>
         New Role
@@ -80,18 +80,18 @@ import { PageTitleService } from '../../../services/PageTitle.service';
               </span>
             </td>
             <td class="px-4 py-2 border-b border-gray-300">
-              <button (click)="openFormAccess(role)"
+              <button *ngIf="canManageFormAccess" (click)="openFormAccess(role)"
                 class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-full" title="Manage Forms">
                 Manage Forms
               </button>
             </td>
             <td class="px-4 py-2 border-b border-gray-300">
               <div class="flex items-center gap-2">
-                <button (click)="openRoleForm('Edit', role)"
+                <button *ngIf="canUpdateRole" (click)="openRoleForm('Edit', role)"
                   class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full" title="Edit">
                   Edit
                 </button>
-                <button (click)="deleteRole(role)"
+                <button *ngIf="canDeleteRole" (click)="deleteRole(role)"
                   class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full" title="Delete">
                   Delete
                 </button>
@@ -170,12 +170,7 @@ import { PageTitleService } from '../../../services/PageTitle.service';
               <div class="flex items-center gap-2">
                 <mat-icon class="text-purple-600" style="font-size:18px;width:18px;height:18px;line-height:18px;">lock</mat-icon>
                 <span class="text-sm font-semibold text-purple-800">Static / System Pages</span>
-                <span class="ml-1 px-2 py-0.5 bg-purple-100 text-purple-600 rounded-full text-xs">{{ filteredStaticForms.length }} / {{ staticForms.length }} pages</span>
-              </div>
-              <div class="flex gap-2">
-                <button (click)="selectAllStaticForms()" type="button" class="text-xs text-purple-600 hover:underline">Select All</button>
-                <span class="text-gray-300">|</span>
-                <button (click)="clearAllStaticForms()" type="button" class="text-xs text-gray-500 hover:underline">Clear All</button>
+                <span class="ml-1 px-2 py-0.5 bg-purple-100 text-purple-600 rounded-full text-xs">{{ filteredStaticPermissionForms.length }} permission / {{ filteredStaticNonPermissionForms.length }} non-permission</span>
               </div>
             </div>
             <div class="p-4">
@@ -186,12 +181,21 @@ import { PageTitleService } from '../../../services/PageTitle.service';
                   placeholder="Search static pages..."
                   class="w-full px-3 py-2 border border-purple-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300" />
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div *ngFor="let form of filteredStaticForms" class="border rounded-lg p-3" [ngClass]="form.selected ? 'border-purple-400 bg-purple-50' : 'border-gray-200'">
+              <section *ngIf="filteredStaticPermissionForms.length" class="mb-5">
+                <div class="mb-2 flex items-center justify-between">
+                  <h3 class="text-xs font-semibold uppercase tracking-wide text-purple-700">Permission Forms</h3>
+                  <div class="flex gap-2">
+                    <button (click)="selectAllStaticPermissionForms()" type="button" class="text-xs text-purple-600 hover:underline">Select All</button>
+                    <span class="text-gray-300">|</span>
+                    <button (click)="clearAllStaticPermissionForms()" type="button" class="text-xs text-gray-500 hover:underline">Clear All</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div *ngFor="let form of filteredStaticPermissionForms" class="border rounded-lg p-3" [ngClass]="form.selected ? 'border-purple-400 bg-purple-50' : 'border-gray-200'">
                   <label class="flex items-center gap-3 cursor-pointer">
                     <input type="checkbox" [(ngModel)]="form.selected" (ngModelChange)="onFormSelectionChange(form)" class="w-4 h-4 accent-purple-600 cursor-pointer">
                     <div class="flex items-center gap-2 min-w-0 flex-1">
-                      <mat-icon class="text-purple-400 shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">{{ form.formIcon || 'description' }}</mat-icon>
+                      <mat-icon class="text-purple-400 shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">{{ resolveMaterialIcon(form.formIcon) }}</mat-icon>
                       <span class="text-sm font-medium text-gray-800 truncate">{{ form.clientFormName }}</span>
                     </div>
                   </label>
@@ -201,9 +205,32 @@ import { PageTitleService } from '../../../services/PageTitle.service';
                     <label class="text-xs flex items-center gap-2"><input type="checkbox" [(ngModel)]="form.canDelete" [disabled]="!form.selected" class="accent-purple-600">Delete</label>
                   </div>
                 </div>
+                </div>
+              </section>
+
+              <section *ngIf="filteredStaticNonPermissionForms.length">
+                <div class="mb-2 flex items-center justify-between">
+                  <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500">Non-Permission Forms</h3>
+                  <div class="flex gap-2">
+                    <button (click)="selectAllStaticNonPermissionForms()" type="button" class="text-xs text-purple-600 hover:underline">Select All</button>
+                    <span class="text-gray-300">|</span>
+                    <button (click)="clearAllStaticNonPermissionForms()" type="button" class="text-xs text-gray-500 hover:underline">Clear All</button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div *ngFor="let form of filteredStaticNonPermissionForms" class="border rounded-lg p-3" [ngClass]="form.selected ? 'border-purple-400 bg-purple-50' : 'border-gray-200'">
+                    <label class="flex items-center gap-3 cursor-pointer">
+                      <input type="checkbox" [(ngModel)]="form.selected" (ngModelChange)="onFormSelectionChange(form)" class="w-4 h-4 accent-purple-600 cursor-pointer">
+                      <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <mat-icon class="text-purple-400 shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">{{ resolveMaterialIcon(form.formIcon) }}</mat-icon>
+                        <span class="text-sm font-medium text-gray-800 truncate">{{ form.clientFormName }}</span>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+              </section>
               </div>
             </div>
-          </div>
 
           <div class="border border-indigo-200 rounded-xl overflow-hidden">
             <div class="flex items-center justify-between px-4 py-3 bg-indigo-50 border-b border-indigo-200">
@@ -232,9 +259,9 @@ import { PageTitleService } from '../../../services/PageTitle.service';
                   <label class="flex items-center gap-3 cursor-pointer">
                     <input type="checkbox" [(ngModel)]="form.selected" (ngModelChange)="onFormSelectionChange(form)" class="w-4 h-4 accent-indigo-600 cursor-pointer">
                     <div class="flex items-center gap-2 min-w-0 flex-1">
-                      <mat-icon class="text-indigo-400 shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">{{ form.formIcon || 'description' }}</mat-icon>
+                      <mat-icon class="text-indigo-400 shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">{{ resolveMaterialIcon(form.formIcon) }}</mat-icon>
                       <span class="text-sm font-medium text-gray-800 truncate">{{ form.clientFormName }}</span>
-                      <span class="text-xs text-gray-400 truncate ml-auto">{{ form.formCode }}</span>
+                      <!-- <span class="text-xs text-gray-400 truncate ml-auto">{{ form.formCode }}</span> -->
                     </div>
                   </label>
                   <div class="mt-3 grid grid-cols-3 gap-2">
@@ -251,7 +278,7 @@ import { PageTitleService } from '../../../services/PageTitle.service';
 
       <div class="flex gap-3 px-6 py-4 border-t border-gray-100 shrink-0">
         <button type="button" (click)="closeAccessModal()" class="flex-1 py-2 text-sm font-medium rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 transition">Cancel</button>
-        <button type="button" (click)="saveFormAccess()" [disabled]="isSavingAccess" class="flex-1 py-2 text-sm font-medium rounded-lg text-white transition"
+        <button *ngIf="canManageFormAccess" type="button" (click)="saveFormAccess()" [disabled]="isSavingAccess" class="flex-1 py-2 text-sm font-medium rounded-lg text-white transition"
           [ngClass]="isSavingAccess ? 'bg-gray-300 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'">
           {{ isSavingAccess ? 'Saving...' : 'Save Access' }}
         </button>
@@ -267,6 +294,39 @@ export class RoleManagementComponent implements OnInit {
   filteredRoles: RoleItem[] = [];
   isLoadingRoles = false;
   roleSearch = '';
+  canCreateRole = false;
+  canUpdateRole = false;
+  canDeleteRole = false;
+  canManageFormAccess = false;
+
+  resolveMaterialIcon(icon: any): string {
+    const value = String(icon ?? '').trim();
+    if (!value) return 'description';
+    if (/^[a-z0-9_]+$/i.test(value)) return value;
+
+    const lowered = value.toLowerCase();
+    const map: { [key: string]: string } = {
+      'fa-eye': 'visibility',
+      'fa-edit': 'edit',
+      'fa-share-alt': 'share',
+      'fa-share-nodes': 'share',
+      'fa-qrcode': 'qr_code',
+      'fa-envelope': 'mail',
+      'fa-copy': 'content_copy',
+      'fa-trash': 'delete',
+      'fa-file-pdf': 'picture_as_pdf',
+      'fa-file-excel': 'table_chart',
+      'fa-file-word': 'description',
+      'fa-file-image': 'image',
+      'fa-mobile': 'phone_android'
+    };
+
+    for (const key of Object.keys(map)) {
+      if (lowered.includes(key)) return map[key];
+    }
+
+    return 'description';
+  }
 
   showRoleModal = false;
   roleFormMode: 'New' | 'Edit' = 'New';
@@ -301,7 +361,27 @@ export class RoleManagementComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.pageTitleService.setTitle('Role Management');
+    await this.loadRoleManagementPermissions();
     await this.loadRoles();
+  }
+
+  private async loadRoleManagementPermissions(): Promise<void> {
+    try {
+      const [rolePermissions, formAccessPermissions] = await Promise.all([
+        this.roleService.getMyFormPermissions('ROLE-MGMT-001'),
+        this.roleService.getMyFormPermissions('FORM-PERMISSION-001')
+      ]);
+      this.canCreateRole = rolePermissions.canInsert;
+      this.canUpdateRole = rolePermissions.canUpdate;
+      this.canDeleteRole = rolePermissions.canDelete;
+      this.canManageFormAccess = formAccessPermissions.canUpdate;
+    } catch {
+      this.canCreateRole = false;
+      this.canUpdateRole = false;
+      this.canDeleteRole = false;
+      this.canManageFormAccess = false;
+    }
+    this.cdr.detectChanges();
   }
 
   async loadRoles(): Promise<void> {
@@ -341,6 +421,11 @@ export class RoleManagementComponent implements OnInit {
   }
 
   openRoleForm(mode: 'New' | 'Edit', role: RoleItem | null): void {
+    if ((mode === 'New' && !this.canCreateRole) || (mode === 'Edit' && !this.canUpdateRole)) {
+      this.toastr.showError('You do not have permission to manage roles.');
+      return;
+    }
+
     this.roleFormMode = mode;
     this.editingRecordId = role?.recordId ?? null;
     this.roleForm.reset({
@@ -358,6 +443,12 @@ export class RoleManagementComponent implements OnInit {
   }
 
   async saveRole(): Promise<void> {
+    const permitted = this.roleFormMode === 'New' ? this.canCreateRole : this.canUpdateRole;
+    if (!permitted) {
+      this.toastr.showError('You do not have permission to save this role.');
+      return;
+    }
+
     if (this.roleForm.invalid) {
       this.roleForm.markAllAsTouched();
       return;
@@ -392,6 +483,11 @@ export class RoleManagementComponent implements OnInit {
   }
 
   async deleteRole(role: RoleItem): Promise<void> {
+    if (!this.canDeleteRole) {
+      this.toastr.showError('You do not have permission to delete roles.');
+      return;
+    }
+
     if (!confirm(`Delete role "${role.name}"? This will remove all form access entries for this role.`)) {
       return;
     }
@@ -421,7 +517,7 @@ export class RoleManagementComponent implements OnInit {
   }
 
   private normalizeCode(value: any): string {
-    return String(value ?? '').trim().toUpperCase();
+    return normalizeRoleFormCode(value);
   }
 
   private resolveFormName(form: any, formCode: string): string {
@@ -437,23 +533,49 @@ export class RoleManagementComponent implements OnInit {
   }
 
   private normalizeAccessRow(formCode: string, row: any): FormAccessItem {
+    const formDefinition = STATIC_FORMS.find(form => this.normalizeCode(form.formCode) === this.normalizeCode(formCode));
+    const showCrudPermissions = formDefinition?.showCrudPermissions !== false;
     return {
       formCode,
       clientFormName: this.resolveFormName(row, formCode),
       formIcon: row.formIcon ?? 'description',
+      showCrudPermissions,
       selected: true,
-      canInsert: this.sanitizePermissionValue(row.canInsert, true),
-      canUpdate: this.sanitizePermissionValue(row.canUpdate, true),
-      canDelete: this.sanitizePermissionValue(row.canDelete, true)
+      canInsert: showCrudPermissions && this.sanitizePermissionValue(row.canInsert, true),
+      canUpdate: showCrudPermissions && this.sanitizePermissionValue(row.canUpdate, true),
+      canDelete: showCrudPermissions && this.sanitizePermissionValue(row.canDelete, true),
+      canShowActionMenu: this.sanitizePermissionValue(row.canShowActionMenu, true),
+      canViewMenu: this.sanitizePermissionValue(row.canViewMenu, true),
+      canEditMenu: this.sanitizePermissionValue(row.canEditMenu, true),
+      canShareMenu: this.sanitizePermissionValue(row.canShareMenu, true),
+      canGenerateQrMenu: this.sanitizePermissionValue(row.canGenerateQrMenu, true),
+      canEmailMenu: this.sanitizePermissionValue(row.canEmailMenu, true),
+      canCopyMenu: this.sanitizePermissionValue(row.canCopyMenu, true),
+      canGeneratePdfMenu: this.sanitizePermissionValue(row.canGeneratePdfMenu, true),
+      canExportExcelMenu: this.sanitizePermissionValue(row.canExportExcelMenu, true),
+      canExportWordMenu: this.sanitizePermissionValue(row.canExportWordMenu, true),
+      canExportImageMenu: this.sanitizePermissionValue(row.canExportImageMenu, true),
+      canExportRtfMenu: this.sanitizePermissionValue(row.canExportRtfMenu, true),
+      canSendToMobileMenu: this.sanitizePermissionValue(row.canSendToMobileMenu, true)
     };
   }
 
   get filteredStaticForms(): FormAccessItem[] {
+    return [...this.filteredStaticPermissionForms, ...this.filteredStaticNonPermissionForms];
+  }
+
+  get filteredStaticPermissionForms(): FormAccessItem[] {
+    return this.filterStaticForms(this.staticForms.filter(form => form.showCrudPermissions !== false));
+  }
+
+  get filteredStaticNonPermissionForms(): FormAccessItem[] {
+    return this.filterStaticForms(this.staticForms.filter(form => form.showCrudPermissions === false));
+  }
+
+  private filterStaticForms(forms: FormAccessItem[]): FormAccessItem[] {
     const query = (this.staticSearch || '').trim().toLowerCase();
-    if (!query) {
-      return this.staticForms;
-    }
-    return this.staticForms.filter((form) =>
+    if (!query) return forms;
+    return forms.filter((form) =>
       (form.clientFormName || '').toLowerCase().includes(query)
       || (form.formCode || '').toLowerCase().includes(query)
     );
@@ -471,6 +593,11 @@ export class RoleManagementComponent implements OnInit {
   }
 
   async openFormAccess(role: RoleItem): Promise<void> {
+    if (!this.canManageFormAccess) {
+      this.toastr.showError('You do not have permission to manage form access.');
+      return;
+    }
+
     this.selectedRole = role;
     this.showAccessModal = true;
     this.isLoadingForms = true;
@@ -480,7 +607,7 @@ export class RoleManagementComponent implements OnInit {
       const allFormsRaw: any = await this.formCSSService.GetAllFormList();
       const allForms: any[] = Array.isArray(allFormsRaw)
         ? allFormsRaw
-        : (allFormsRaw?.apiData ?? allFormsRaw?.apidata ?? []);
+        : (allFormsRaw?.apiData ?? []);
 
       const assigned: any[] = await this.roleService.getFormAccess(role.recordId);
       const assignedMap = new Map<string, any>();
@@ -520,7 +647,20 @@ export class RoleManagementComponent implements OnInit {
           selected: false,
           canInsert: true,
           canUpdate: true,
-          canDelete: true
+          canDelete: true,
+          canShowActionMenu: true,
+          canViewMenu: true,
+          canEditMenu: true,
+          canShareMenu: true,
+          canGenerateQrMenu: true,
+          canEmailMenu: true,
+          canCopyMenu: true,
+          canGeneratePdfMenu: true,
+          canExportExcelMenu: true,
+          canExportWordMenu: true,
+          canExportImageMenu: true,
+          canExportRtfMenu: true,
+          canSendToMobileMenu: true
         };
       }).filter((form: FormAccessItem) =>
         !!this.normalizeCode(form.formCode)
@@ -528,8 +668,46 @@ export class RoleManagementComponent implements OnInit {
       );
 
       if (this.isAdminRole(role)) {
-        this.staticForms = this.staticForms.map((form) => ({ ...form, selected: true, canInsert: true, canUpdate: true, canDelete: true }));
-        this.availableForms = this.availableForms.map((form) => ({ ...form, selected: true, canInsert: true, canUpdate: true, canDelete: true }));
+        this.staticForms = this.staticForms.map((form) => ({
+          ...form,
+          selected: true,
+          canInsert: form.showCrudPermissions === false ? false : true,
+          canUpdate: form.showCrudPermissions === false ? false : true,
+          canDelete: form.showCrudPermissions === false ? false : true,
+          canShowActionMenu: true,
+          canViewMenu: true,
+          canEditMenu: true,
+          canShareMenu: true,
+          canGenerateQrMenu: true,
+          canEmailMenu: true,
+          canCopyMenu: true,
+          canGeneratePdfMenu: true,
+          canExportExcelMenu: true,
+          canExportWordMenu: true,
+          canExportImageMenu: true,
+          canExportRtfMenu: true,
+          canSendToMobileMenu: true
+        }));
+        this.availableForms = this.availableForms.map((form) => ({
+          ...form,
+          selected: true,
+          canInsert: true,
+          canUpdate: true,
+          canDelete: true,
+          canShowActionMenu: true,
+          canViewMenu: true,
+          canEditMenu: true,
+          canShareMenu: true,
+          canGenerateQrMenu: true,
+          canEmailMenu: true,
+          canCopyMenu: true,
+          canGeneratePdfMenu: true,
+          canExportExcelMenu: true,
+          canExportWordMenu: true,
+          canExportImageMenu: true,
+          canExportRtfMenu: true,
+          canSendToMobileMenu: true
+        }));
       }
     } catch {
       this.toastr.showError('Failed to load forms');
@@ -553,23 +731,62 @@ export class RoleManagementComponent implements OnInit {
       form.canInsert = false;
       form.canUpdate = false;
       form.canDelete = false;
+      form.canShowActionMenu = false;
+      form.canViewMenu = false;
+      form.canEditMenu = false;
+      form.canShareMenu = false;
+      form.canGenerateQrMenu = false;
+      form.canEmailMenu = false;
+      form.canCopyMenu = false;
+      form.canGeneratePdfMenu = false;
+      form.canExportExcelMenu = false;
+      form.canExportWordMenu = false;
+      form.canExportImageMenu = false;
+      form.canExportRtfMenu = false;
+      form.canSendToMobileMenu = false;
       return;
     }
 
-    if (!form.canInsert && !form.canUpdate && !form.canDelete) {
+    if (form.showCrudPermissions !== false && !form.canInsert && !form.canUpdate && !form.canDelete && !form.canShowActionMenu) {
       form.canInsert = true;
       form.canUpdate = true;
       form.canDelete = true;
+      form.canShowActionMenu = true;
+      form.canViewMenu = true;
+      form.canEditMenu = true;
+      form.canShareMenu = true;
+      form.canGenerateQrMenu = true;
+      form.canEmailMenu = true;
+      form.canCopyMenu = true;
+      form.canGeneratePdfMenu = true;
+      form.canExportExcelMenu = true;
+      form.canExportWordMenu = true;
+      form.canExportImageMenu = true;
+      form.canExportRtfMenu = true;
+      form.canSendToMobileMenu = true;
     }
   }
 
   selectAllForms(): void {
     this.availableForms.forEach((f) => {
       f.selected = true;
-      if (!f.canInsert && !f.canUpdate && !f.canDelete) {
+      if (f.showCrudPermissions !== false && !f.canInsert && !f.canUpdate && !f.canDelete && !f.canShowActionMenu) {
         f.canInsert = true;
         f.canUpdate = true;
         f.canDelete = true;
+        f.canShowActionMenu = true;
+        f.canViewMenu = true;
+        f.canEditMenu = true;
+        f.canShareMenu = true;
+        f.canGenerateQrMenu = true;
+        f.canEmailMenu = true;
+        f.canCopyMenu = true;
+        f.canGeneratePdfMenu = true;
+        f.canExportExcelMenu = true;
+        f.canExportWordMenu = true;
+        f.canExportImageMenu = true;
+        f.canExportRtfMenu = true;
+        f.canSendToMobileMenu = true;
       }
     });
   }
@@ -580,30 +797,98 @@ export class RoleManagementComponent implements OnInit {
       f.canInsert = false;
       f.canUpdate = false;
       f.canDelete = false;
+      f.canShowActionMenu = false;
+      f.canViewMenu = false;
+      f.canEditMenu = false;
+      f.canShareMenu = false;
+      f.canGenerateQrMenu = false;
+      f.canEmailMenu = false;
+      f.canCopyMenu = false;
+      f.canGeneratePdfMenu = false;
+      f.canExportExcelMenu = false;
+      f.canExportWordMenu = false;
+      f.canExportImageMenu = false;
+      f.canExportRtfMenu = false;
+      f.canSendToMobileMenu = false;
     });
   }
 
   selectAllStaticForms(): void {
-    this.staticForms.forEach((f) => {
-      f.selected = true;
-      if (!f.canInsert && !f.canUpdate && !f.canDelete) {
-        f.canInsert = true;
-        f.canUpdate = true;
-        f.canDelete = true;
+    this.selectStaticForms(this.staticForms);
+  }
+
+  clearAllStaticForms(): void {
+    this.clearStaticForms(this.staticForms);
+  }
+
+  selectAllStaticPermissionForms(): void {
+    this.selectStaticForms(this.staticForms.filter(form => form.showCrudPermissions !== false));
+  }
+
+  clearAllStaticPermissionForms(): void {
+    this.clearStaticForms(this.staticForms.filter(form => form.showCrudPermissions !== false));
+  }
+
+  selectAllStaticNonPermissionForms(): void {
+    this.selectStaticForms(this.staticForms.filter(form => form.showCrudPermissions === false));
+  }
+
+  clearAllStaticNonPermissionForms(): void {
+    this.clearStaticForms(this.staticForms.filter(form => form.showCrudPermissions === false));
+  }
+
+  private selectStaticForms(forms: FormAccessItem[]): void {
+    forms.forEach((form) => {
+      form.selected = true;
+      if (form.showCrudPermissions !== false && !form.canInsert && !form.canUpdate && !form.canDelete && !form.canShowActionMenu) {
+        form.canInsert = true;
+        form.canUpdate = true;
+        form.canDelete = true;
+        form.canShowActionMenu = true;
+        form.canViewMenu = true;
+        form.canEditMenu = true;
+        form.canShareMenu = true;
+        form.canGenerateQrMenu = true;
+        form.canEmailMenu = true;
+        form.canCopyMenu = true;
+        form.canGeneratePdfMenu = true;
+        form.canExportExcelMenu = true;
+        form.canExportWordMenu = true;
+        form.canExportImageMenu = true;
+        form.canExportRtfMenu = true;
+        form.canSendToMobileMenu = true;
       }
     });
   }
 
-  clearAllStaticForms(): void {
-    this.staticForms.forEach((f) => {
+  private clearStaticForms(forms: FormAccessItem[]): void {
+    forms.forEach((f) => {
       f.selected = false;
       f.canInsert = false;
       f.canUpdate = false;
       f.canDelete = false;
+      f.canShowActionMenu = false;
+      f.canViewMenu = false;
+      f.canEditMenu = false;
+      f.canShareMenu = false;
+      f.canGenerateQrMenu = false;
+      f.canEmailMenu = false;
+      f.canCopyMenu = false;
+      f.canGeneratePdfMenu = false;
+      f.canExportExcelMenu = false;
+      f.canExportWordMenu = false;
+      f.canExportImageMenu = false;
+      f.canExportRtfMenu = false;
+      f.canSendToMobileMenu = false;
     });
   }
 
   async saveFormAccess(): Promise<void> {
+    if (!this.canManageFormAccess) {
+      this.toastr.showError('You do not have permission to update form access.');
+      return;
+    }
+
     if (!this.selectedRole) {
       return;
     }
@@ -622,9 +907,22 @@ export class RoleManagementComponent implements OnInit {
       const roleIsAdmin = this.isAdminRole(this.selectedRole);
       const accessEntries = selected.map((f) => ({
         formCode: f.formCode,
-        canInsert: roleIsAdmin ? true : !!f.canInsert,
-        canUpdate: roleIsAdmin ? true : !!f.canUpdate,
-        canDelete: roleIsAdmin ? true : !!f.canDelete
+          canInsert: f.showCrudPermissions === false ? false : roleIsAdmin ? true : !!f.canInsert,
+          canUpdate: f.showCrudPermissions === false ? false : roleIsAdmin ? true : !!f.canUpdate,
+          canDelete: f.showCrudPermissions === false ? false : roleIsAdmin ? true : !!f.canDelete,
+        canShowActionMenu: roleIsAdmin ? true : !!f.canShowActionMenu,
+        canViewMenu: roleIsAdmin ? true : !!f.canViewMenu,
+        canEditMenu: roleIsAdmin ? true : !!f.canEditMenu,
+        canShareMenu: roleIsAdmin ? true : !!f.canShareMenu,
+        canGenerateQrMenu: roleIsAdmin ? true : !!f.canGenerateQrMenu,
+        canEmailMenu: roleIsAdmin ? true : !!f.canEmailMenu,
+        canCopyMenu: roleIsAdmin ? true : !!f.canCopyMenu,
+        canGeneratePdfMenu: roleIsAdmin ? true : !!f.canGeneratePdfMenu,
+        canExportExcelMenu: roleIsAdmin ? true : !!f.canExportExcelMenu,
+        canExportWordMenu: roleIsAdmin ? true : !!f.canExportWordMenu,
+        canExportImageMenu: roleIsAdmin ? true : !!f.canExportImageMenu,
+        canExportRtfMenu: roleIsAdmin ? true : !!f.canExportRtfMenu,
+        canSendToMobileMenu: roleIsAdmin ? true : !!f.canSendToMobileMenu
       }));
 
       const formCodes = this.uniqueCodes(accessEntries.map((entry) => entry.formCode));
@@ -643,3 +941,5 @@ export class RoleManagementComponent implements OnInit {
     }
   }
 }
+
+

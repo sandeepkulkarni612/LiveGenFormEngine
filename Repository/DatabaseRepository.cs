@@ -10,6 +10,8 @@ using NpgsqlTypes;
 
 using System.Data;
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 
 using System.Text.Json;
 using System.Xml;
@@ -20,6 +22,8 @@ namespace LiveGenFormEngineServer.Repository
     {
         Task<string> CreateFormAsync(CreateForm model);
         Task<string> UpdateFormAsync(UpdateForm model);
+        Task<string> SendFormUpdateOtpAsync(string formCode);
+        Task<List<Dictionary<string, object>>> GetFormUpdateHistoryAsync(string formCode);
         Task<string> AddColumnsAsync(CreateForm model);
         Task<string> RemoveColumnsAsync(CreateForm model);
         Task<string> DeleteFormAsync(CreateForm model);
@@ -35,14 +39,19 @@ namespace LiveGenFormEngineServer.Repository
     {
         private readonly string _connectionString;
         private readonly PgSqlQueryExecutor _pgSqlQueryExecutor;
-        private IHeaderTokenValidationService _headerTokenValidationService;
+        private readonly IHeaderTokenValidationService _headerTokenValidationService;
+        private readonly AppSettingUtilityService _appSettingUtilityService;
 
-        public DatabaseRepository(SqlConnectionService connectionService, PgSqlQueryExecutor pgSqlQueryExecutor, IHeaderTokenValidationService headerTokenValidationService)
+        public DatabaseRepository(
+            SqlConnectionService connectionService,
+            PgSqlQueryExecutor pgSqlQueryExecutor,
+            IHeaderTokenValidationService headerTokenValidationService,
+            AppSettingUtilityService appSettingUtilityService)
         {
             _connectionString = connectionService.GetConnectionString();
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
             _headerTokenValidationService = headerTokenValidationService;
-
+            _appSettingUtilityService = appSettingUtilityService;
         }
 
         //public async Task<string> CreateFormAsync(CreateForm model)
@@ -637,6 +646,20 @@ namespace LiveGenFormEngineServer.Repository
                 await conn.OpenAsync();
                 await using var tx = await conn.BeginTransactionAsync();
 
+                const int maxGenerateAttempts = 10;
+                int attempts = 1;
+                while (await FormCodeExistsAsync(conn, tx, formCode) && attempts < maxGenerateAttempts)
+                {
+                    formCode = FormCodeGenerator.GenerateCode(tableName);
+                    attempts++;
+                }
+
+                if (await FormCodeExistsAsync(conn, tx, formCode))
+                {
+                    await tx.RollbackAsync();
+                    return "Error : Could not generate a unique form code. Please retry.";
+                }
+
                 /* ---------------- GET USER SCHEMA ---------------- */
 
                 List<Dictionary<string, object>> userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", model.UserEmail);
@@ -654,6 +677,46 @@ namespace LiveGenFormEngineServer.Repository
 
                 ///* ---------------- FORM CSS ---------------- */
 
+                await using var ensureGroupColumn = new NpgsqlCommand(@"
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS ""group"" VARCHAR(120) NULL;
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS sortorder INTEGER NULL;
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS ai_suggest_button_css TEXT NULL;
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS add_new_record_using_qr_button_css TEXT NULL;
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_page_orientation VARCHAR(20) NOT NULL DEFAULT 'Portrait';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_header_background VARCHAR(7) NOT NULL DEFAULT '#BDBDBD';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_organization_name_color VARCHAR(7) NOT NULL DEFAULT '#E53935';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_header_text_color VARCHAR(7) NOT NULL DEFAULT '#1976D2';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_header_contact_color VARCHAR(7) NOT NULL DEFAULT '#212121';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_title_color VARCHAR(7) NOT NULL DEFAULT '#2196F3';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_title_background VARCHAR(7) NOT NULL DEFAULT '#BDBDBD';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_content_background VARCHAR(7) NOT NULL DEFAULT '#EEEEEE';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_table_header_background VARCHAR(7) NOT NULL DEFAULT '#EEEEEE';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_table_header_text_color VARCHAR(7) NOT NULL DEFAULT '#000000';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_border_color VARCHAR(7) NOT NULL DEFAULT '#E0E0E0';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_body_text_color VARCHAR(7) NOT NULL DEFAULT '#000000';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_footer_background VARCHAR(7) NOT NULL DEFAULT '#BDBDBD';
+                    ALTER TABLE livegen.form_css
+                    ADD COLUMN IF NOT EXISTS report_footer_text_color VARCHAR(7) NOT NULL DEFAULT '#B71C1C';
+                ", conn, tx);
+                await ensureGroupColumn.ExecuteNonQueryAsync();
+
                 string cssSql = @"
                                INSERT INTO livegen.form_css
                                 (
@@ -668,6 +731,8 @@ namespace LiveGenFormEngineServer.Repository
                                     add_button_css,
                                     save_button_css,
                                     update_button_css,
+                                    ai_suggest_button_css,
+                                    add_new_record_using_qr_button_css,
                                     close_button_css,
                                     table_style,
                                     table_header,
@@ -709,28 +774,48 @@ namespace LiveGenFormEngineServer.Repository
                                     image_button_text_caption,
                                     rtf_button_text_caption,
                                     created_date,
+                                    form_report_description,
                                     form_information,
+                                    form_report_note,
                                     created_by,
-                                    form_json
+                                    form_json,
+                                    ""group"",
+                                    sortorder,
+                                    report_page_orientation,
+                                    report_header_background,
+                                    report_organization_name_color,
+                                    report_header_text_color,
+                                    report_header_contact_color,
+                                    report_title_color,
+                                    report_title_background,
+                                    report_content_background,
+                                    report_table_header_background,
+                                    report_table_header_text_color,
+                                    report_border_color,
+                                    report_body_text_color,
+                                    report_footer_background,
+                                    report_footer_text_color
                                 )
                                 VALUES
                                 (
                                     'SAND',
                                     @formName,
-                                    'bg-white shadow-md rounded-lg overflow-hidden',
-                                    'flex justify-between items-center p-2 border-b bg-gradient-to-r from-blue-100 via-purple-100 to-pink-100 rounded-t-2xl shadow',
-                                    'text-lg font-semibold',
+                                    'rounded-2xl border-0 bg-cyan-50 shadow-xl',
+                                    'flex items-center justify-between gap-3 rounded-t-2xl bg-cyan-700 px-6 py-4 text-white',
+                                    'text-xl font-bold text-white',
                                     'bg-green-500 hover:bg-blue-700',
                                     'py-2 px-4 bg-gray-500 cursor-not-allowed text-white rounded-lg',
-                                    'flex justify-start space-x-4',
-                                    'w-9 h-9 pb-1 flex items-center justify-center bg-green-500 hover:bg-green-600 text-white rounded-full shadow-md text-3xl',
-                                    'bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full',
-                                    'bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full',
-                                    'bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full',
-                                    'min-w-full bg-white border border-gray-300 text-start overflow-y-auto',
-                                    'px-4 py-2 border border-gray-300 text-left whitespace-nowrap font-medium bg-gray-100',
-                                    'hover:bg-gray-200 text-nowrap',
-                                    'px-4 py-2 border-b border-gray-300 nowrap',
+                                    '-mx-5 -my-4 px-5 py-4 border-cyan-200 bg-cyan-50',
+                                    'rounded-lg bg-cyan-700 px-4 py-1.5 text-sm font-semibold text-white shadow-md hover:bg-cyan-800',
+                                    'rounded-lg bg-cyan-700 px-5 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-cyan-800',
+                                    'rounded-lg bg-cyan-900 px-5 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-cyan-950',
+                                    'text-cyan-800 bg-cyan-50 border-cyan-200 hover:bg-cyan-100 transition-colors',
+                                    'text-cyan-700 bg-cyan-50 border-cyan-300 hover:bg-cyan-100 transition-colors',
+                                    'rounded-lg border border-cyan-300 bg-white px-5 py-1.5 text-sm font-medium text-cyan-800 hover:bg-cyan-50',
+                                    'min-w-full border-separate border-spacing-0',
+                                    'bg-cyan-700 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-white',
+                                    'transition-colors hover:bg-cyan-50',
+                                    'border-b border-cyan-100 px-4 py-3 text-sm text-slate-700',
                                     'fa fa-edit text-orange-500 icon-size',
                                     'fa fa-share-alt text-green-500 icon-size',
                                     'fa fa-envelope text-blue-500 icon-size',
@@ -767,9 +852,27 @@ namespace LiveGenFormEngineServer.Repository
                                     'Export To Image',
                                     'Export To RTF',
                                     CURRENT_TIMESTAMP AT TIME ZONE 'UTC',
-                                    @formName,
+                                    @formDescription,
+                                    @formDescription,
+                                    'Note: This is a system-generated report and does not require a physical signature unless otherwise specified.',
                                     @userEmail,
-                                    @formJson
+                                    @formJson,
+                                    NULL,
+                                    NULL,
+                                    'Portrait',
+                                    '#BDBDBD',
+                                    '#E53935',
+                                    '#1976D2',
+                                    '#212121',
+                                    '#2196F3',
+                                    '#BDBDBD',
+                                    '#EEEEEE',
+                                    '#FFFFFF',
+                                    '#000000',
+                                    '#E0E0E0',
+                                    '#000000',
+                                    '#BDBDBD',
+                                    '#B71C1C'
                                 );";
 
                 await using var cssCmd = new NpgsqlCommand(cssSql, conn, tx);
@@ -778,6 +881,7 @@ namespace LiveGenFormEngineServer.Repository
                 cssCmd.Parameters.AddWithValue("@formCode", formCode);
                 cssCmd.Parameters.AddWithValue("@userEmail", model.UserEmail ?? "");
                 cssCmd.Parameters.AddWithValue("@userFormName", model.FormName ?? "");
+                cssCmd.Parameters.AddWithValue("@formDescription", model.FormDescription ?? "");
 
                 cssCmd.Parameters.Add("@formJson", NpgsqlTypes.NpgsqlDbType.Jsonb)
                                  .Value = model.FormControlsJson ?? "{}";
@@ -923,6 +1027,22 @@ namespace LiveGenFormEngineServer.Repository
                 return "Error : " + ex.Message;
             }
         }
+
+        private static async Task<bool> FormCodeExistsAsync(NpgsqlConnection conn, NpgsqlTransaction tx, string formCode)
+        {
+            const string sql = @"
+                SELECT 1
+                FROM livegen.form_css
+                WHERE LOWER(form_code) = LOWER(@formCode)
+                  AND is_delete = false
+                LIMIT 1;";
+
+            await using var cmd = new NpgsqlCommand(sql, conn, tx);
+            cmd.Parameters.AddWithValue("@formCode", NpgsqlDbType.Text, formCode?.Trim() ?? string.Empty);
+            var result = await cmd.ExecuteScalarAsync();
+            return result != null;
+        }
+
         public static async Task<string> CreateFormTable(string userSchema,string formCode, string formName, string formControlsJson, NpgsqlConnection conn, NpgsqlTransaction tx)
         {
             try
@@ -1019,7 +1139,7 @@ namespace LiveGenFormEngineServer.Repository
                         ? typeEl.GetString() ?? ""
                         : "";
 
-                    // Container fields (section / repeater) are not DB columns — recurse into them
+                    // Container fields (section / repeater) are not DB columns - recurse into them
                     if (string.Equals(typeValue, "section", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(typeValue, "repeater", StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(typeValue, "container", StringComparison.OrdinalIgnoreCase) ||
@@ -1073,7 +1193,7 @@ namespace LiveGenFormEngineServer.Repository
                         ? type.GetString() ?? ""
                         : "";
 
-                    // Skip section/repeater/container fields — they are layout containers,
+                    // Skip section/repeater/container fields - they are layout containers,
                     // not data columns, and must not appear in the grid.
                     // Recurse into them so their child leaf fields are captured.
                     if (string.Equals(typeValue, "section", StringComparison.OrdinalIgnoreCase) ||
@@ -1171,29 +1291,29 @@ namespace LiveGenFormEngineServer.Repository
                 "radio" => "TEXT",
                 "multiselect" => "TEXT",
                 "signature" => "TEXT",
-                // ─── Input controls ────────────────────────────
+                //     Input controls                             
                 "colorpicker" => "TEXT",
                 "currency" => "NUMERIC",
                 "otp" => "TEXT",
                 "duration" => "TEXT",
                 "daterange" => "TEXT",
                 "tags" => "TEXT",
-                // ─── Selection controls ─────────────────────────
+                //     Selection controls                          
                 "rating" => "INTEGER",
                 "buttongroup" => "TEXT",
                 "cardselect" => "TEXT",
                 "autocomplete" => "TEXT",
                 "cascadeselect" => "TEXT",
-                // ─── Smart / computed controls ──────────────────
+                //     Smart / computed controls                   
                 "formula" => "TEXT",
                 "counter" => "TEXT",
                 "qrcodedisplay" => "TEXT",
-                // ─── Layout / display controls ──────────────────
+                //     Layout / display controls                   
                 "heading" => "TEXT",
                 "statusbadge" => "TEXT",
                 "matrix" => "TEXT",
                 "progressbar" => "TEXT",
-                // ─── Media controls ─────────────────────────────
+                //     Media controls                              
                 "voiceinput" => "TEXT",
                 "barcodescanner" => "TEXT",
                 "webcamphoto" => "TEXT",
@@ -1212,6 +1332,227 @@ namespace LiveGenFormEngineServer.Repository
             return (name ?? string.Empty).Trim().Replace(" ", "_").ToLower();
         }
 
+        private static async Task EnsureFormUpdateTrackingTablesAsync(NpgsqlConnection connection)
+        {
+            const string sql = @"
+                CREATE TABLE IF NOT EXISTS livegen.form_update_otps
+                (
+                    record_id UUID PRIMARY KEY,
+                    user_schema_name TEXT NOT NULL,
+                    user_email TEXT NOT NULL,
+                    form_code TEXT NOT NULL,
+                    otp_hash TEXT NOT NULL,
+                    expires_at TIMESTAMPTZ NOT NULL,
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    is_used BOOLEAN NOT NULL DEFAULT FALSE,
+                    created_date TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE INDEX IF NOT EXISTS ix_form_update_otps_lookup
+                    ON livegen.form_update_otps (user_schema_name, user_email, form_code, created_date DESC);
+
+                CREATE TABLE IF NOT EXISTS livegen.form_update_history
+                (
+                    record_id UUID PRIMARY KEY,
+                    form_code TEXT NOT NULL,
+                    user_schema_name TEXT NOT NULL,
+                    updated_by TEXT NOT NULL,
+                    previous_form_name TEXT NOT NULL,
+                    previous_form_json JSONB,
+                    updated_form_name TEXT NOT NULL,
+                    updated_form_json JSONB NOT NULL,
+                    updated_date TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+
+                ALTER TABLE livegen.form_update_history
+                    ADD COLUMN IF NOT EXISTS form_version INTEGER;
+
+                WITH ranked_history AS
+                (
+                    SELECT record_id,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY user_schema_name, form_code
+                               ORDER BY updated_date ASC, record_id ASC
+                           ) + 1 AS assigned_version
+                    FROM livegen.form_update_history
+                    WHERE form_version IS NULL
+                )
+                UPDATE livegen.form_update_history history
+                SET form_version = ranked_history.assigned_version
+                FROM ranked_history
+                WHERE history.record_id = ranked_history.record_id;
+
+                ALTER TABLE livegen.form_update_history
+                    ALTER COLUMN form_version SET DEFAULT 2;
+                ALTER TABLE livegen.form_update_history
+                    ALTER COLUMN form_version SET NOT NULL;
+
+                CREATE INDEX IF NOT EXISTS ix_form_update_history_form
+                    ON livegen.form_update_history (user_schema_name, form_code, updated_date DESC);";
+
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        private string HashFormUpdateOtp(Guid challengeId, string otp)
+        {
+            var secret = _appSettingUtilityService.GetJwtSecretKey();
+            if (string.IsNullOrWhiteSpace(secret))
+                throw new InvalidOperationException("OTP signing secret is not configured.");
+
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret));
+            var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes($"{challengeId:N}:{otp}"));
+            return Convert.ToBase64String(hash);
+        }
+
+        private async Task<string?> GetAuthenticatedUserEmailAsync(
+            NpgsqlConnection connection,
+            string userSchema,
+            string tokenEmail,
+            NpgsqlTransaction? transaction = null)
+        {
+            const string sql = @"
+                SELECT email
+                FROM livegen.user_registration
+                WHERE user_schema_name = @userSchema
+                  AND LOWER(TRIM(email)) = LOWER(TRIM(@tokenEmail))
+                  AND is_active = TRUE
+                  AND is_delete = FALSE
+                ORDER BY id DESC
+                LIMIT 1;";
+
+            await using var command = new NpgsqlCommand(sql, connection, transaction);
+            command.Parameters.AddWithValue("@userSchema", userSchema);
+            command.Parameters.AddWithValue("@tokenEmail", tokenEmail);
+            return (await command.ExecuteScalarAsync())?.ToString();
+        }
+
+        public async Task<string> SendFormUpdateOtpAsync(string formCode)
+        {
+            if (string.IsNullOrWhiteSpace(formCode))
+                return "Error : FormCode is required.";
+
+            var userSchema = _headerTokenValidationService.GetUserSchemaName()?.Trim();
+            var tokenEmail = _headerTokenValidationService.GetUserEmail()?.Trim();
+            if (string.IsNullOrWhiteSpace(userSchema) || string.IsNullOrWhiteSpace(tokenEmail))
+                return "Error : Authenticated user schema or email is unavailable.";
+
+            await using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync();
+            await EnsureFormUpdateTrackingTablesAsync(connection);
+
+            var userEmail = await GetAuthenticatedUserEmailAsync(connection, userSchema, tokenEmail);
+            if (string.IsNullOrWhiteSpace(userEmail))
+                return "Error : No active user email is registered for the authenticated schema.";
+
+            const string formExistsSql = @"
+                SELECT COALESCE(NULLIF(TRIM(client_form_name), ''), form_code)
+                FROM livegen.form_css
+                WHERE form_code = @formCode AND is_delete = FALSE
+                LIMIT 1;";
+            string? formName;
+            await using (var formCommand = new NpgsqlCommand(formExistsSql, connection))
+            {
+                formCommand.Parameters.AddWithValue("@formCode", formCode.Trim());
+                formName = (await formCommand.ExecuteScalarAsync())?.ToString();
+                if (string.IsNullOrWhiteSpace(formName))
+                    return $"Error : No form found with FormCode '{formCode}'.";
+            }
+
+            var challengeId = Guid.NewGuid();
+            var otp = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+            var otpHash = HashFormUpdateOtp(challengeId, otp);
+            var expiresAt = DateTimeOffset.UtcNow.AddMinutes(5);
+
+            await using var transaction = await connection.BeginTransactionAsync();
+            const string invalidateSql = @"
+                UPDATE livegen.form_update_otps
+                SET is_used = TRUE
+                WHERE user_schema_name = @userSchema
+                  AND user_email = @userEmail
+                  AND form_code = @formCode
+                  AND is_used = FALSE;";
+            await using (var invalidateCommand = new NpgsqlCommand(invalidateSql, connection, transaction))
+            {
+                invalidateCommand.Parameters.AddWithValue("@userSchema", userSchema);
+                invalidateCommand.Parameters.AddWithValue("@userEmail", userEmail);
+                invalidateCommand.Parameters.AddWithValue("@formCode", formCode.Trim());
+                await invalidateCommand.ExecuteNonQueryAsync();
+            }
+
+            const string otpInsertSql = @"
+                INSERT INTO livegen.form_update_otps
+                    (record_id, user_schema_name, user_email, form_code, otp_hash, expires_at)
+                VALUES
+                    (@recordId, @userSchema, @userEmail, @formCode, @otpHash, @expiresAt);";
+            await using (var otpCommand = new NpgsqlCommand(otpInsertSql, connection, transaction))
+            {
+                otpCommand.Parameters.AddWithValue("@recordId", challengeId);
+                otpCommand.Parameters.AddWithValue("@userSchema", userSchema);
+                otpCommand.Parameters.AddWithValue("@userEmail", userEmail);
+                otpCommand.Parameters.AddWithValue("@formCode", formCode.Trim());
+                otpCommand.Parameters.AddWithValue("@otpHash", otpHash);
+                otpCommand.Parameters.AddWithValue("@expiresAt", expiresAt);
+                await otpCommand.ExecuteNonQueryAsync();
+            }
+
+            const string emailSql = @"
+                INSERT INTO livegen.email_jobs
+                    (client_id, client_code, form_name, form_code, is_active, is_delete,
+                     created_by, from_email, to_email, email_subject, email_body,
+                     email_to_status, retry_count, email_type)
+                VALUES
+                    (1001, 'SAND', @formName, @formCode, TRUE, FALSE,
+                     @userEmail, @fromEmail, @userEmail, 'Form update verification code',
+                     @emailBody, 'New', 1, 'Form Update OTP');";
+            await using (var emailCommand = new NpgsqlCommand(emailSql, connection, transaction))
+            {
+                emailCommand.Parameters.AddWithValue("@formName", formName);
+                emailCommand.Parameters.AddWithValue("@formCode", formCode.Trim());
+                emailCommand.Parameters.AddWithValue("@userEmail", userEmail);
+                emailCommand.Parameters.AddWithValue("@fromEmail", "support@livegentechnologies.com");
+                emailCommand.Parameters.AddWithValue(
+                    "@emailBody",
+                    $"Your verification code to update the form <strong>{System.Net.WebUtility.HtmlEncode(formName)}</strong> is <strong>{otp}</strong>. " +
+                    "This code expires in 5 minutes and can only be used once.");
+                await emailCommand.ExecuteNonQueryAsync();
+            }
+
+            await transaction.CommitAsync();
+            return "Success : OTP sent to the registered email address.";
+        }
+
+        public async Task<List<Dictionary<string, object>>> GetFormUpdateHistoryAsync(string formCode)
+        {
+            if (string.IsNullOrWhiteSpace(formCode))
+                throw new ArgumentException("FormCode is required.", nameof(formCode));
+
+            var userSchema = _headerTokenValidationService.GetUserSchemaName()?.Trim();
+            if (string.IsNullOrWhiteSpace(userSchema))
+                throw new InvalidOperationException("Authenticated user schema is unavailable.");
+
+            await using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync();
+            await EnsureFormUpdateTrackingTablesAsync(connection);
+
+            const string sql = @"
+                SELECT record_id, form_code, form_version, updated_by AS updated_by_email, previous_form_name,
+                       previous_form_json::TEXT AS previous_form_json,
+                       updated_form_name,
+                       updated_form_json::TEXT AS updated_form_json,
+                       updated_date AS form_updated_at
+                FROM livegen.form_update_history
+                WHERE user_schema_name = @userSchema
+                  AND form_code = @formCode
+                ORDER BY updated_date DESC
+                LIMIT 100;";
+
+            return await _pgSqlQueryExecutor.QueryListAsync(
+                sql,
+                new NpgsqlParameter("@userSchema", userSchema),
+                new NpgsqlParameter("@formCode", formCode.Trim()));
+        }
+
         public async Task<string> UpdateFormAsync(UpdateForm model)
         {
             model.UserEmail = _headerTokenValidationService.GetUserEmail();
@@ -1222,24 +1563,140 @@ namespace LiveGenFormEngineServer.Repository
             if (string.IsNullOrWhiteSpace(model.FormControlsJson))
                 return "Error : FormControlsJson is required.";
 
-            if (string.IsNullOrWhiteSpace(model.UserEmail))
-                return "Error : UserEmail is required.";
+            if (string.IsNullOrWhiteSpace(model.Otp) || model.Otp.Length != 6 || !model.Otp.All(char.IsDigit))
+                return "Error : A valid six-digit OTP is required.";
+
+            var userSchema = _headerTokenValidationService.GetUserSchemaName()?.Trim();
+            if (string.IsNullOrWhiteSpace(userSchema) || string.IsNullOrWhiteSpace(model.UserEmail))
+                return "Error : Authenticated user schema or email is unavailable.";
 
             try
             {
                 await using var conn = new NpgsqlConnection(_connectionString);
                 await conn.OpenAsync();
+                await EnsureFormUpdateTrackingTablesAsync(conn);
                 await using var tx = await conn.BeginTransactionAsync();
 
                 try
                 {
+                    var registeredEmail = await GetAuthenticatedUserEmailAsync(conn, userSchema, model.UserEmail, tx);
+                    if (string.IsNullOrWhiteSpace(registeredEmail))
+                    {
+                        await tx.RollbackAsync();
+                        return "Error : No active user email is registered for the authenticated schema.";
+                    }
+
+                    const string otpSql = @"
+                        SELECT record_id, otp_hash, attempt_count
+                        FROM livegen.form_update_otps
+                        WHERE user_schema_name = @userSchema
+                          AND user_email = @userEmail
+                          AND form_code = @formCode
+                          AND is_used = FALSE
+                          AND expires_at > CURRENT_TIMESTAMP
+                          AND attempt_count < 5
+                        ORDER BY created_date DESC
+                        LIMIT 1
+                        FOR UPDATE;";
+                    Guid challengeId;
+                    string storedOtpHash;
+                    int attemptCount;
+                    await using (var otpCommand = new NpgsqlCommand(otpSql, conn, tx))
+                    {
+                        otpCommand.Parameters.AddWithValue("@userSchema", userSchema);
+                        otpCommand.Parameters.AddWithValue("@userEmail", registeredEmail);
+                        otpCommand.Parameters.AddWithValue("@formCode", model.FormCode.Trim());
+                        await using var otpReader = await otpCommand.ExecuteReaderAsync();
+                        if (!await otpReader.ReadAsync())
+                        {
+                            await otpReader.DisposeAsync();
+                            await tx.RollbackAsync();
+                            return "Error : OTP is invalid, expired, or already used. Request a new code.";
+                        }
+
+                        challengeId = otpReader.GetGuid(0);
+                        storedOtpHash = otpReader.GetString(1);
+                        attemptCount = otpReader.GetInt32(2);
+                    }
+
+                    var expectedHash = Convert.FromBase64String(HashFormUpdateOtp(challengeId, model.Otp));
+                    var savedHash = Convert.FromBase64String(storedOtpHash);
+                    if (!CryptographicOperations.FixedTimeEquals(expectedHash, savedHash))
+                    {
+                        const string failedOtpSql = @"
+                            UPDATE livegen.form_update_otps
+                            SET attempt_count = attempt_count + 1,
+                                is_used = (attempt_count + 1 >= 5)
+                            WHERE record_id = @recordId;";
+                        await using var failedOtpCommand = new NpgsqlCommand(failedOtpSql, conn, tx);
+                        failedOtpCommand.Parameters.AddWithValue("@recordId", challengeId);
+                        await failedOtpCommand.ExecuteNonQueryAsync();
+                        await tx.CommitAsync();
+                        return attemptCount + 1 >= 5
+                            ? "Error : Too many incorrect OTP attempts. Request a new code."
+                            : $"Error : Incorrect OTP. {4 - attemptCount} attempt(s) remaining.";
+                    }
+
+                    const string consumeOtpSql = @"
+                        UPDATE livegen.form_update_otps
+                        SET is_used = TRUE
+                        WHERE record_id = @recordId;";
+                    await using (var consumeOtpCommand = new NpgsqlCommand(consumeOtpSql, conn, tx))
+                    {
+                        consumeOtpCommand.Parameters.AddWithValue("@recordId", challengeId);
+                        await consumeOtpCommand.ExecuteNonQueryAsync();
+                    }
+
+                    string previousFormName;
+                    string previousFormJson;
+                    string tableName;
+                    const string previousFormSql = @"
+                        SELECT client_form_name, form_json::TEXT, form_name
+                        FROM livegen.form_css
+                        WHERE form_code = @formCode AND is_delete = FALSE
+                        FOR UPDATE;";
+                    await using (var previousFormCommand = new NpgsqlCommand(previousFormSql, conn, tx))
+                    {
+                        previousFormCommand.Parameters.AddWithValue("@formCode", model.FormCode.Trim());
+                        await using var previousFormReader = await previousFormCommand.ExecuteReaderAsync();
+                        if (!await previousFormReader.ReadAsync())
+                        {
+                            await previousFormReader.DisposeAsync();
+                            await tx.RollbackAsync();
+                            return $"Error : No form found with FormCode '{model.FormCode}'.";
+                        }
+
+                        previousFormName = previousFormReader.IsDBNull(0) ? string.Empty : previousFormReader.GetString(0);
+                        previousFormJson = previousFormReader.IsDBNull(1) ? "{}" : previousFormReader.GetString(1);
+                        tableName = previousFormReader.IsDBNull(2) ? string.Empty : previousFormReader.GetString(2);
+                    }
+
+                    if (string.IsNullOrWhiteSpace(tableName))
+                    {
+                        await tx.RollbackAsync();
+                        return $"Error : No table mapping found for FormCode '{model.FormCode}'.";
+                    }
+
+                    const string currentVersionSql = @"
+                        SELECT COALESCE(MAX(form_version), 1) + 1
+                        FROM livegen.form_update_history
+                        WHERE user_schema_name = @userSchema
+                          AND form_code = @formCode;";
+                    int nextFormVersion;
+                    await using (var versionCommand = new NpgsqlCommand(currentVersionSql, conn, tx))
+                    {
+                        versionCommand.Parameters.AddWithValue("@userSchema", userSchema);
+                        versionCommand.Parameters.AddWithValue("@formCode", model.FormCode.Trim());
+                        nextFormVersion = Convert.ToInt32(await versionCommand.ExecuteScalarAsync());
+                    }
+
                     /* ---------- 1. Update form_css ---------- */
                     string updateCssSql = @"
                         UPDATE livegen.form_css
                         SET form_json        = @formJson,
                             client_form_name = @formName,
                             updated_date     = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
-                        WHERE form_code = @formCode;";
+                        WHERE form_code = @formCode AND is_delete = FALSE;";
 
                     await using var cssCmd = new NpgsqlCommand(updateCssSql, conn, tx);
                     cssCmd.Parameters.Add("@formJson", NpgsqlTypes.NpgsqlDbType.Jsonb).Value = model.FormControlsJson;
@@ -1253,32 +1710,7 @@ namespace LiveGenFormEngineServer.Repository
                         return $"Error : No form found with FormCode '{model.FormCode}'.";
                     }
 
-                    /* ---------- 2. Get existing table name ---------- */
-                    string getTableSql = @"SELECT form_name FROM livegen.form_css WHERE form_code = @formCode LIMIT 1;";
-                    await using var tableCmd = new NpgsqlCommand(getTableSql, conn, tx);
-                    tableCmd.Parameters.AddWithValue("@formCode", model.FormCode);
-                    var tableNameObj = await tableCmd.ExecuteScalarAsync();
-                    string tableName = tableNameObj?.ToString() ?? "";
-
-                    if (string.IsNullOrWhiteSpace(tableName))
-                    {
-                        await tx.RollbackAsync();
-                        return $"Error : No table mapping found for FormCode '{model.FormCode}'.";
-                    }
-
-                    /* ---------- 3. Resolve user schema ---------- */
-                    List<Dictionary<string, object>> userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", model.UserEmail ?? "");
-
-                    string userSchema = userDetails.Count > 0 && userDetails[0].ContainsKey("UserSchemaName")
-                        ? userDetails[0]["UserSchemaName"]?.ToString() ?? ""
-                        : "";
-
-                    if (string.IsNullOrWhiteSpace(userSchema))
-                    {
-                        await tx.RollbackAsync();
-                        return $"Error : User schema not found for '{model.UserEmail}'.";
-                    }
-
+                    /* ---------- 3. Use authenticated user's schema ---------- */
                     string ensureJsonDataColumnSql = $@"
                         ALTER TABLE {userSchema}.{tableName}
                         ADD COLUMN IF NOT EXISTS json_data JSONB;";
@@ -1529,6 +1961,29 @@ namespace LiveGenFormEngineServer.Repository
 
                         await gridCmd.ExecuteNonQueryAsync();
                         counter++;
+                    }
+
+                    const string historySql = @"
+                        INSERT INTO livegen.form_update_history
+                            (record_id, form_code, form_version, user_schema_name, updated_by,
+                             previous_form_name, previous_form_json, updated_form_name,
+                             updated_form_json, updated_date)
+                        VALUES
+                            (@recordId, @formCode, @formVersion, @userSchema, @updatedBy,
+                             @previousFormName, @previousFormJson, @updatedFormName,
+                             @updatedFormJson, CURRENT_TIMESTAMP);";
+                    await using (var historyCommand = new NpgsqlCommand(historySql, conn, tx))
+                    {
+                        historyCommand.Parameters.AddWithValue("@recordId", Guid.NewGuid());
+                        historyCommand.Parameters.AddWithValue("@formCode", model.FormCode.Trim());
+                        historyCommand.Parameters.AddWithValue("@formVersion", nextFormVersion);
+                        historyCommand.Parameters.AddWithValue("@userSchema", userSchema);
+                        historyCommand.Parameters.AddWithValue("@updatedBy", registeredEmail);
+                        historyCommand.Parameters.AddWithValue("@previousFormName", previousFormName);
+                        historyCommand.Parameters.Add("@previousFormJson", NpgsqlTypes.NpgsqlDbType.Jsonb).Value = previousFormJson;
+                        historyCommand.Parameters.AddWithValue("@updatedFormName", model.FormName ?? string.Empty);
+                        historyCommand.Parameters.Add("@updatedFormJson", NpgsqlTypes.NpgsqlDbType.Jsonb).Value = model.FormControlsJson;
+                        await historyCommand.ExecuteNonQueryAsync();
                     }
 
                     await tx.CommitAsync();

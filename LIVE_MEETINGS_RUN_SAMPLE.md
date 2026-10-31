@@ -1,4 +1,4 @@
-# Live Meetings - Change Details and Run Sample
+﻿# Live Meetings - Change Details and Run Sample
 
 ## What Was Implemented
 
@@ -91,7 +91,7 @@ Expected response shape:
 
 ```json
 {
-  "apidata": {
+  "apiData": {
     "resultStatus": "Success",
     "resultMessage": "Live meeting settings loaded",
     "features": {
@@ -127,7 +127,7 @@ Expected response shape:
 
 ```json
 {
-  "apidata": {
+  "apiData": {
     "resultStatus": "Success",
     "resultMessage": "Live meeting settings updated"
   }
@@ -138,3 +138,4 @@ Expected response shape:
 - First save inserts a row in the current user schema.
 - Next saves update latest settings row.
 - Table is auto-created in schema if missing.
+

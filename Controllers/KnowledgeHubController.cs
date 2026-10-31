@@ -1,4 +1,4 @@
-using LiveGenFormEngineServer.Models;
+﻿using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -24,7 +24,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Article payload is required.");
 
             Dictionary<string, object> result = await _knowledgeHubService.AddArticleAsync(article);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpPut("UpdateArticle/{recordId}")]
@@ -37,7 +37,7 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Article payload is required.");
 
             Dictionary<string, object> result = await _knowledgeHubService.UpdateArticleAsync(parsedRecordId, article);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpDelete("DeleteArticle/{recordId}")]
@@ -47,14 +47,14 @@ namespace LiveGenFormEngineServer.Controllers
                 return BadRequest("Invalid recordId format.");
 
             Dictionary<string, object> result = await _knowledgeHubService.DeleteArticleAsync(parsedRecordId);
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [HttpGet("ListArticles")]
         public async Task<IActionResult> ListArticles()
         {
             List<Dictionary<string, object>> result = await _knowledgeHubService.ListArticlesAsync();
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
 
         [AllowAnonymous]
@@ -68,7 +68,8 @@ namespace LiveGenFormEngineServer.Controllers
             if (result == null || result.Count == 0)
                 return NotFound("Article not found.");
 
-            return Ok(new { apidata = result });
+            return Ok(new { apiData = result });
         }
     }
 }
+

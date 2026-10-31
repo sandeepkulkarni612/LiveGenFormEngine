@@ -1,0 +1,14 @@
+{
+  "fields": [
+    { "name": "claimnumber", "type": "text", "label": "Claim Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Claim Number", "errorMessage": "Claim number is required", "regexPattern": "" },
+    { "name": "customername", "type": "text", "label": "Customer Name", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Customer Name", "errorMessage": "Customer name is required", "regexPattern": "" },
+    { "name": "productserial", "type": "text", "label": "Product Serial Number", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Serial Number", "errorMessage": "Serial number is required", "regexPattern": "" },
+    { "name": "purchasedate", "type": "date", "label": "Purchase Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Purchase Date", "errorMessage": "Purchase date is required", "regexPattern": "" },
+    { "name": "claimdetails", "type": "section", "label": "Claim Details", "fields": [
+      { "name": "failuredate", "type": "date", "label": "Failure Date", "dataType": "date", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Failure Date", "errorMessage": "Failure date is required", "regexPattern": "" },
+      { "name": "failuredescription", "type": "textarea", "label": "Failure Description", "dataType": "text", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Describe the failure", "errorMessage": "Failure description is required", "regexPattern": "" },
+      { "name": "requestedresolution", "type": "select", "label": "Requested Resolution", "dataType": "varchar", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "optionItems": [{ "text": "Repair", "value": "repair" }, { "text": "Replacement", "value": "replacement" }, { "text": "Refund", "value": "refund" }], "placeholder": "Select resolution", "errorMessage": "Resolution is required", "regexPattern": "" }
+    ], "dataType": "jsonb", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": false, "placeholder": "Claim Details", "errorMessage": "Claim details are required", "regexPattern": "" },
+    { "name": "proofattached", "type": "checkbox", "label": "Proof of Purchase Attached", "dataType": "boolean", "isEnable": true, "fieldLock": false, "isVisible": true, "controlCss": "form-control", "isRequired": true, "placeholder": "Proof attached", "errorMessage": "Proof status is required", "regexPattern": "" }
+  ]
+}

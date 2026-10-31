@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.UtilityHelper;
+using LiveGenFormEngineServer.UtilityHelper;
 using Npgsql;
 using System.Collections.Concurrent;
 using System.Data;
@@ -100,7 +100,7 @@ namespace LiveGenFormEngineServer.Utilities
 
             int fieldCount = reader.FieldCount;
 
-            // Column index → property name map
+            // Column index  property name map
             var columnMap = new Dictionary<int, string>();            
 
             // Cache column mappings ONCE

@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Services;
+using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LiveGenFormEngineServer.Controllers
@@ -291,7 +291,7 @@ namespace LiveGenFormEngineServer.Controllers
             }
         }
 
-        // REGISTER WITH OTP — email OTP is verified before creating the account
+        // REGISTER WITH OTP  email OTP is verified before creating the account
         [Route("RegisterWithOTP")]
         [HttpPost]
         public async Task<IActionResult> RegisterWithOTP([FromBody] Dictionary<string, object> data)
@@ -335,3 +335,4 @@ namespace LiveGenFormEngineServer.Controllers
     }
 
 }
+

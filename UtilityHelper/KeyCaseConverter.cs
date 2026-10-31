@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -131,7 +131,7 @@ namespace LiveGenFormEngineServer.UtilityHelper
 }
 
 
-//Input → Output Example
+//Input  Output Example
 //Input
 //[
 //  {

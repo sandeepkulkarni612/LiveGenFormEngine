@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, ElementRef, HostListener, OnInit } from '@angular/core';
+﻿import { CommonModule } from '@angular/common';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatIcon, MatIconModule } from '@angular/material/icon';
 import { StickyNotesFileUploadComponent } from './sticky-notes-file-upload.component';
@@ -41,20 +41,28 @@ interface StickyNoteTableFileRow {
     StickyNotesFileListPopupComponent
   ],
   template: `
-    <div class="h-[calc(90vh-25px)] overflow-auto bg-linear-to-br from-amber-50 via-lime-50 to-cyan-50 p-4 sm:p-3 md:p-4 rounded-lg border border-slate-200 shadow">
-      <div class="h-full grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <section class="lg:col-span-1 bg-white/80 backdrop-blur rounded-xl border border-amber-100 shadow-sm p-4 flex flex-col min-h-0 overflow-y-auto">
-          <div class="flex items-center justify-between mb-3">
+    <div class="min-h-[calc(90vh-25px)] w-full bg-linear-to-br from-amber-50 via-lime-50 to-cyan-50 p-4 sm:p-3 md:p-4 rounded-lg border border-slate-200 shadow">
+      <div class="w-full">
+        <section
+          *ngIf="showNoteEditor"
+          #noteEditorPopup
+          [ngStyle]="{ left: noteEditorLeft + 'px', top: noteEditorTop + 'px' }"
+          class="fixed z-40 w-[min(46rem,calc(100vw-1rem))] max-h-[calc(100vh-6rem)] overflow-y-auto bg-white rounded-xl border border-amber-200 shadow-2xl p-4 flex flex-col"
+          aria-label="Write note">
+          <div class="flex items-center justify-between gap-3 mb-3 cursor-move select-none" (mousedown)="startNoteEditorDrag($event)">
             <h2 class="text-lg font-semibold text-slate-700">Write Note</h2>
             <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-2 flex items-center gap-2">
             <mat-icon class="text-emerald-700" style="font-size:18px;width:18px;height:18px;line-height:18px;">lock</mat-icon>
-            <span class="text-xs font-medium text-emerald-800">AES Encryption Enabled</span>
+            <span class="text-xs font-medium text-emerald-800">AES Encryption Always Enabled</span>
           </div>
             <button
               type="button"
-              (click)="newNote()"
-              class="text-md px-2 py-1 rounded bg-slate-700 text-white hover:bg-slate-600 transition">
-              New
+              (mousedown)="$event.stopPropagation()"
+              (click)="closeNoteEditor()"
+              title="Close note editor"
+              aria-label="Close note editor"
+              class="h-8 w-8 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800 flex items-center justify-center">
+              <mat-icon>close</mat-icon>
             </button>
           </div>
 
@@ -63,8 +71,7 @@ interface StickyNoteTableFileRow {
           <label class="text-xs text-slate-600 mb-1">Title</label>
           <input
             [(ngModel)]="editModel.title"
-            type="text"
-            maxlength="120"
+            type="text" length="100"
             class="w-full mb-3 rounded border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-amber-400"
             placeholder="Note title" />
 
@@ -142,7 +149,7 @@ interface StickyNoteTableFileRow {
           <label class="text-xs text-slate-600 mb-1">Note</label>
           <textarea
             [(ngModel)]="editModel.noteText"
-            rows="11"
+            rows="5"
             class="w-full mb-3 rounded border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-amber-400 resize-y overflow-auto min-h-45 max-h-[50vh]"
             placeholder="Type your secure note here..."></textarea>
 
@@ -238,7 +245,7 @@ interface StickyNoteTableFileRow {
               (click)="saveNote()"
               [disabled]="isSaving"
               class="flex-1 rounded bg-emerald-600 text-white py-2 text-sm hover:bg-emerald-500 transition disabled:opacity-60">
-              {{ selectedRecordId ? 'Update' : 'Add' }} Note
+              {{ selectedRecordId ? 'Update Note' : 'Save Note' }}
             </button>
             <button
               type="button"
@@ -249,7 +256,7 @@ interface StickyNoteTableFileRow {
           </div>
         </section>
 
-        <section class="lg:col-span-2 bg-white/70 rounded-xl border border-cyan-100 shadow-sm p-4 overflow-hidden flex flex-col">
+        <section class="w-full bg-white/70 rounded-xl border border-cyan-100 shadow-sm p-4 overflow-hidden flex flex-col">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
             <div class="flex items-center gap-2">
               <h2 class="text-lg font-semibold text-slate-700">My Notes</h2>
@@ -260,6 +267,13 @@ interface StickyNoteTableFileRow {
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="openNoteEditor()"
+                class="rounded bg-emerald-600 text-white px-3 py-1.5 text-sm hover:bg-emerald-500 transition whitespace-nowrap">
+                <mat-icon class="mr-1 align-middle" style="font-size:16px;width:16px;height:16px;line-height:16px;">edit_note</mat-icon>
+                Write Note
+              </button>
               <input
                 [(ngModel)]="searchQuery"
                 (ngModelChange)="applyFilters()"
@@ -306,8 +320,10 @@ interface StickyNoteTableFileRow {
               <button
                 type="button"
                 (click)="refreshNotes()"
-                class="text-md px-3 py-1 rounded bg-cyan-600 text-white hover:bg-cyan-500 transition">
-                Refresh
+                title="Refresh notes"
+                aria-label="Refresh notes"
+                class="h-8 w-8 inline-flex items-center justify-center rounded bg-cyan-600 text-white hover:bg-cyan-500 transition">
+                <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">refresh</mat-icon>
               </button>
 
               <button
@@ -341,12 +357,12 @@ interface StickyNoteTableFileRow {
                 type="button"
                 (click)="sendBackupToEmail()"
                 class="text-md px-3 py-1 rounded bg-emerald-700 text-white hover:bg-emerald-600 transition">
-                Send Backup to My Email
+                Send Backup
               </button>
             </div>
           </div>
 
-          <div class="overflow-y-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 pr-1 items-start pt-4">
+          <div class="overflow-y-auto grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 pr-1 items-start pt-4">
             <article
               *ngFor="let note of filteredNotes"
                class="w-full min-h-[140px] rounded-2xl p-4 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
@@ -467,9 +483,17 @@ interface StickyNoteTableFileRow {
   `
 })
 export class StickyNotesComponent implements OnInit {
+  @ViewChild('noteEditorPopup') noteEditorPopup?: ElementRef<HTMLElement>;
+
   notes: StickyNoteItem[] = [];
   filteredNotes: StickyNoteItem[] = [];
   selectedRecordId: string | null = null;
+  showNoteEditor = false;
+  noteEditorLeft = 16;
+  noteEditorTop = 80;
+  private isNoteEditorDragging = false;
+  private noteEditorDragOffsetX = 0;
+  private noteEditorDragOffsetY = 0;
   isSaving = false;
   searchQuery = '';
   selectedFilterColor = 'ALL';
@@ -575,6 +599,71 @@ export class StickyNotesComponent implements OnInit {
 
   refreshNotes(): void {
     this.loadNotes(true);
+  }
+
+  openNoteEditor(): void {
+    this.showNoteEditor = true;
+    this.centerNoteEditor();
+  }
+
+  private centerNoteEditor(): void {
+    requestAnimationFrame(() => {
+      const popup = this.noteEditorPopup?.nativeElement;
+      if (!popup) {
+        return;
+      }
+
+      this.noteEditorLeft = Math.max(8, (window.innerWidth - popup.offsetWidth) / 2);
+      this.noteEditorTop = Math.max(8, (window.innerHeight - popup.offsetHeight) / 2);
+      this.cdr.detectChanges();
+    });
+  }
+
+  closeNoteEditor(): void {
+    this.showNoteEditor = false;
+    this.isNoteEditorDragging = false;
+  }
+
+  startNoteEditorDrag(event: MouseEvent): void {
+    if (event.button !== 0) {
+      return;
+    }
+
+    this.isNoteEditorDragging = true;
+    this.noteEditorDragOffsetX = event.clientX - this.noteEditorLeft;
+    this.noteEditorDragOffsetY = event.clientY - this.noteEditorTop;
+    event.preventDefault();
+  }
+
+  @HostListener('document:mousemove', ['$event'])
+  onNoteEditorMouseMove(event: MouseEvent): void {
+    if (!this.isNoteEditorDragging || !this.showNoteEditor) {
+      return;
+    }
+
+    const popup = this.noteEditorPopup?.nativeElement;
+    const popupWidth = popup?.offsetWidth ?? Math.min(736, window.innerWidth - 16);
+    const popupHeight = popup?.offsetHeight ?? Math.min(window.innerHeight - 16, 800);
+    this.noteEditorLeft = Math.max(8, Math.min(event.clientX - this.noteEditorDragOffsetX, window.innerWidth - popupWidth - 8));
+    this.noteEditorTop = Math.max(8, Math.min(event.clientY - this.noteEditorDragOffsetY, window.innerHeight - popupHeight - 8));
+  }
+
+  @HostListener('document:mouseup')
+  onNoteEditorMouseUp(): void {
+    this.isNoteEditorDragging = false;
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    if (!this.showNoteEditor) {
+      return;
+    }
+
+    const popup = this.noteEditorPopup?.nativeElement;
+    const popupWidth = popup?.offsetWidth ?? Math.min(736, window.innerWidth - 16);
+    const popupHeight = popup?.offsetHeight ?? Math.min(window.innerHeight - 16, 800);
+    this.noteEditorLeft = Math.max(8, Math.min(this.noteEditorLeft, window.innerWidth - popupWidth - 8));
+    this.noteEditorTop = Math.max(8, Math.min(this.noteEditorTop, window.innerHeight - popupHeight - 8));
   }
 
   applyFilters(): void {
@@ -775,6 +864,8 @@ export class StickyNotesComponent implements OnInit {
   }
 
   async editNote(note: StickyNoteItem): Promise<void> {
+    this.showNoteEditor = true;
+    this.centerNoteEditor();
     this.selectedRecordId = note.recordId;
     this.editModel = {
       title: note.title,
@@ -784,6 +875,7 @@ export class StickyNotesComponent implements OnInit {
     };
     this.uploadedFiles = [];
     await this.loadCurrentNoteFiles(note.recordId);
+    this.centerNoteEditor();
     this.cdr.detectChanges();
   }
 
@@ -911,7 +1003,7 @@ export class StickyNotesComponent implements OnInit {
       } else {
         const res = await this.stickyNotesService.addNote(this.editModel);
         // New note returns the created record_id as resultGuid
-        recordId = res?.apidata?.resultGuid || res?.resultGuid || res?.apidata?.recordId || res?.recordId;
+        recordId = res?.apiData?.resultGuid || res?.resultGuid || res?.apiData?.recordId || res?.recordId;
         this.toastrNotificationService.showSuccess('Note added successfully.');
       }
 
