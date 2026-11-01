@@ -64,19 +64,22 @@ jobs:
 
       - name: Deploy UAT
         run: |
-          sudo mkdir -p "$DEPLOY_PATH"
-          sudo cp -a "$RUNNER_TEMP/livegen-uat-publish/." "$DEPLOY_PATH/"
-          sudo chown -R www-data:www-data "$DEPLOY_PATH"
+          test -d "$DEPLOY_PATH" && test -w "$DEPLOY_PATH" || {
+            echo "Deploy path $DEPLOY_PATH must exist and be writable by the GitHub runner user."
+            echo "Create it once on the server and grant user 'shri' write access."
+            exit 1
+          }
+          cp -a "$RUNNER_TEMP/livegen-uat-publish/." "$DEPLOY_PATH/"
 
       - name: Restart UAT API
         run: |
-          sudo systemctl restart "$API_SERVICE"
-          sudo systemctl is-active "$API_SERVICE"
+          sudo -n systemctl restart "$API_SERVICE"
+          systemctl is-active "$API_SERVICE"
 
       - name: Validate Nginx
         run: |
-          sudo nginx -t
-          sudo systemctl reload nginx
+          sudo -n nginx -t
+          sudo -n systemctl reload nginx
 
       - name: Deployment Summary
         run: |
