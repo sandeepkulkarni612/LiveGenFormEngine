@@ -11,8 +11,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Validate Production Release
+  deploy:
+    name: Deploy Production
     if: github.ref == 'refs/heads/main'
 
     runs-on: [self-hosted, linux, x64]
@@ -20,6 +20,10 @@ jobs:
     environment:
       name: production
       url: https://livegentechnologies.com
+
+    env:
+      DEPLOY_PATH: /var/www/html
+      API_SERVICES: "livegen7257.service livegen7252.service livegen7254.service livegen7256.service"
 
     steps:
       - name: Checkout Production Source
@@ -41,7 +45,7 @@ jobs:
             exit 1
           fi
 
-          echo "Production release validation"
+          echo "Production deployment"
           echo "Branch: $GITHUB_REF_NAME"
           echo "Commit: $GITHUB_SHA"
           hostname
@@ -52,7 +56,7 @@ jobs:
           node --version
           npm --version
 
-      - name: Build Production
+      - name: Build and Publish Production
         run: |
           dotnet publish -c Release -o "$RUNNER_TEMP/livegen-prd-publish"
 
@@ -60,9 +64,44 @@ jobs:
         run: |
           test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
 
-      - name: Release Validation Summary
+      - name: Deploy Production
         run: |
-          echo "Production build validation succeeded."
-          echo "No production files were changed."
-          echo "No production services were restarted."
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure the RUNNER_SUDO_PASSWORD secret in the production GitHub environment."
+            exit 1
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH"
+          sudo_with_password /usr/bin/cp -a "$RUNNER_TEMP/livegen-prd-publish/." "$DEPLOY_PATH/"
+          sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Restart Production APIs
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure the RUNNER_SUDO_PASSWORD secret in the production GitHub environment."
+            exit 1
+          fi
+          for service in $API_SERVICES; do
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl restart "$service"
+            systemctl is-active "$service"
+          done
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Validate Nginx
+        run: |
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/sbin/nginx -t
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl reload nginx
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Production Deployment Summary
+        run: |
+          echo "Production deployment completed."
+          echo "Deployment path: $DEPLOY_PATH"
+          echo "API services: $API_SERVICES"
           echo "Commit: $GITHUB_SHA"
