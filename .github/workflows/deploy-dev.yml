@@ -24,7 +24,7 @@ jobs:
 
     env:
       DEPLOY_PATH: /var/www/livegen-dev
-      INSTANCE_SCRIPT: /mnt/RunInstanceServiceScript/create_livegen_server_instance.sh
+      API_SERVICE: livegen7257.service
 
     steps:
       - name: Checkout Source
@@ -72,21 +72,13 @@ jobs:
           }
           cp -a "$RUNNER_TEMP/livegen-dev-publish/." "$DEPLOY_PATH/"
 
-      - name: Replace DEV API instances
+      - name: Restart DEV API
         run: |
-          test -r "$INSTANCE_SCRIPT" || {
-            echo "Instance script is missing or unreadable: $INSTANCE_SCRIPT"
-            exit 1
-          }
-          sudo -n /usr/bin/bash "$INSTANCE_SCRIPT" 7
-
-      - name: Validate Nginx
-        run: |
-          sudo -n nginx -t
-          sudo -n systemctl reload nginx
+          sudo -n /usr/bin/systemctl restart "$API_SERVICE"
+          systemctl is-active "$API_SERVICE"
 
       - name: Deployment Summary
         run: |
           echo "DEV deployment completed."
           echo "URL: https://dev.livegentechnologies.com"
-          echo "Instances launched: 7"
+          echo "API service: $API_SERVICE"
