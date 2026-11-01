@@ -977,9 +977,17 @@
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" [ngClass]="getPopupFooterThemeClasses()">
                 <span class="shrink-0 text-xs font-medium text-slate-500" aria-live="polite">
                     <ng-container *ngIf="isFormVersionLoading">Form version loading...</ng-container>
-                    <ng-container *ngIf="!isFormVersionLoading && formVersion !== null">
-                        Form version <span class="font-semibold text-slate-700">v{{ formVersion }}</span>
-                    </ng-container>
+                  
+<ng-container *ngIf="!isFormVersionLoading && formVersion !== null">
+  <div class="inline-flex items-center gap-1.5 text-sm text-slate-500">
+    <span>Form version</span>
+    <span class="text-sm font-semibold text-slate-700">
+      v{{ formVersion }}
+    </span>
+  </div>
+</ng-container>
+
+
                     <ng-container *ngIf="!isFormVersionLoading && formVersion === null">Form version unavailable</ng-container>
                 </span>
                 <div class="flex min-w-0 flex-wrap items-center justify-end gap-3">
