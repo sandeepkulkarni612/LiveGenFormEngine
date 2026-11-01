@@ -30,6 +30,13 @@ jobs:
       - name: Checkout Source
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ClientApplicationV3/.nvmrc
+          cache: npm
+          cache-dependency-path: ClientApplicationV3/package-lock.json
+
       - name: Display Deployment Information
         run: |
           echo "Environment: DEV"
@@ -77,4 +84,3 @@ jobs:
           echo "DEV deployment completed."
           echo "URL: https://dev.livegentechnologies.com"
           echo "API service: $API_SERVICE"
-
