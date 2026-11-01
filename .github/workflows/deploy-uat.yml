@@ -64,22 +64,36 @@ jobs:
 
       - name: Deploy UAT
         run: |
-          test -d "$DEPLOY_PATH" && test -w "$DEPLOY_PATH" || {
-            echo "Deploy path $DEPLOY_PATH must exist and be writable by the GitHub runner user."
-            echo "Create it once on the server and grant user 'shri' write access."
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure the RUNNER_SUDO_PASSWORD secret in the uat GitHub environment."
             exit 1
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
-          cp -a "$RUNNER_TEMP/livegen-uat-publish/." "$DEPLOY_PATH/"
+          sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH"
+          sudo_with_password /usr/bin/cp -a "$RUNNER_TEMP/livegen-uat-publish/." "$DEPLOY_PATH/"
+          sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Restart UAT API
         run: |
-          sudo -n systemctl restart "$API_SERVICE"
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure the RUNNER_SUDO_PASSWORD secret in the uat GitHub environment."
+            exit 1
+          fi
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl restart "$API_SERVICE"
           systemctl is-active "$API_SERVICE"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Validate Nginx
         run: |
-          sudo -n nginx -t
-          sudo -n systemctl reload nginx
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/sbin/nginx -t
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl reload nginx
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Deployment Summary
         run: |
