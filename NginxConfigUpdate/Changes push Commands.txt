@@ -15,3 +15,12 @@ git status
 
 
 Go to github and create pr LGEF-009 to DEV
+
+
+
+
+Run below command in CMD for Outside network postgres sql connection
+
+cloudflared access tcp --hostname db.livegentechnologies.com --url localhost:15432
+
+don't close cmd window until work complete
