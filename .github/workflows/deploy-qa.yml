@@ -61,6 +61,7 @@ jobs:
               echo "Expected API DLL was not found."
               exit 1
             }
+          test -f "$RUNNER_TEMP/livegen-qa-publish/appsettings.json"
 
       - name: Deploy QA
         run: |
@@ -68,11 +69,21 @@ jobs:
             echo "Configure the RUNNER_SUDO_PASSWORD secret in the qa GitHub environment."
             exit 1
           fi
+          tar --exclude='./appsettings.json' \
+            -czf "$RUNNER_TEMP/livegen-qa-deploy.tar.gz" \
+            -C "$RUNNER_TEMP/livegen-qa-publish" .
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
           sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH"
-          sudo_with_password /usr/bin/cp -a "$RUNNER_TEMP/livegen-qa-publish/." "$DEPLOY_PATH/"
+          if ! sudo_with_password /usr/bin/test -f "$DEPLOY_PATH/appsettings.json"; then
+            sudo_with_password /usr/bin/cp -a \
+              "$RUNNER_TEMP/livegen-qa-publish/appsettings.json" \
+              "$DEPLOY_PATH/appsettings.json"
+          fi
+          sudo_with_password /usr/bin/tar -xzf \
+            "$RUNNER_TEMP/livegen-qa-deploy.tar.gz" \
+            -C "$DEPLOY_PATH"
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
