@@ -62,6 +62,9 @@ builder.Services.AddCors(options =>
                 // "https://www.livegenformengine.com",
                 "https://livegentechnologies.com",
                 "https://www.livegentechnologies.com",
+                "https://dev.livegentechnologies.com",
+                "https://qa.livegentechnologies.com",
+                "https://uat.livegentechnologies.com",
                 "http://localhost:4200",
                 "https://localhost:4200")
               .AllowAnyHeader()
@@ -550,7 +553,6 @@ app.MapGet("/health", () => Results.Ok(new { Status = "Healthy", Time = DateTime
 // -------------------------
 app.MapGet("/api/status", () => "App Started");
 app.Run();
-
 
 
 
