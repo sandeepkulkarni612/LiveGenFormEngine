@@ -1,5 +1,6 @@
 using LiveGenFormEngineServer.NginxConfigUpdate;
 using LiveGenFormEngineServer.Services;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
@@ -21,8 +22,6 @@ var allowWebSocketQueryToken = builder.Configuration.GetValue("Security:AllowWeb
 
 QuestPDF.Settings.EnableCaching = false;
 JwtSecurityTokenHandler.DefaultMapInboundClaims = false;
-
-const string LiveGenCorsPolicy = "LiveGenFrontend";
 
 // -------------------------
 // 1. Add Core Services
@@ -53,25 +52,9 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 // -------------------------
 // 2. Add CORS Support
 // -------------------------
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy(LiveGenCorsPolicy, policy =>
-    {
-        policy.WithOrigins(
-                // "https://livegenformengine.com",
-                // "https://www.livegenformengine.com",
-                "https://livegentechnologies.com",
-                "https://www.livegentechnologies.com",
-                "https://dev.livegentechnologies.com",
-                "https://qa.livegentechnologies.com",
-                "https://uat.livegentechnologies.com",
-                "http://localhost:4200",
-                "https://localhost:4200")
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials();
-    });
-});
+builder.Services.AddCors();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ICorsPolicyProvider, DatabaseCorsPolicyProvider>();
 
 // -------------------------
 // 3. Configure Swagger / OpenAPI
@@ -535,7 +518,7 @@ else
 
 app.UseForwardedHeaders();
 app.UseHttpsRedirection();
-app.UseCors(LiveGenCorsPolicy);
+app.UseCors(DatabaseCorsPolicyProvider.PolicyName);
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -553,8 +536,6 @@ app.MapGet("/health", () => Results.Ok(new { Status = "Healthy", Time = DateTime
 // -------------------------
 app.MapGet("/api/status", () => "App Started");
 app.Run();
-
-
 
 
 
