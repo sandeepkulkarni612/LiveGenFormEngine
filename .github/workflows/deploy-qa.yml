@@ -19,7 +19,7 @@ jobs:
     runs-on: [self-hosted, linux, x64]
 
     environment:
-      name: qa
+      name: LIVEGEN_DEMO_QA
       url: https://qa.livegentechnologies.com
 
     env:
@@ -66,7 +66,7 @@ jobs:
       - name: Deploy QA
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
-            echo "Configure the RUNNER_SUDO_PASSWORD secret in the qa GitHub environment."
+            echo "Configure the RUNNER_SUDO_PASSWORD secret in the LIVEGEN_DEMO_QA GitHub environment."
             exit 1
           fi
           tar --exclude='./appsettings.json' \
@@ -91,7 +91,7 @@ jobs:
       - name: Restart QA API
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
-            echo "Configure the RUNNER_SUDO_PASSWORD secret in the qa GitHub environment."
+            echo "Configure the RUNNER_SUDO_PASSWORD secret in the LIVEGEN_DEMO_QA GitHub environment."
             exit 1
           fi
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl restart "$API_SERVICE"
