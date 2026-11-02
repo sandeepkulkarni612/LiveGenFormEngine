@@ -63,6 +63,7 @@ jobs:
       - name: Verify Publish Output
         run: |
           test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
+          test -f "$RUNNER_TEMP/livegen-prd-publish/appsettings.json"
 
       - name: Deploy Production
         run: |
@@ -70,11 +71,21 @@ jobs:
             echo "Configure the RUNNER_SUDO_PASSWORD secret in the production GitHub environment."
             exit 1
           fi
+          tar --exclude='./appsettings.json' \
+            -czf "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
+            -C "$RUNNER_TEMP/livegen-prd-publish" .
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
           sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH"
-          sudo_with_password /usr/bin/cp -a "$RUNNER_TEMP/livegen-prd-publish/." "$DEPLOY_PATH/"
+          if ! sudo_with_password /usr/bin/test -f "$DEPLOY_PATH/appsettings.json"; then
+            sudo_with_password /usr/bin/cp -a \
+              "$RUNNER_TEMP/livegen-prd-publish/appsettings.json" \
+              "$DEPLOY_PATH/appsettings.json"
+          fi
+          sudo_with_password /usr/bin/tar -xzf \
+            "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
+            -C "$DEPLOY_PATH"
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}

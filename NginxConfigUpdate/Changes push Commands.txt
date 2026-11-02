@@ -17,10 +17,23 @@ git status
 Go to github and create pr LGEF-009 to DEV
 
 
-
+--------------------------------------------------------
 
 Run below command in CMD for Outside network postgres sql connection
 
 cloudflared access tcp --hostname db.livegentechnologies.com --url localhost:15432
 
 don't close cmd window until work complete
+
+
+-------------------------------------------------------
+
+when self runner is offline , run below command in CMD to start runner
+
+on ubuntu server, run below command to check runner status and start runner if it is not running
+
+cd /mnt/RunInstanceServiceScript/actions-runner
+
+sudo ./svc.sh status
+
+sudo ./svc.sh start
