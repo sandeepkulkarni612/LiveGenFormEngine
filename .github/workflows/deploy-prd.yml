@@ -1,4 +1,4 @@
-name: LiveGen PRODUCTION Deployment
+name: LIVEGEN_DEMO_PROD
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy Production
+    name: LIVEGEN_DEMO_PROD
     if: github.ref == 'refs/heads/main'
 
     runs-on: [self-hosted, linux, x64]
