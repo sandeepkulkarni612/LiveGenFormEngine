@@ -18,7 +18,7 @@ jobs:
     runs-on: [self-hosted, linux, x64]
 
     environment:
-      name: production
+      name: LIVEGEN_DEMO_PROD
       url: https://livegentechnologies.com
 
     env:
@@ -68,7 +68,7 @@ jobs:
       - name: Deploy Production
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
-            echo "Configure the RUNNER_SUDO_PASSWORD secret in the production GitHub environment."
+            echo "Configure the RUNNER_SUDO_PASSWORD secret in the LIVEGEN_DEMO_PROD GitHub environment."
             exit 1
           fi
           tar --exclude='./appsettings.json' \
@@ -93,7 +93,7 @@ jobs:
       - name: Restart Production APIs
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
-            echo "Configure the RUNNER_SUDO_PASSWORD secret in the production GitHub environment."
+            echo "Configure the RUNNER_SUDO_PASSWORD secret in the LIVEGEN_DEMO_PROD GitHub environment."
             exit 1
           fi
           for service in $API_SERVICES; do
