@@ -257,11 +257,13 @@ import { normalizeRoleFormCode } from '../settings/role-management/role-manageme
                     </p>
 
                     <h2 class="text-4xl font-bold mt-3">
-                        12,845
+                        {{ isLoadingPendingReviewCount ? '...' : (pendingReviewCount ?? '—') }}
                     </h2>
 
                     <p class="text-orange-600 mt-3 text-sm">
-                        Today +212
+                        {{ pendingReviewCount === null && !isLoadingPendingReviewCount
+                            ? 'Unable to load pending reviews'
+                            : 'Pending review requests' }}
                     </p>
                 </div>
                 <div class="w-16 h-16 rounded-xl bg-orange-100 flex items-center justify-center text-3xl">
@@ -531,6 +533,8 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
     @ViewChild('currencyChartContainer') currencyChartContainer?: ElementRef<HTMLDivElement>;
 
     totalForms: number = 0;
+    pendingReviewCount: number | null = null;
+    isLoadingPendingReviewCount = true;
     totalMobileUsers: number = 0;
     totalPortalUsers: number = 0;
     recentForms: Array<{ recordId: string; formName: string; formCode: string; tableName: string; totalRecords: number; createdBy: string; status: string }> = [];
@@ -577,6 +581,7 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
     async ngOnInit(): Promise<void> {
         this.pageTitleService.setTitle('Dashboard');
+        void this.loadPendingReviewRequestCount();
         await this.loadQuickActionPermissions();
         try {
             const forms = await this.formCSSService.GetAllFormList();
@@ -611,6 +616,26 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
             this.cdr.detectChanges();
         } catch (err) {
             console.error('Error loading portal users count', err);
+        }
+    }
+
+    private async loadPendingReviewRequestCount(): Promise<void> {
+        try {
+            const response = await firstValueFrom(this.http.get<any>(
+                `${this.envService.siteUrl}/api/FormWorkflow/MyApprovals`,
+                { headers: this.authService.getJwtToken() }
+            ));
+            const approvals = response?.apiData ?? response?.ApiData;
+            if (!Array.isArray(approvals)) {
+                throw new Error('The review request response was not a list.');
+            }
+            this.pendingReviewCount = approvals.length;
+        } catch (error) {
+            console.error('Unable to load the pending review request count:', error);
+            this.pendingReviewCount = null;
+        } finally {
+            this.isLoadingPendingReviewCount = false;
+            this.cdr.detectChanges();
         }
     }
 

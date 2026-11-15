@@ -29,11 +29,15 @@ import { UserProfileStateService } from '../../services/UserProfileState.service
         </div>
 
         <!-- Error state -->
-        <div *ngIf="loadError" class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-          {{ loadError }}
+        <div *ngIf="loadError" class="mb-4 flex items-center justify-between gap-3 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm" role="alert">
+          <span>{{ loadError }}</span>
+          <button type="button" (click)="loadProfile()" [disabled]="loading"
+            class="shrink-0 rounded border border-red-300 px-3 py-1.5 font-medium hover:bg-red-100 disabled:opacity-50">
+            Retry
+          </button>
         </div>
 
-        <form *ngIf="!loading" [formGroup]="profileForm" (ngSubmit)="onSubmit()" class="space-y-5">
+        <form *ngIf="profileLoaded && !loading" [formGroup]="profileForm" (ngSubmit)="onSubmit()" class="space-y-5">
 
           <!-- Avatar / Photo -->
           <div class="flex items-center gap-5 pb-5 border-b border-gray-200">
@@ -170,46 +174,6 @@ import { UserProfileStateService } from '../../services/UserProfileState.service
             </div>
           </div>
 
-          <!-- AI Configuration -->
-          <div class="mt-2 pt-5 border-t border-gray-200">
-            <h2 class="text-sm font-semibold text-gray-800 mb-3 flex items-center gap-2">
-              <svg class="w-4 h-4 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                  d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17H4a2 2 0 01-2-2V5a2 2 0 012-2h16a2 2 0 012 2v10a2 2 0 01-2 2h-1"/>
-              </svg>
-              AI Configuration
-            </h2>
-            <p class="text-xs text-gray-500 mb-3">Your personal AI account and token override the server default for all AI features.</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">AI Account</label>
-                <input type="text" formControlName="aiAccount" placeholder="e.g. your-github-username"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                <p class="mt-1 text-xs text-gray-400">GitHub username or AI service account identifier.</p>
-              </div>
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">AI Token / API Key</label>
-                <div class="relative">
-                  <input [type]="showAiToken ? 'text' : 'password'" formControlName="aiToken"
-                    placeholder="Leave blank to keep existing token"
-                    class="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent">
-                  <button type="button" (click)="showAiToken = !showAiToken"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                    <svg *ngIf="!showAiToken" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                    </svg>
-                    <svg *ngIf="showAiToken" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                    </svg>
-                  </button>
-                </div>
-                <p class="mt-1 text-xs text-gray-400">GitHub PAT with <code class="bg-gray-100 px-1 rounded">models:read</code> scope.</p>
-              </div>
-            </div>
-          </div>
-
           <!-- Submit -->
           <div class="flex gap-3 pt-2">
             <button type="submit" [disabled]="profileForm.invalid || saving"
@@ -231,9 +195,9 @@ import { UserProfileStateService } from '../../services/UserProfileState.service
 })
 export class ProfileComponent implements OnInit {
   profileForm: FormGroup;
-  loading = false;
+  loading = true;
+  profileLoaded = false;
   saving = false;
-  showAiToken = false;
   loadError = '';
   photoPreviewUrl: string | null = null;
   roleName = localStorage.getItem('userRoleName') || '';
@@ -254,9 +218,7 @@ export class ProfileComponent implements OnInit {
       city: [''],
       state: [''],
       country: [''],
-      zipCode: [''],
-      aiAccount: [''],
-      aiToken: ['']
+      zipCode: ['']
     });
   }
 
@@ -265,77 +227,78 @@ export class ProfileComponent implements OnInit {
   }
 
   loadProfile() {
-    const email = localStorage.getItem('userEmail');
+    const email = (localStorage.getItem('userEmail') || '').trim();
+    this.loadError = '';
+    this.profileLoaded = false;
+    this.loading = true;
     if (!email) {
       this.loadError = 'No logged-in user found. Please log in again.';
+      this.loading = false;
+      this.cdr.detectChanges();
       return;
     }
-
-    this.loading = true;
-    this.loadError = '';
 
     const url = `${this.envService.siteUrl}/api/UserRegistration/GetUserByEmail/${encodeURIComponent(email)}`;
     this.http.get<any>(url, { headers: this.envService.getJwtToken() }).subscribe({
       next: (res) => {
-        const user = res?.apiData;
+        const responseData = res?.apiData ?? res?.ApiData;
+        const user = Array.isArray(responseData) ? responseData[0] : responseData;
         if (!user) {
-          this.loadError = 'Profile data not found.';
+          this.loadError = 'Profile data was not found for the logged-in user.';
           this.loading = false;
+          this.cdr.detectChanges();
           return;
         }
 
-        this.recordId = user.RecordId || '';
+        const getValue = (key: string): any => {
+          const actualKey = Object.keys(user).find(candidate => candidate.toLowerCase() === key.toLowerCase());
+          return actualKey ? user[actualKey] : undefined;
+        };
+        this.recordId = getValue('RecordId') || '';
 
         // Load profile photo
-        const photo = user.ProfilePhoto || null;
+        const photo = getValue('ProfilePhoto') || null;
         this.profilePhotoBase64 = photo;
         this.photoPreviewUrl = photo || null;
 
         // Sync to shared state so navbar updates
         this.profileState.setPhoto(photo);
-        this.profileState.setName(`${user.FirstName || ''} ${user.LastName || ''}`.trim());
+        this.profileState.setName(`${getValue('FirstName') || ''} ${getValue('LastName') || ''}`.trim());
 
         // Format date to YYYY-MM-DD for the date input
-        const dob = user.DateOfBirth
-          ? new Date(user.DateOfBirth).toISOString().split('T')[0]
+        const dateOfBirth = getValue('DateOfBirth');
+        const parsedDateOfBirth = dateOfBirth ? new Date(dateOfBirth) : null;
+        const dob = parsedDateOfBirth && !Number.isNaN(parsedDateOfBirth.getTime())
+          ? parsedDateOfBirth.toISOString().split('T')[0]
           : '';
 
         this.profileForm.patchValue({
-          firstName: user.FirstName || '',
-          lastName: user.LastName || '',
-          email: user.Email || '',
-          mobileNumber: user.MobileNumber || '',
-          phoneNumber: user.PhoneNumber || '',
-          gender: user.Gender || '',
+          firstName: getValue('FirstName') || '',
+          lastName: getValue('LastName') || '',
+          email: getValue('Email') || '',
+          mobileNumber: getValue('MobileNumber') || '',
+          phoneNumber: getValue('PhoneNumber') || '',
+          gender: getValue('Gender') || '',
           dateOfBirth: dob,
-          currentAddress: user.CurrentAddress || '',
-          permanentAddress: user.PermanentAddress || '',
-          city: user.City || '',
-          state: user.State || '',
-          country: user.Country || '',
-          zipCode: user.ZipCode || ''
+          currentAddress: getValue('CurrentAddress') || '',
+          permanentAddress: getValue('PermanentAddress') || '',
+          city: getValue('City') || '',
+          state: getValue('State') || '',
+          country: getValue('Country') || '',
+          zipCode: getValue('ZipCode') || ''
         });
 
+        this.profileLoaded = true;
         this.loading = false;
-        this.loadAiCredentials();
+        this.cdr.detectChanges();
       },
       error: (err) => {
+        console.error('Failed to load profile:', err);
         this.loadError = 'Failed to load profile. Please try again.';
         this.loading = false;
+        this.cdr.detectChanges();
       }
     });
-  }
-
-  loadAiCredentials() {
-    const url = `${this.envService.siteUrl}/api/AI/my-credentials`;
-    this.http.get<any>(url, { headers: this.envService.getJwtToken() }).subscribe({
-      next: (res) => {
-        this.profileForm.patchValue({ aiAccount: res?.aiAccount || '', aiToken: '' });
-        this.cdr.detectChanges(); // Ensure UI updates immediately after loading AI credentials 
-      },
-      error: () => { } // AI credentials are optional - fail silently
-    });
-
   }
 
   isInvalid(control: string): boolean {
@@ -392,10 +355,7 @@ export class ProfileComponent implements OnInit {
       ZipCode: v.zipCode,
       ProfilePhoto: this.profilePhotoBase64 || ''
     };
-    const aiPayload = { aiAccount: v.aiAccount || null, aiToken: v.aiToken || null };
-
     const profileUrl = `${this.envService.siteUrl}/api/UserRegistration/ProfileUpdate`;
-    const aiUrl = `${this.envService.siteUrl}/api/AI/my-credentials`;
 
     this.http.post<any>(profileUrl, profilePayload, { headers: this.envService.getJwtToken() }).subscribe({
       next: (res) => {
@@ -408,21 +368,9 @@ export class ProfileComponent implements OnInit {
           this.toastr.showError(result?.ResultMessage || 'Profile update failed. Please try again.');
         }
 
-        // Save AI credentials regardless of profile result
-        this.http.put<any>(aiUrl, aiPayload, { headers: this.envService.getJwtToken() }).subscribe({
-          next: () => {
-            if (success) this.toastr.showSuccess('Changes saved successfully.');
-            this.profileForm.patchValue({ aiToken: '' });
-            this.saving = false;
-          },
-          error: () => {
-            if (success) this.toastr.showSuccess('Profile saved. AI credentials update failed.');
-            this.saving = false;
-          },
-          complete: () => {
-            this.cdr.detectChanges(); // Ensure UI updates immediately after saving
-          }
-        });
+        if (success) this.toastr.showSuccess('Changes saved successfully.');
+        this.saving = false;
+        this.cdr.detectChanges();
       },
       error: () => {
         this.toastr.showError('An error occurred. Please try again.');

@@ -461,6 +461,33 @@ private defaultForms: FormItem[] = [
     iconColor: 'text-cyan-300',
     json: {},
     group: 'User & Access Management'
+  },
+  {
+    recordId: '127',
+    name: 'Approval setup',
+    code: 'APPROVAL-WORKFLOW-SETUP-001',
+    icon: 'rule',
+    iconColor: 'text-indigo-300',
+    json: {},
+    group: 'Approval workflow'
+  },
+  {
+    recordId: '128',
+    name: 'Review requests',
+    code: 'APPROVAL-WORKFLOW-REVIEWS-001',
+    icon: 'rate_review',
+    iconColor: 'text-indigo-300',
+    json: {},
+    group: 'Approval workflow'
+  },
+  {
+    recordId: '129',
+    name: 'Audit Trail',
+    code: 'AUDIT-TRAIL-001',
+    icon: 'history',
+    iconColor: 'text-amber-300',
+    json: {},
+    group: 'Audit & Compliance'
   }
 ];
 
@@ -628,6 +655,10 @@ private defaultForms: FormItem[] = [
     } else if (urlSegments.includes('grid-setting')) {
       // Grid Setting
       matchedFormId = '113';
+    } else if (urlSegments.includes('approval-workflow')) {
+      matchedFormId = urlSegments.includes('review-requests') ? '128' : '127';
+    } else if (urlSegments.includes('audit-trail')) {
+      matchedFormId = '129';
     } else if (urlSegments.includes('form-group-management')) {
       // Dynamic form group management
       matchedFormId = '122';
@@ -898,6 +929,8 @@ getIconColor(icon: string): string {
       'Themes',
       'Document & Storage',
       'User & Access Management',
+      'Approval workflow',
+      'Audit & Compliance',
       'Planning & Scheduling',
       'Recruitment & Workforce',
       'Help & Knowledge'
@@ -908,6 +941,8 @@ getIconColor(icon: string): string {
       'Themes': 'palette',
       'Document & Storage': 'folder',
       'User & Access Management': 'manage_accounts',
+      'Approval workflow': 'fact_check',
+      'Audit & Compliance': 'manage_search',
       'Planning & Scheduling': 'event',
       'Recruitment & Workforce': 'work',
       'Help & Knowledge': 'help_center'
@@ -1067,6 +1102,18 @@ getIconColor(icon: string): string {
     }
     else if(form.code === 'PORTAL-USER-CREATION-001') {
       this.router.navigate(['/dashboard', 'portal-user-creation']);
+      return;
+    }
+    else if(form.code === 'APPROVAL-WORKFLOW-SETUP-001') {
+      this.router.navigate(['/dashboard', 'approval-workflow', 'setup']);
+      return;
+    }
+    else if(form.code === 'APPROVAL-WORKFLOW-REVIEWS-001') {
+      this.router.navigate(['/dashboard', 'approval-workflow', 'review-requests']);
+      return;
+    }
+    else if(form.code === 'AUDIT-TRAIL-001') {
+      this.router.navigate(['/dashboard', 'audit-trail']);
       return;
     }
     else if(form.code === 'AI-FORM-BUILDER-001') {

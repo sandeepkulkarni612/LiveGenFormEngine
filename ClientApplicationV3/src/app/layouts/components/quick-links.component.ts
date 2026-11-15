@@ -130,6 +130,25 @@ export class QuickLinksComponent {
       ]
     },
     {
+      name: 'Approval workflow',
+      icon: 'fact_check',
+      isExpanded: true,
+      items: [
+        {
+          label: 'Approval setup',
+          description: 'Choose reviewers and configure approval stages',
+          icon: 'rule',
+          route: '/dashboard/approval-workflow/setup'
+        },
+        {
+          label: 'Review requests',
+          description: 'Review submissions assigned to you',
+          icon: 'rate_review',
+          route: '/dashboard/approval-workflow/review-requests'
+        }
+      ]
+    },
+    {
       name: 'Document & Storage',
       icon: 'folder',
       isExpanded: true,

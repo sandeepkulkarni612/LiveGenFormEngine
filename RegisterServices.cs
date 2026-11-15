@@ -54,10 +54,10 @@ public class RegisterServices
         // WebSocket connection manager
         services.AddSingleton<WebSocketConnectionManager>();
 
-        // GitHub Models HTTP client (used by AIController)
-        services.AddHttpClient("GitHubModels", client =>
+        // Local Ollama/OpenAI-compatible HTTP endpoint used by AIController.
+        services.AddHttpClient("LiveGenAI", client =>
         {
-            client.Timeout = TimeSpan.FromSeconds(60);
+            client.Timeout = TimeSpan.FromSeconds(180);
         });
 
         // File Path Service
@@ -166,6 +166,10 @@ public class RegisterServices
         services.AddScoped<FormOperationsService>();
         services.AddScoped<FormOperationsRepository>();
         services.AddScoped<IMobileDataOperationService, MobileDataOperationService>();
+        services.AddScoped<FormWorkflowRepository>();
+        services.AddScoped<IFormWorkflowService, FormWorkflowService>();
+        services.AddScoped<FormAuditTrailRepository>();
+        services.AddScoped<IFormAuditTrailService, FormAuditTrailService>();
 
         services.AddScoped<IMobileUsersService, MobileUsersService>();
         services.AddScoped<IMobileUsersRepository, MobileUsersRepository>();
