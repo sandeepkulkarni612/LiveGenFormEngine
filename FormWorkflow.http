@@ -1,0 +1,90 @@
+@baseUrl = https://localhost:7257
+@formCode = REPLACE_WITH_FORM_CODE
+@formRecordId = REPLACE_WITH_FORM_RECORD_UUID
+@workflowRecordId = REPLACE_WITH_PENDING_WORKFLOW_UUID
+@token = REPLACE_WITH_JWT
+
+### Get a workflow configuration
+GET {{baseUrl}}/api/FormWorkflow/Configuration/{{formCode}}
+Authorization: Bearer {{token}}
+
+### Save or update a form workflow
+POST {{baseUrl}}/api/FormWorkflow/SaveConfiguration
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "formCode": "{{formCode}}",
+  "isEnabled": true,
+  "startOnInsert": true,
+  "escalationEmail": "manager@example.com",
+  "stages": [
+    {
+      "name": "Manager review",
+      "assigneeEmails": ["manager@example.com"],
+      "dueAfterHours": 24
+    },
+    {
+      "name": "Final review",
+      "assigneeEmails": ["director@example.com"],
+      "dueAfterHours": 48
+    }
+  ],
+  "fieldTriggers": [
+    {
+      "fieldName": "approval_status",
+      "whenValue": "Ready",
+      "action": "start_approval",
+      "notifyEmails": []
+    },
+    {
+      "fieldName": "priority",
+      "whenValue": "Urgent",
+      "action": "notify",
+      "notifyEmails": ["manager@example.com"]
+    }
+  ]
+}
+
+### List approvals assigned to the signed-in user
+GET {{baseUrl}}/api/FormWorkflow/MyApprovals
+Authorization: Bearer {{token}}
+
+### Get approval status and rejection reasons for form records
+POST {{baseUrl}}/api/FormWorkflow/FormRecords/{{formCode}}/Statuses
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+[
+  "{{formRecordId}}"
+]
+
+### Get all approval attempts, stage decisions, and comments for a form record
+GET {{baseUrl}}/api/FormWorkflow/FormRecords/{{formCode}}/{{formRecordId}}/History
+Authorization: ******
+
+### View a submission assigned to me
+GET {{baseUrl}}/api/FormWorkflow/Record/{{workflowRecordId}}
+Authorization: Bearer {{token}}
+
+### Approve a pending stage
+POST {{baseUrl}}/api/FormWorkflow/Decide
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "workflowRecordId": "{{workflowRecordId}}",
+  "decision": "approve",
+  "comments": "Reviewed and approved."
+}
+
+### Reject a pending stage
+POST {{baseUrl}}/api/FormWorkflow/Decide
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "workflowRecordId": "{{workflowRecordId}}",
+  "decision": "reject",
+  "comments": "Please update the supporting details."
+}

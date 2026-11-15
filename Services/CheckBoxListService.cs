@@ -42,10 +42,7 @@ namespace LiveGenFormEngineServer.Services
             {
                 commonPayload.LoginEmail = _headerTokenValidationService.GetUserEmail();
 
-                if (string.IsNullOrWhiteSpace(commonPayload.selectedItemList))
-                    return "No checkbox items selected";
-
-                string[] selectedList = commonPayload.selectedItemList
+                string[] selectedList = (commonPayload.selectedItemList ?? string.Empty)
                     .Split(',', StringSplitOptions.RemoveEmptyEntries);
 
                 // 1 Soft delete existing selections
@@ -65,6 +62,9 @@ namespace LiveGenFormEngineServer.Services
                     new NpgsqlParameter("@recordId", new Guid(commonPayload.RecordId.ToString())),
                     new NpgsqlParameter("@columnName", commonPayload.CheckBoxListColumnName)
                 );
+
+                if (selectedList.Length == 0)
+                    return "No checkbox items selected";
 
                 // 2 Insert new selections
                 string insertSql = @"

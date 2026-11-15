@@ -114,6 +114,36 @@ export const routes: Routes = [
           import('./pages/settings/form-setting/form-setting.component').then(m => m.FormSettingComponent)
       },
       {
+        path: 'approval-workflow',
+        children: [
+          {
+            path: '',
+            redirectTo: 'setup',
+            pathMatch: 'full'
+          },
+          {
+            path: 'setup',
+            loadComponent: () =>
+              import('./pages/workflow-approvals/workflow-setup.component').then(m => m.WorkflowSetupComponent)
+          },
+          {
+            path: 'review-requests',
+            loadComponent: () =>
+              import('./pages/workflow-approvals/workflow-review-requests.component').then(m => m.WorkflowReviewRequestsComponent)
+          }
+        ]
+      },
+      {
+        path: 'audit-trail',
+        loadComponent: () =>
+          import('./pages/audit-trail/audit-trail.component').then(m => m.AuditTrailComponent)
+      },
+      {
+        path: 'workflow-approvals',
+        redirectTo: '/dashboard/approval-workflow/setup',
+        pathMatch: 'full'
+      },
+      {
         path: 'field-setting',
         loadComponent: () =>
           import('./pages/settings/field-setting/field-setting.component').then(m => m.FieldSettingComponent)

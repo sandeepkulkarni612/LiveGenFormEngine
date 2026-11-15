@@ -4,8 +4,6 @@ using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
 using System.Text;
 using System.Text.Json;
-using LiveGenFormEngineServer.Repository;
-using LiveGenFormEngineServer.Services;
 
 namespace LiveGenFormEngineServer.Controllers
 {
@@ -17,35 +15,26 @@ namespace LiveGenFormEngineServer.Controllers
         private readonly IConfiguration _config;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<AIController> _logger;
-        private readonly UserRegistrationRepository _userRepo;
-        private readonly IHeaderTokenValidationService _tokenService;
 
         public AIController(IConfiguration config, IHttpClientFactory httpClientFactory,
-            ILogger<AIController> logger, UserRegistrationRepository userRepo,
-            IHeaderTokenValidationService tokenService)
+            ILogger<AIController> logger)
         {
             _config       = config;
             _httpClientFactory = httpClientFactory;
             _logger       = logger;
-            _userRepo     = userRepo;
-            _tokenService = tokenService;
         }
 
-        //    GET /api/AI/ping - diagnostic (no OpenAI call, no auth)               
+        // GET /api/AI/ping - reports local model configuration without contacting the model.
         [HttpGet("ping")]
         [AllowAnonymous]
         public IActionResult Ping()
         {
-            var configToken = _config["GitHubModels:Token"];
-            var model       = _config["GitHubModels:Model"] ?? "gpt-4o-mini";
-            var hasConfig   = !string.IsNullOrWhiteSpace(configToken) && configToken != "YOUR_GITHUB_PAT_HERE";
+            var model = _config["LiveGenAI:Model"] ?? "qwen3-coder:30b";
             return Ok(new
             {
-                status        = hasConfig ? "ready" : "missing_api_key",
+                status = "configured",
                 model,
-                keyConfigured = hasConfig,
-                keyPrefix     = hasConfig ? configToken![..10] + "" : "(not set)",
-                note          = "Per-user ai_token from DB overrides this config token when set."
+                provider = "LiveGenAI"
             });
         }
 
@@ -231,7 +220,7 @@ CRITICAL RULES:
                 userMessage = $"Create a form for: {request.Description}";
             }
 
-            var (content, error) = await CallOpenAI(systemPrompt, userMessage, maxTokens: 4096);
+            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage, maxTokens: 4096);
             if (error != null) return StatusCode(502, new { error });
 
             // Strip markdown fences the model sometimes wraps around JSON
@@ -277,7 +266,7 @@ Return ONLY the JSON object, no explanation.
                 emptyFields = request.Fields.Select(f => new { f.Name, f.Label, f.Type, f.OptionItems })
             });
 
-            var (content, error) = await CallOpenAI(systemPrompt, $"Form context:\n{contextJson}");
+            var (content, error) = await CallLiveGenAI(systemPrompt, $"Form context:\n{contextJson}");
             if (error != null) return StatusCode(502, new { error });
 
             try
@@ -311,7 +300,7 @@ Return a JSON object:
 }
 Return ONLY the JSON object, no explanation.
 ";
-            var (content, error) = await CallOpenAI(systemPrompt,
+            var (content, error) = await CallLiveGenAI(systemPrompt,
                 $"Validate this form submission:\n{JsonSerializer.Serialize(request.FormData)}");
             if (error != null) return StatusCode(502, new { error });
 
@@ -374,7 +363,7 @@ Current data rows (up to 50):
 
 User command: {request.Command}";
 
-            var (content, error) = await CallOpenAI(systemPrompt, userMessage);
+            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage);
             if (error != null) return StatusCode(502, new { error });
 
             // Strip markdown fences if present
@@ -415,7 +404,7 @@ Keep responses under 3 sentences.
                     history.Add(new { role = msg.Role, content = msg.Content });
             history.Add(new { role = "user", content = request.UserMessage });
 
-            var (content, error) = await CallOpenAIWithHistory(systemPrompt, history);
+            var (content, error) = await CallLiveGenAIWithHistory(systemPrompt, history);
             if (error != null) return StatusCode(502, new { error });
 
             return Ok(new { reply = content });
@@ -465,7 +454,7 @@ Max words: {maxWords}
 Output format: {format}
 ";
 
-            var (content, error) = await CallOpenAI(systemPrompt, userMessage, maxTokens: 4096);
+            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage, maxTokens: 4096);
             if (error != null) return StatusCode(502, new { error });
 
             var json = content!.Trim();
@@ -559,7 +548,7 @@ Output format: {format}
 Current document content:
 {request.Content}";
 
-            var (content, error) = await CallOpenAI(systemPrompt, userMessage, maxTokens: 4096);
+            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage, maxTokens: 4096);
             if (error != null) return StatusCode(502, new { error });
 
             var json = content!.Trim();
@@ -608,93 +597,44 @@ Current document content:
             }
         }
 
-        [HttpGet("my-credentials")]
-        public async Task<IActionResult> GetMyCredentials()
-        {
-            var email = _tokenService.GetUserEmail();
-            if (string.IsNullOrWhiteSpace(email))
-                return Unauthorized(new { error = "Unable to resolve user identity." });
-
-            var (aiAccount, aiToken) = await _userRepo.GetAiCredentialsAsync(email);
-            return Ok(new
-            {
-                aiAccount,
-                aiTokenConfigured = !string.IsNullOrWhiteSpace(aiToken),
-                aiTokenPrefix     = !string.IsNullOrWhiteSpace(aiToken) ? aiToken[..Math.Min(10, aiToken.Length)] + "" : null
-            });
-        }
-
-        // PUT /api/AI/my-credentials 
-        [HttpPut("my-credentials")]
-        public async Task<IActionResult> UpdateMyCredentials([FromBody] UpdateAiCredentialsRequest request)
-        {
-            var email = _tokenService.GetUserEmail();
-            if (string.IsNullOrWhiteSpace(email))
-                return Unauthorized(new { error = "Unable to resolve user identity." });
-
-            bool updated = await _userRepo.UpdateAiCredentialsAsync(email, request.AiAccount, request.AiToken);
-            if (!updated)
-                return NotFound(new { error = "User not found." });
-
-            return Ok(new { message = "AI credentials updated successfully." });
-        }
-
-        private Task<(string? content, string? error)> CallOpenAI(string systemPrompt, string userMessage, int maxTokens = 2048)
-            => CallOpenAIWithHistory(systemPrompt,
+        private Task<(string? content, string? error)> CallLiveGenAI(string systemPrompt, string userMessage, int maxTokens = 2048)
+            => CallLiveGenAIWithHistory(systemPrompt,
                new List<object> { new { role = "user", content = userMessage } }, maxTokens);
 
-        private async Task<(string? content, string? error)> CallOpenAIWithHistory(
+        private async Task<(string? content, string? error)> CallLiveGenAIWithHistory(
             string systemPrompt, List<object> messages, int maxTokens = 2048)
         {
-            //    1. Resolve token: DB user setting  config fallback                
-            string? token   = null;
-            string? account = null;
-            var userEmail   = _tokenService.GetUserEmail();
-
-            if (!string.IsNullOrWhiteSpace(userEmail))
+            var model = _config["LiveGenAI:Model"] ?? "qwen3-coder:30b";
+            var baseUrl = (_config["LiveGenAI:BaseUrl"] ?? "http://127.0.0.1:11434/v1").TrimEnd('/');
+            var apiKey = _config["LiveGenAI:ApiKey"];
+            if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint)
+                || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
             {
-                try
-                {
-                    var (dbAccount, dbToken) = await _userRepo.GetAiCredentialsAsync(userEmail);
-                    account = dbAccount;
-                    if (!string.IsNullOrWhiteSpace(dbToken))
-                        token = dbToken;
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Could not load AI credentials from DB for {Email}; falling back to config.", userEmail);
-                }
+                _logger.LogError("LiveGenAI:BaseUrl must be an absolute HTTP or HTTPS URL.");
+                return (null, "The LiveGenAI server URL is not configured correctly.");
             }
-
-            if (string.IsNullOrWhiteSpace(token))
-                token = _config["GitHubModels:Token"];
-
-            var model   = _config["GitHubModels:Model"] ?? "gpt-4o-mini";
-            var baseUrl = _config["GitHubModels:BaseUrl"] ?? "https://models.inference.ai.azure.com";
-
-            if (string.IsNullOrWhiteSpace(token) || token == "YOUR_GITHUB_PAT_HERE")
-            {
-                _logger.LogError("No AI token available for user {Email}. Configure ai_token in your profile or set GitHubModels:Token in appsettings.json.", userEmail);
-                return (null, "AI token is not configured. Set your personal AI token in your profile, or ask an admin to configure the server default.");
-            }
-
-            var client = _httpClientFactory.CreateClient("GitHubModels");
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
             var allMessages = new List<object> { new { role = "system", content = systemPrompt } };
             allMessages.AddRange(messages);
 
             var payload     = new { model, messages = allMessages, temperature = 0.3, max_tokens = maxTokens };
             var httpContent = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions")
+            {
+                Content = httpContent
+            };
+            if (!string.IsNullOrWhiteSpace(apiKey))
+                httpRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
             try
             {
-                var httpResponse = await client.PostAsync($"{baseUrl.TrimEnd('/')}/chat/completions", httpContent);
+                var client = _httpClientFactory.CreateClient("LiveGenAI");
+                using var httpResponse = await client.SendAsync(httpRequest);
                 var responseBody = await httpResponse.Content.ReadAsStringAsync();
 
                 if (!httpResponse.IsSuccessStatusCode)
                 {
-                    _logger.LogError("GitHub Models API error {status}: {body}", httpResponse.StatusCode, responseBody);
+                    _logger.LogError("LiveGenAI API error {status}: {body}", httpResponse.StatusCode, responseBody);
                     try
                     {
                         using var errDoc = JsonDocument.Parse(responseBody);
@@ -719,13 +659,13 @@ Current document content:
             }
             catch (TaskCanceledException)
             {
-                _logger.LogError("GitHub Models request timed out.");
-                return (null, "AI request timed out. Please try again.");
+                _logger.LogError("LiveGenAI request timed out.");
+                return (null, "LiveGenAI request timed out. Please try again.");
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Exception calling GitHub Models.");
-                return (null, $"Connection error: {ex.Message}");
+                _logger.LogError(ex, "Exception calling LiveGenAI.");
+                return (null, $"LiveGenAI connection error: {ex.Message}");
             }
         }
 
@@ -797,12 +737,6 @@ Current document content:
         public string? Tone { get; set; }
         public int MaxWords { get; set; } = 500;
         public string? OutputFormat { get; set; } = "txt";
-    }
-
-    public class UpdateAiCredentialsRequest
-    {
-        public string? AiAccount { get; set; }
-        public string? AiToken { get; set; }
     }
 
     public class GridCommandRequest

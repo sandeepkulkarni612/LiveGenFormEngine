@@ -28,7 +28,7 @@
     </div>
 
     <!--  Top Action Bar  -->
-    <div class="shrink-0 flex flex-wrap items-center gap-3 px-4 pt-4 pb-3">
+    <div class="shrink-0 flex flex-wrap items-center gap-2 px-2 pt-4 pb-3">
 
         <button *ngIf="canOpenFormSetting" type="button" (click)="openSettingsPopup('form')"
             class="inline-flex items-center justify-center w-9 h-9 rounded-md border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 transition"
@@ -93,6 +93,19 @@
 
         <!-- Spacer -->
         <div class="flex-1"></div>
+
+        <label class="flex items-center gap-2 text-sm text-gray-600" title="Filter records by their latest approval status">
+            <span class="font-medium">Approval:</span>
+            <select [(ngModel)]="workflowStatusFilter" (ngModelChange)="onWorkflowStatusFilterChange()"
+                [disabled]="isWorkflowStatusFilterLoading"
+                class="h-9 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-700 focus:outline-none focus:border-indigo-400 disabled:opacity-60">
+                <option value="all">All records</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+                <option value="none">No approval record</option>
+            </select>
+        </label>
 
         <button type="button" (click)="openGridTour(); $event.stopPropagation()" title="Form tour"
             aria-label="Start form tour"
@@ -448,6 +461,8 @@
                             {{ getColumnLabel(col) }}
                         </th>
 
+                        <th *ngIf="hasWorkflowStatuses" [ngClass]="formDesignCSS?.tableHeader">Approval status</th>
+
                         <!-- Action column -->
                         <th *ngIf="canShowActionMenuPermission" [ngClass]="formDesignCSS?.tableHeader" class="w-24">
                             {{ formDesignCSS?.actionColumnCaption || 'Action' }}
@@ -636,6 +651,25 @@
                             </ng-template>
                         </td>
 
+                        <td *ngIf="hasWorkflowStatuses" [ngClass]="formDesignCSS?.tableData">
+                            <ng-container *ngIf="row._workflowStatus; else noWorkflowStatus">
+                                <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize"
+                                    [ngClass]="row._workflowStatus === 'rejected' ? 'bg-red-100 text-red-800' : (row._workflowStatus === 'approved' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')">
+                                    {{ row._workflowStatus }}
+                                </span>
+                                <p class="mt-1 text-xs text-gray-600">
+                                    {{ row._workflowAttemptCount }} attempt{{ row._workflowAttemptCount === 1 ? '' : 's' }}
+                                    <span *ngIf="row._workflowApprovedCount">· {{ row._workflowApprovedCount }} approved</span>
+                                    <span *ngIf="row._workflowRejectedCount">· {{ row._workflowRejectedCount }} rejected</span>
+                                </p>
+                                <button type="button" class="mt-1 text-xs font-medium text-blue-700 hover:underline"
+                                    (click)="openWorkflowHistory(row)">
+                                    View history and comments
+                                </button>
+                            </ng-container>
+                            <ng-template #noWorkflowStatus><span class="text-gray-400">—</span></ng-template>
+                        </td>
+
                         <!-- Action menu -->
                         <td *ngIf="canShowActionMenuPermission" [ngClass]="formDesignCSS?.tableData"
                             (click)="$event.stopPropagation()" class="relative">
@@ -795,7 +829,7 @@
 
                     <!-- Empty state -->
                     <tr *ngIf="filteredData.length === 0">
-                        <td [attr.colspan]="visibleColumns.length + (canShowActionMenuPermission ? 2 : 1)"
+                        <td [attr.colspan]="visibleColumns.length + (canShowActionMenuPermission ? 2 : 1) + (hasWorkflowStatuses ? 1 : 0)"
                             class="text-center py-16 text-gray-400">
                             <svg class="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor"
                                 viewBox="0 0 24 24">
@@ -885,6 +919,85 @@
 
 </div><!-- end page -->
 
+<div *ngIf="showWorkflowHistoryModal"
+    class="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/60 py-8"
+    (click)="closeWorkflowHistory()">
+    <section cdkDrag
+        class="mx-4 my-auto flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden"
+        [ngClass]="formDesignCSS?.mainForm || 'rounded-2xl bg-white shadow-2xl'"
+        role="dialog" aria-modal="true" aria-labelledby="workflow-history-title" (click)="$event.stopPropagation()">
+        <header cdkDragHandle
+            class="flex cursor-move select-none items-start justify-between gap-4"
+            [ngClass]="formDesignCSS?.formHeaderBackground || 'border-b border-gray-200 bg-gray-50 px-5 py-2'">
+            <div>
+                <h2 id="workflow-history-title" class="text-lg font-semibold"
+                    [ngClass]="formDesignCSS?.formHeader">Approval history</h2>
+                <p class="mt-1 break-all text-xs text-white">Record: {{ workflowHistoryRecordId }}</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <mat-icon [ngClass]="formDesignCSS?.formHeader" title="Drag to reposition">drag_indicator</mat-icon>
+                <button type="button" class="rounded-full p-1 text-red-500 transition hover:text-red-700"
+                    aria-label="Close approval history" (click)="closeWorkflowHistory()">
+                    <mat-icon>close</mat-icon>
+                </button>
+            </div>
+        </header>
+
+        <div class="overflow-y-auto px-5 py-4">
+            <div *ngIf="isWorkflowHistoryLoading" class="py-8 text-center text-sm text-gray-500">
+                Loading approval history...
+            </div>
+            <div *ngIf="!isWorkflowHistoryLoading && workflowHistory.length === 0"
+                class="py-8 text-center text-sm text-gray-500">
+                No approval history is available for this record.
+            </div>
+            <ol *ngIf="!isWorkflowHistoryLoading && workflowHistory.length > 0" class="space-y-4">
+                <li *ngFor="let attempt of workflowHistory" class="rounded-lg border border-gray-200 p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize"
+                                [ngClass]="attempt.status === 'rejected' ? 'bg-red-100 text-red-800' : (attempt.status === 'approved' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800')">
+                                {{ attempt.status }}
+                            </span>
+                            <span class="text-sm font-medium text-gray-800">{{ attempt.stageName }}</span>
+                        </div>
+                        <time class="text-xs text-gray-500">Started {{ attempt.startedAt | date:'medium' }}</time>
+                    </div>
+                    <p *ngIf="attempt.actions.length === 0" class="mt-3 text-sm text-gray-600">
+                        No review decisions have been recorded yet.
+                    </p>
+                    <ol *ngIf="attempt.actions.length > 0" class="mt-4 space-y-3 border-l-2 border-gray-200 pl-4">
+                        <li *ngFor="let event of attempt.actions" class="min-w-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-sm font-semibold capitalize"
+                                    [ngClass]="event.action === 'rejected' ? 'text-red-700' : (event.action === 'approved' ? 'text-green-700' : 'text-gray-700')">
+                                    {{ event.action === 'started' ? 'Submitted' : event.action }}
+                                    <span *ngIf="event.stageNumber !== null && event.stageNumber !== undefined">
+                                        · Stage {{ event.stageNumber + 1 }}
+                                    </span>
+                                </span>
+                                <time class="text-xs text-gray-500">{{ event.actionAt | date:'medium' }}</time>
+                            </div>
+                            <p *ngIf="event.actorEmail" class="mt-1 text-xs text-gray-600">By {{ event.actorEmail }}</p>
+                            <p *ngIf="event.comments" class="mt-2 max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-md bg-gray-50 p-3 text-sm leading-relaxed text-gray-800">{{ event.comments }}</p>
+                            <p *ngIf="!event.comments" class="mt-2 text-sm italic text-gray-500">
+                                No comment was provided.
+                            </p>
+                        </li>
+                    </ol>
+                </li>
+            </ol>
+        </div>
+        <footer class="flex justify-end rounded-b-2xl border-t px-5 py-2"
+            [ngClass]="getPopupFooterThemeClasses()">
+            <button type="button" (click)="closeWorkflowHistory()"
+                [ngClass]="formDesignCSS?.closeButtonCss || 'rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100'">
+                Close
+            </button>
+        </footer>
+    </section>
+</div>
+
 <!-- 
      Add / Edit Modal
  -->
@@ -921,6 +1034,15 @@
         <!-- Modal body -->
         <div class="px-5 py-5 max-h-[70vh] overflow-y-auto">
 
+            <div *ngIf="approvalWorkflowRecordId"
+                class="mb-4 rounded-md border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                <ng-container [ngSwitch]="approvalRequestType">
+                   <span *ngSwitchCase="'update'">Review the proposed changes below. They will be applied only after final approval; rejection leaves the original record unchanged.</span>
+                   <span *ngSwitchCase="'delete'">Review the record below. It will be deleted only after final approval; rejection leaves it unchanged.</span>
+                   <span *ngSwitchDefault>Review the original form submission below. Fields are read-only; your decision and note are recorded in approval history.</span>
+                </ng-container>
+            </div>
+
             <!-- Skeleton while fetching record data -->
             <div *ngIf="isFormLoading" class="space-y-3">
                 <p class="text-sm text-gray-500 mb-2">Loading record data</p>
@@ -937,9 +1059,22 @@
             <div *ngIf="!isFormLoading && !schema" class="text-gray-500 text-sm text-center py-8">
                 Form schema not available.
             </div>
+
+            <label *ngIf="approvalWorkflowRecordId && !isFormLoading"
+                class="mt-5 block text-sm font-medium text-slate-700">
+                Review note (optional)
+                <textarea [(ngModel)]="approvalWorkflowComments" name="approvalWorkflowComments"
+                    maxlength="10000" rows="4"
+                    class="mt-1 w-full resize-y rounded-md border border-slate-300 p-3 text-sm"
+                    placeholder="Add a reason or feedback for your decision"></textarea>
+                <span class="mt-1 block text-right text-xs text-slate-500">
+                    {{ approvalWorkflowComments.length }} / 10,000 characters
+                </span>
+            </label>
+
         </div>
 
-        <!-- Modal footer -->
+        <!--  Modal footer -->
         <div class="px-5 py-4 border-t rounded-b-2xl" [ngClass]="getPopupFooterThemeClasses()">
             <!-------------- Do Not Remove this code the is used for testing ------------------>
             <!-- <div class="mb-4">
@@ -978,19 +1113,35 @@
                 <span class="shrink-0 text-xs font-medium text-slate-500" aria-live="polite">
                     <ng-container *ngIf="isFormVersionLoading">Form version loading...</ng-container>
                   
-<ng-container *ngIf="!isFormVersionLoading && formVersion !== null">
-  <div class="inline-flex items-center gap-1.5 text-sm text-slate-500">
-    <span>Form version</span>
-    <span class="text-sm font-semibold text-slate-700">
-      v{{ formVersion }}
-    </span>
-  </div>
-</ng-container>
+                    <ng-container *ngIf="!isFormVersionLoading && formVersion !== null">
+                      <div class="inline-flex items-center gap-1.5 text-sm text-slate-500">
+                        <span>Form version</span>
+                        <span class="text-lg font-semibold text-red-600">
+                          v{{ formVersion }}
+                        </span>
+                      </div>
+                    </ng-container>
 
 
                     <ng-container *ngIf="!isFormVersionLoading && formVersion === null">Form version unavailable</ng-container>
                 </span>
-                <div class="flex min-w-0 flex-wrap items-center justify-end gap-3">
+                <div *ngIf="approvalWorkflowRecordId" class="flex min-w-0 flex-wrap items-center justify-end gap-3">
+                    <button type="button" (click)="closeModal()" [disabled]="isSavingWorkflowDecision"
+                        class="rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                        Back to requests
+                    </button>
+                    <button type="button" (click)="decideWorkflowReview('reject')"
+                        [disabled]="isSavingWorkflowDecision || isFormLoading"
+                        class="rounded-md border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">
+                        {{ isSavingWorkflowDecision ? 'Saving...' : 'Reject' }}
+                    </button>
+                    <button type="button" (click)="decideWorkflowReview('approve')"
+                        [disabled]="isSavingWorkflowDecision || isFormLoading"
+                        class="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50">
+                        {{ isSavingWorkflowDecision ? 'Saving...' : 'Approve' }}
+                    </button>
+                </div>
+                <div *ngIf="!approvalWorkflowRecordId" class="flex min-w-0 flex-wrap items-center justify-end gap-3">
                 <!-- AI Suggest button -->
                 <button type="button" (click)="aiSuggestValues()" [disabled]="isAISuggesting"
                     class="flex items-center gap-1.5 px-3 py-2 text-xs font-medium border rounded-md disabled:opacity-50"
@@ -1025,6 +1176,28 @@
             </div>
         </div>
     </div>
+</div>
+
+<div *ngIf="showApprovalNumberPopup"
+    class="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
+    (click)="showApprovalNumberPopup = false">
+    <section role="dialog" aria-modal="true" aria-labelledby="temporary-approval-number-title"
+        class="w-full max-w-md rounded-xl bg-white p-6 text-center shadow-2xl"
+        (click)="$event.stopPropagation()">
+        <mat-icon class="mb-2 !h-12 !w-12 !text-5xl text-amber-500">hourglass_top</mat-icon>
+        <h2 id="temporary-approval-number-title" class="text-xl font-semibold text-slate-800">
+            {{ approvalNumberPopupTitle }}
+        </h2>
+        <p class="mt-2 text-sm text-slate-600">Keep this temporary number to track your request:</p>
+        <p class="my-4 inline-flex rounded-lg border-2 border-amber-300 bg-amber-50 px-5 py-3 text-2xl font-bold tracking-wide text-amber-900">
+            #{{ temporaryApprovalNumber }}
+        </p>
+        <p class="mb-5 text-xs text-slate-500">{{ approvalNumberPopupDescription }}</p>
+        <button type="button" (click)="showApprovalNumberPopup = false"
+            class="rounded-md bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700">
+            Close
+        </button>
+    </section>
 </div>
 
 <!-- 
