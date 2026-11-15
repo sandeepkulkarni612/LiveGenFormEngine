@@ -11,10 +11,14 @@ namespace LiveGenFormEngineServer.Controllers
     public class MobileDataOperationController : ControllerBase
     {
         private readonly IMobileDataOperationService _mobileDataOperationService;
+        private readonly IFormAuditTrailService _auditTrailService;
 
-        public MobileDataOperationController(IMobileDataOperationService mobileDataOperationService)
+        public MobileDataOperationController(
+            IMobileDataOperationService mobileDataOperationService,
+            IFormAuditTrailService auditTrailService)
         {
             _mobileDataOperationService = mobileDataOperationService;
+            _auditTrailService = auditTrailService;
         }
 
         [HttpPost("GetByRecord")]
@@ -86,7 +90,19 @@ namespace LiveGenFormEngineServer.Controllers
         {
             try
             {
+                var operation = new FormOperation
+                {
+                    Action = "UPDATE",
+                    FormCode = request.FormCode,
+                    RecordId = request.RecordId,
+                    JsonData = request.JsonData,
+                    UserEmail = request.UserEmail,
+                    TableName = request.TableName
+                };
+                var beforeSnapshot = await _auditTrailService.GetRecordSnapshotAsync(operation, request.RecordId ?? string.Empty);
                 var result = await _mobileDataOperationService.UpdateAsync(request);
+                await _auditTrailService.RecordSuccessfulOperationAsync(
+                    operation, result, "mobile", beforeSnapshot);
                 return Ok(result);
             }
             catch (ArgumentException ex)

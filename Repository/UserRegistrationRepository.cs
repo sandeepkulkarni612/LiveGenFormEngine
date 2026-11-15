@@ -711,10 +711,9 @@ namespace LiveGenFormEngineServer.Repository
                                     is_active,
                                     registration_date,
                                     last_login_date,
-                                                                        storage_size_bytes,
                                     profile_photo
                                 FROM livegen.user_registration
-                                WHERE email = @email
+                                WHERE lower(trim(email)) = lower(trim(@email))
                                   AND is_delete = false
                                 LIMIT 1;";
 
@@ -1006,46 +1005,6 @@ Please sign in and change this password from your profile settings immediately f
                 Debug.WriteLine($"Error in InsertUserAsync: {ex.Message}");
                 throw;
             }
-        }
-
-        // GET AI CREDENTIALS  returns ai_account and ai_token for a given user
-        public async Task<(string? AiAccount, string? AiToken)> GetAiCredentialsAsync(string email)
-        {
-            string sql = @"
-                SELECT ai_account, ai_token
-                FROM livegen.user_registration
-                WHERE email = @email
-                  AND is_delete = false
-                LIMIT 1;";
-
-            var rows = await _pgSqlQueryExecutor.QueryListAsync(sql, new NpgsqlParameter("@email", email));
-            var row  = rows.FirstOrDefault();
-            if (row == null) return (null, null);
-
-            string? aiAccount = row.TryGetValue("AiAccount", out var a) ? a?.ToString() : null;
-            string? aiToken   = row.TryGetValue("AiToken",   out var t) ? t?.ToString() : null;
-            return (string.IsNullOrWhiteSpace(aiAccount) ? null : aiAccount,
-                    string.IsNullOrWhiteSpace(aiToken)   ? null : aiToken);
-        }
-
-        // UPDATE AI CREDENTIALS  lets a user save their own ai_account and ai_token
-        public async Task<bool> UpdateAiCredentialsAsync(string email, string? aiAccount, string? aiToken)
-        {
-            string sql = @"
-                UPDATE livegen.user_registration
-                SET ai_account   = @aiAccount,
-                    ai_token     = @aiToken,
-                    updated_date = CURRENT_TIMESTAMP,
-                    updated_by   = @email
-                WHERE email = @email
-                  AND is_delete = false;";
-
-            int rows = await _pgSqlQueryExecutor.ExecuteAsync(sql,
-                new NpgsqlParameter("@aiAccount", (object?)aiAccount ?? DBNull.Value),
-                new NpgsqlParameter("@aiToken",   (object?)aiToken   ?? DBNull.Value),
-                new NpgsqlParameter("@email",     email)
-            );
-            return rows > 0;
         }
 
         // CHANGE PASSWORD  verifies current password, then updates hash + salt
