@@ -1282,8 +1282,7 @@ namespace LiveGenFormEngineServer.Repository
                                       SET is_active = FALSE,
                                           is_delete = TRUE,
                                             updated_date = NOW()
-                                      WHERE created_by = @userEmail
-                                        AND created_date::date BETWEEN @fromDate AND @toDate
+                                      WHERE is_active = TRUE
                                         AND form_code = @formCode
                                         AND record_id = @recordId;
                                   ";
@@ -1299,18 +1298,6 @@ namespace LiveGenFormEngineServer.Repository
                         {
                             Value = formOperation.FormCode
                         },
-                        new NpgsqlParameter("@userEmail", NpgsqlDbType.Text)
-                        {
-                            Value = formOperation.UserEmail
-                        },
-                        new NpgsqlParameter("@fromDate", NpgsqlDbType.Date)
-                        {
-                            Value = DateTime.Parse(formOperation.FromDate).Date
-                        },
-                        new NpgsqlParameter("@toDate", NpgsqlDbType.Date)
-                        {
-                            Value = DateTime.Parse(formOperation.ToDate).Date
-                        },
                         new NpgsqlParameter("@recordId", NpgsqlDbType.Uuid)
                         {
                             Value = Guid.Parse(formOperation.RecordId)
@@ -1319,6 +1306,26 @@ namespace LiveGenFormEngineServer.Repository
 
                     // ---------- EXECUTE ----------
                     int rowsAffected = await cmd.ExecuteNonQueryAsync();
+
+                    if (rowsAffected == 0)
+                    {
+                        return new List<Dictionary<string, object>>
+                        {
+                            new()
+                            {
+                                { "totalRowCount", 0 },
+                                {
+                                    "apiData",
+                                    new Dictionary<string, object>
+                                    {
+                                        { "Result", "Error" },
+                                        { "ResultMessage", "Record was not found or has already been deleted." },
+                                        { "ResultGuid", formOperation.RecordId }
+                                    }
+                                }
+                            }
+                        };
+                    }
 
                     try
                     {
@@ -2319,14 +2326,43 @@ namespace LiveGenFormEngineServer.Repository
                         is_delete = TRUE,
                         updated_date = NOW()
                     WHERE form_code = @formCode
-                      AND created_by = @userEmail
-                      AND record_id = ANY(@recordIds)";
+                      AND is_active = TRUE
+                      AND record_id = ANY(@recordIds)
+                    RETURNING record_id;";
 
-                await using var mainCmd = new NpgsqlCommand(mainSql, connection, transaction);
-                mainCmd.Parameters.Add(new NpgsqlParameter("@formCode", NpgsqlDbType.Text) { Value = formOperation.FormCode });
-                mainCmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text) { Value = formOperation.UserEmail });
-                mainCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = recordIds });
-                int rowsAffected = await mainCmd.ExecuteNonQueryAsync();
+                var deletedRecordIds = new List<Guid>();
+                await using (var mainCmd = new NpgsqlCommand(mainSql, connection, transaction))
+                {
+                    mainCmd.Parameters.Add(new NpgsqlParameter("@formCode", NpgsqlDbType.Text) { Value = formOperation.FormCode });
+                    mainCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = recordIds });
+                    await using var reader = await mainCmd.ExecuteReaderAsync();
+                    while (await reader.ReadAsync())
+                        deletedRecordIds.Add(reader.GetGuid(0));
+                }
+                int rowsAffected = deletedRecordIds.Count;
+
+                if (rowsAffected == 0)
+                {
+                    await transaction.CommitAsync();
+                    return new List<Dictionary<string, object>>
+                    {
+                        new()
+                        {
+                            { "totalRowCount", 0 },
+                            {
+                                "apiData", new Dictionary<string, object>
+                                {
+                                    { "Result", "Error" },
+                                    { "ResultMessage", "No selected records were found or they have already been deleted." },
+                                    { "ResultGuid", "" }
+                                }
+                            },
+                            { "deletedRecordIds", deletedRecordIds }
+                        }
+                    };
+                }
+
+                var successfullyDeletedIds = deletedRecordIds.ToArray();
 
                 // 2. Bulk soft-delete related mobile jobs
                 var mobileJobsSql = @"
@@ -2337,7 +2373,7 @@ namespace LiveGenFormEngineServer.Repository
 
                 await using var mobileCmd = new NpgsqlCommand(mobileJobsSql, connection, transaction);
                 mobileCmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text) { Value = formOperation.UserEmail });
-                mobileCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = recordIds });
+                mobileCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = successfullyDeletedIds });
                 await mobileCmd.ExecuteNonQueryAsync();
 
                 // 3. Bulk soft-delete related uploaded documents
@@ -2348,7 +2384,7 @@ namespace LiveGenFormEngineServer.Repository
 
                 await using var docsCmd = new NpgsqlCommand(docsSql, connection, transaction);
                 docsCmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text) { Value = formOperation.UserEmail });
-                docsCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = recordIds });
+                docsCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = successfullyDeletedIds });
                 await docsCmd.ExecuteNonQueryAsync();
 
                 // 4. Bulk soft-delete related checkbox-list data
@@ -2359,11 +2395,15 @@ namespace LiveGenFormEngineServer.Repository
 
                 await using var checkboxCmd = new NpgsqlCommand(checkboxSql, connection, transaction);
                 checkboxCmd.Parameters.Add(new NpgsqlParameter("@userEmail", NpgsqlDbType.Text) { Value = formOperation.UserEmail });
-                checkboxCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = recordIds });
+                checkboxCmd.Parameters.Add(new NpgsqlParameter("@recordIds", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = successfullyDeletedIds });
                 await checkboxCmd.ExecuteNonQueryAsync();
 
                 await transaction.CommitAsync();
 
+                var resultStatus = rowsAffected > 0 ? "Success" : "Error";
+                var resultMessage = rowsAffected > 0
+                    ? $"{rowsAffected} record(s) deleted successfully"
+                    : "No selected records were found or they have already been deleted.";
                 return new List<Dictionary<string, object>>
                 {
                     new Dictionary<string, object>
@@ -2372,11 +2412,12 @@ namespace LiveGenFormEngineServer.Repository
                         {
                             "apiData", new Dictionary<string, object>
                             {
-                                { "Result", "Success" },
-                                { "ResultMessage", $"{rowsAffected} record(s) deleted successfully" },
+                                { "Result", resultStatus },
+                                { "ResultMessage", resultMessage },
                                 { "ResultGuid", "" }
                             }
-                        }
+                        },
+                        { "deletedRecordIds", deletedRecordIds }
                     }
                 };
             }

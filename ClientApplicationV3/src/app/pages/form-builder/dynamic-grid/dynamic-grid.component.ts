@@ -33,6 +33,7 @@ import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.serv
 export class DynamicGridComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
   private pendingAutoOpenRecordId: string | null = null;
+  private pendingWorkflowReviewId: string | null = null;
 
   // Form metadata
   formCode = '';
@@ -113,6 +114,8 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   fromDate = '';
   toDate = '';
   exportType = 'All Records';
+  workflowStatusFilter: 'all' | 'pending' | 'approved' | 'rejected' | 'none' = 'all';
+  isWorkflowStatusFilterLoading = false;
 
   // Settings popup (API-driven, no reactive form)
   showSettingsPopup = false;
@@ -175,13 +178,26 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   // Active row action menu id
   activeMenuRowId: any = null;
 
+  showWorkflowHistoryModal = false;
+  isWorkflowHistoryLoading = false;
+  workflowHistoryRecordId = '';
+  workflowHistory: any[] = [];
+
   // Menu positioning flag
   isMenuNearBottom = false;
 
   // Modal state
   showModal = false;
+  showApprovalNumberPopup = false;
+  temporaryApprovalNumber: number | null = null;
+  approvalNumberPopupTitle = 'Submitted for approval';
+  approvalNumberPopupDescription = 'This number is temporary and is used while the record is awaiting approval.';
   modalMode: 'add' | 'edit' | 'copy' = 'add';
   editRecordId: any = null;
+  approvalWorkflowRecordId: string | null = null;
+  approvalRequestType = '';
+  approvalWorkflowComments = '';
+  isSavingWorkflowDecision = false;
 
   // Record view modal
   showViewModal = false;
@@ -578,6 +594,18 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       }
     });
 
+    this.route.queryParams.pipe(
+      takeUntil(this.destroy$),
+      filter(qp => !!qp['approvalWorkflowRecordId'])
+    ).subscribe(qp => {
+      const workflowRecordId = String(qp['approvalWorkflowRecordId']);
+      if (this.formCode && this.schema) {
+        void this.openWorkflowReview(workflowRecordId);
+      } else {
+        this.pendingWorkflowReviewId = workflowRecordId;
+      }
+    });
+
     this.route.params.pipe(takeUntil(this.destroy$)).subscribe(async params => {      this.formList = await this.formcss.GetAllFormList();
       this.formCode = this.formList.filter((x: any) =>
         x.recordId === params['id'] ||
@@ -590,7 +618,16 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         await this.loadSettingsPermissions();
         await this.loadFormSchema();
         await this.loadGridLabels();
-        await this.loadGridData();
+        if (!this.pendingWorkflowReviewId) {
+          await this.loadGridData();
+        }
+
+        if (this.pendingWorkflowReviewId) {
+          const workflowRecordId = this.pendingWorkflowReviewId;
+          this.pendingWorkflowReviewId = null;
+          void this.openWorkflowReview(workflowRecordId);
+        }
+
         this.mobileJobUserList = [];
         const mobileUsersResponse: any = await this.mobileUsersService.getAllMobileUsersList();
         this.mobileJobUserList = mobileUsersResponse?.apiData || [];
@@ -722,6 +759,127 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         setTimeout(() => this.cdr.detectChanges());
       });
     }
+  }
+
+  private async openWorkflowReview(workflowRecordId: string): Promise<void> {
+    this.approvalWorkflowRecordId = workflowRecordId;
+    this.approvalRequestType = '';
+    this.approvalWorkflowComments = '';
+    this.modalMode = 'edit';
+    this.isFormLoading = true;
+    this.showModal = true;
+    this.initForm();
+
+    try {
+      const response: any = await firstValueFrom(this.http.get<any>(
+        `${this.envService.siteUrl}/api/FormWorkflow/Record/${encodeURIComponent(workflowRecordId)}`,
+        { headers: this.authService.getJwtToken() }
+      ));
+      const payload = response?.apiData ?? response?.ApiData;
+      const responseFormCode = String(payload?.formCode ?? payload?.FormCode ?? '');
+      this.approvalRequestType = String(payload?.requestType ?? payload?.RequestType ?? '');
+      if (responseFormCode.toLowerCase() !== this.formCode.toLowerCase()) {
+        throw new Error('This review request does not belong to the selected form.');
+      }
+
+      const recordId = payload?.formRecordId ?? payload?.FormRecordId;
+      if (!recordId) {
+        throw new Error('The review request did not include a form record ID.');
+      }
+      this.editRecordId = recordId;
+
+      const record = this.unwrapWorkflowReviewRecord(payload?.fields ?? payload?.Fields);
+      if (!record) {
+        throw new Error('The submission data could not be read.');
+      }
+      const isDeferred = Boolean(payload?.isDeferred ?? payload?.IsDeferred);
+      const checkboxSelections = isDeferred && this.approvalRequestType === 'update'
+        ? {}
+        : await this.loadCheckBoxListSelections(recordId);
+      Object.assign(record, checkboxSelections);
+      this.patchFormValues(record);
+      this.form.disable({ emitEvent: false });
+    } catch (error: any) {
+      console.error('Unable to open submission for approval review:', error);
+      this.toastr.showError(error?.error?.message ?? error?.message ?? 'Unable to load the submission for review.');
+      this.showModal = false;
+      this.approvalWorkflowRecordId = null;
+      this.approvalRequestType = '';
+      this.editRecordId = null;
+      void this.router.navigate(['/dashboard/approval-workflow/review-requests']);
+    } finally {
+      this.isFormLoading = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  private unwrapWorkflowReviewRecord(fields: any): Record<string, any> | null {
+    let record = fields;
+    if (Array.isArray(record)) record = record[0];
+    if (record && typeof record === 'object' && 'apiData' in record) {
+      record = record.apiData;
+      if (Array.isArray(record)) record = record[0];
+    }
+    if (!record || typeof record !== 'object') return null;
+
+    const nestedJson = record.JsonData ?? record.json_data ?? record.FullJsonData ?? record.full_json_data;
+    if (nestedJson) {
+      try {
+        const parsed = typeof nestedJson === 'string' ? JSON.parse(nestedJson) : nestedJson;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return { ...record, ...parsed };
+        }
+        if (Array.isArray(parsed) && parsed[0] && typeof parsed[0] === 'object') {
+          return { ...record, ...parsed[0] };
+        }
+      } catch (error) {
+        console.error('Unable to parse workflow submission JSON:', error);
+        throw new Error('The submission contains data that could not be displayed.');
+      }
+    }
+
+    return record as Record<string, any>;
+  }
+
+  async decideWorkflowReview(decision: 'approve' | 'reject'): Promise<void> {
+    if (!this.approvalWorkflowRecordId || this.isSavingWorkflowDecision) return;
+    this.isSavingWorkflowDecision = true;
+    try {
+      await firstValueFrom(this.http.post(
+        `${this.envService.siteUrl}/api/FormWorkflow/Decide`,
+        {
+          workflowRecordId: this.approvalWorkflowRecordId,
+          decision,
+          comments: this.approvalWorkflowComments || null
+        },
+        { headers: this.authService.getJwtToken() }
+      ));
+      const requestName = this.approvalRequestType || 'submission';
+      this.toastr.showSuccess(decision === 'approve'
+        ? `${requestName.charAt(0).toUpperCase()}${requestName.slice(1)} approved and applied.`
+        : `${requestName.charAt(0).toUpperCase()}${requestName.slice(1)} rejected. The original record was unchanged.`);
+      this.showModal = false;
+      this.approvalWorkflowRecordId = null;
+      this.approvalRequestType = '';
+      this.editRecordId = null;
+      void this.router.navigate(['/dashboard/approval-workflow/review-requests']);
+    } catch (error: any) {
+      console.error('Unable to save workflow decision:', error);
+      this.toastr.showError(error?.error?.message ?? error?.message ?? 'Unable to save the approval decision.');
+    } finally {
+      this.isSavingWorkflowDecision = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  private cancelWorkflowReview(): void {
+    this.showModal = false;
+    this.approvalWorkflowRecordId = null;
+    this.approvalRequestType = '';
+    this.approvalWorkflowComments = '';
+    this.editRecordId = null;
+    if (this.schema) this.initForm();
+    void this.router.navigate(['/dashboard/approval-workflow/review-requests']);
   }
 
   //                                                               
@@ -1265,6 +1423,11 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     }
 
     this.currentPage = 1;
+    void this.loadWorkflowStatuses(
+      this.workflowStatusFilter === 'all' ? this.pagedData : this.tableData,
+      true,
+      this.workflowStatusFilter !== 'all'
+    );
   }
 
   //                                                               
@@ -1279,6 +1442,172 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   get pagedData(): any[] {
     const start = (this.currentPage - 1) * this.pageSize;
     return this.filteredData.slice(start, start + this.pageSize);
+  }
+
+  get hasWorkflowStatuses(): boolean {
+    return this.pagedData.some(row => !!row._workflowStatus);
+  }
+
+  private async loadWorkflowStatuses(
+    rows: any[] = this.pagedData,
+    showWarning = true,
+    applyFilterAfterLoad = false
+  ): Promise<boolean> {
+    const records = rows
+      .map(row => ({ row, id: String(this.getRowRecordId(row) ?? '').trim() }))
+      .filter(record => record.id.length > 0);
+    if (!this.formCode) return false;
+    if (records.length === 0) {
+      if (applyFilterAfterLoad) this.applyGridFilters();
+      return true;
+    }
+
+    rows.forEach(row => {
+      row._workflowStatus = null;
+      row._workflowStage = null;
+      row._workflowAttemptCount = 0;
+      row._workflowApprovedCount = 0;
+      row._workflowRejectedCount = 0;
+    });
+
+    try {
+      const url = `${this.envService.siteUrl}/api/FormWorkflow/FormRecords/${encodeURIComponent(this.formCode)}/Statuses`;
+      for (let offset = 0; offset < records.length; offset += 1000) {
+        const batch = records.slice(offset, offset + 1000);
+        const batchIds = batch.map(record => record.id);
+        const response: any = await firstValueFrom(this.http.post<any>(url, batchIds, {
+          headers: this.authService.getJwtToken()
+        }));
+        const statuses = Array.isArray(response?.apiData) ? response.apiData : [];
+        const byRecordId = new Map<string, any>(
+          statuses.map((item: any) => [String(item.formRecordId ?? item.FormRecordId).toLowerCase(), item])
+        );
+
+        batch.forEach(({ row, id }) => {
+          const status = byRecordId.get(id.toLowerCase());
+          if (status) {
+            row._workflowStatus = String(status.status ?? status.Status ?? '').toLowerCase();
+            row._workflowStage = status.stageName ?? status.StageName ?? null;
+            row._workflowAttemptCount = Number(status.attemptCount ?? status.AttemptCount ?? 0);
+            row._workflowApprovedCount = Number(status.approvedCount ?? status.ApprovedCount ?? 0);
+            row._workflowRejectedCount = Number(status.rejectedCount ?? status.RejectedCount ?? 0);
+          }
+        });
+      }
+      if (applyFilterAfterLoad && this.workflowStatusFilter !== 'all') {
+        this.applyGridFilters();
+        this.currentPage = Math.min(this.currentPage, this.totalPages);
+      } else {
+        this.cdr.detectChanges();
+      }
+      return true;
+    } catch (error) {
+      console.error('Unable to load form approval statuses:', error);
+      if (showWarning) {
+        this.toastr.showWarning('Approval statuses could not be loaded. Refresh the form to try again.');
+      }
+      return false;
+    }
+  }
+
+  async onWorkflowStatusFilterChange(): Promise<void> {
+    this.currentPage = 1;
+    if (this.workflowStatusFilter === 'all') {
+      this.applyGridFilters();
+      void this.loadWorkflowStatuses();
+      return;
+    }
+
+    this.isWorkflowStatusFilterLoading = true;
+    this.cdr.detectChanges();
+    const loaded = await this.loadWorkflowStatuses(this.tableData, false, true);
+    if (!loaded) {
+      this.workflowStatusFilter = 'all';
+      this.applyGridFilters();
+      this.toastr.showWarning('Approval statuses could not be loaded. Refresh the form to try again.');
+    } else {
+      this.applyGridFilters();
+    }
+    this.isWorkflowStatusFilterLoading = false;
+    this.cdr.detectChanges();
+  }
+
+  private applyGridFilters(): void {
+    const query = this.searchQuery.toLowerCase().trim();
+    this.filteredData = this.tableData.filter(row => {
+      const matchesSearch = !query
+        || Object.values(row).some(value => String(value ?? '').toLowerCase().includes(query));
+      const matchesWorkflowStatus = this.workflowStatusFilter === 'all'
+        || (this.workflowStatusFilter === 'none'
+          ? !row._workflowStatus
+          : row._workflowStatus === this.workflowStatusFilter);
+      return matchesSearch && matchesWorkflowStatus;
+    });
+  }
+
+  async openWorkflowHistory(row: any): Promise<void> {
+    const recordId = String(this.getRowRecordId(row) ?? '').trim();
+    if (!recordId) {
+      this.toastr.showWarning('Record ID not found; approval history is unavailable.');
+      return;
+    }
+
+    this.workflowHistoryRecordId = recordId;
+    this.workflowHistory = [];
+    this.isWorkflowHistoryLoading = true;
+    this.showWorkflowHistoryModal = true;
+
+    try {
+      const url = `${this.envService.siteUrl}/api/FormWorkflow/FormRecords/${encodeURIComponent(this.formCode)}/${encodeURIComponent(recordId)}/History`;
+      const response: any = await firstValueFrom(this.http.get<any>(url, {
+        headers: this.authService.getJwtToken()
+      }));
+      this.workflowHistory = this.groupWorkflowHistory(Array.isArray(response?.apiData) ? response.apiData : []);
+    } catch (error) {
+      console.error('Unable to load approval history:', error);
+      this.toastr.showWarning('Approval history could not be loaded. Please try again.');
+      this.showWorkflowHistoryModal = false;
+    } finally {
+      this.isWorkflowHistoryLoading = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  private groupWorkflowHistory(events: any[]): any[] {
+    const attempts = new Map<string, any>();
+    for (const event of events) {
+      const workflowRecordId = String(event.workflowRecordId ?? event.WorkflowRecordId ?? '');
+      let attempt = attempts.get(workflowRecordId);
+      if (!attempt) {
+        attempt = {
+          workflowRecordId,
+          status: event.status ?? event.Status,
+          stageName: event.stageName ?? event.StageName,
+          startedAt: event.startedAt ?? event.StartedAt,
+          actions: []
+        };
+        attempts.set(workflowRecordId, attempt);
+      }
+
+      const action = event.action ?? event.Action;
+      if (action) {
+        attempt.actions.push({
+          action,
+          stageNumber: event.stageNumber ?? event.StageNumber,
+          actorEmail: event.actorEmail ?? event.ActorEmail,
+          comments: event.comments ?? event.Comments,
+          actionAt: event.actionAt ?? event.ActionAt
+        });
+      }
+    }
+
+    return Array.from(attempts.values());
+  }
+
+  closeWorkflowHistory(): void {
+    this.showWorkflowHistoryModal = false;
+    this.workflowHistory = [];
+    this.workflowHistoryRecordId = '';
   }
 
   get pageCurrencyTotals(): Array<{ name: string; label: string; symbol: string; total: number }> {
@@ -3010,6 +3339,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   }
 
   get modalTitle(): string {
+    if (this.approvalWorkflowRecordId) {
+      const requestType = this.approvalRequestType || 'submission';
+      return `Review ${this.formTitle} ${requestType} request`;
+    }
     if (this.modalMode === 'edit') return `Edit ${this.formTitle} Record`;
     if (this.modalMode === 'copy') return `Copy ${this.formTitle} Record`;
     return `Add New ${this.formTitle} Record`;
@@ -3025,15 +3358,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   // Search & filter
   //                                                               
   onSearch() {
-    const q = this.searchQuery.toLowerCase().trim();
-    if (!q) {
-      this.filteredData = [...this.tableData];
-    } else {
-      this.filteredData = this.tableData.filter(row =>
-        Object.values(row).some(val => String(val ?? '').toLowerCase().includes(q))
-      );
-    }
+    this.applyGridFilters();
     this.currentPage = 1;
+    void this.loadWorkflowStatuses();
   }
 
   async refreshGrid() {
@@ -3571,6 +3898,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   }
 
   closeModal() {
+    if (this.approvalWorkflowRecordId) {
+      this.cancelWorkflowReview();
+      return;
+    }
     this.showModal = false;
     this.editRecordId = null;
     if (this.schema) this.initForm();
@@ -3992,6 +4323,13 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       })
       .map(key => ({ key, value: flatData[key] }));
     const jsonDataString = JSON.stringify(insertJson);
+    const workflowMultiselectValues: Record<string, string[]> = {};
+    for (const field of multiselectFields) {
+      const selectedItems = formData[field.name];
+      workflowMultiselectValues[field.name] = Array.isArray(selectedItems)
+        ? selectedItems.map((item: any) => String(item))
+        : String(selectedItems ?? '').split(',').filter(Boolean);
+    }
 
     const action = this.modalMode === 'edit' ? 'UPDATE' : 'INSERT';
     const recordId = this.modalMode === 'edit' ? this.editRecordId : null;
@@ -4002,6 +4340,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       RecordId: recordId,
       JsonData: jsonDataString,
       FullJsonData: JSON.stringify(formData),
+      WorkflowMultiselectValues: workflowMultiselectValues,
       ClientCode: null,
       FormCode: this.formCode,
       UserEmail: localStorage.getItem('userEmail') || '',
@@ -4025,7 +4364,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
           : String(this.editRecordId);
 
         // Persist multiselect selections to the checkbox-list table
-        if (multiselectFields.length) {
+        const approvalPending = Boolean(
+          data[0]?.apiData?.ApprovalPending ?? data[0]?.apiData?.approvalPending
+        );
+        if (multiselectFields.length && !approvalPending) {
           await this.saveCheckBoxLists(savedRecordId, formData);
         }
 
@@ -4033,6 +4375,16 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
           data[0].apiData.ResultMessage || (action === 'INSERT' ? 'Record added.' : 'Record updated.')
         );
         this.closeModal();
+        const approvalNumber = Number(data[0]?.apiData?.ApprovalNumber ?? data[0]?.apiData?.approvalNumber);
+        if (Number.isSafeInteger(approvalNumber) && approvalNumber > 0
+          && (action === 'INSERT' || approvalPending)) {
+          this.temporaryApprovalNumber = approvalNumber;
+          this.approvalNumberPopupTitle = action === 'INSERT'
+            ? 'Submitted for approval'
+            : 'Update submitted for approval';
+          this.approvalNumberPopupDescription = 'This number tracks your request while it is awaiting approval.';
+          this.showApprovalNumberPopup = true;
+        }
         this.loadGridData();
       } else {
         this.toastr.showError(data[0]?.apiData?.ResultMessage || 'Operation failed.');
@@ -4086,6 +4438,18 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         this.exportProgressMessage = '';
         if (data[0]?.apiData?.Result?.includes('Success')) {
           this.toastr.showSuccess(data[0].apiData.ResultMessage || 'Record deleted.');
+          const approvalPending = Boolean(
+            data[0]?.apiData?.ApprovalPending ?? data[0]?.apiData?.approvalPending
+          );
+          const approvalNumber = Number(
+            data[0]?.apiData?.ApprovalNumber ?? data[0]?.apiData?.approvalNumber
+          );
+          if (approvalPending && Number.isSafeInteger(approvalNumber) && approvalNumber > 0) {
+            this.temporaryApprovalNumber = approvalNumber;
+            this.approvalNumberPopupTitle = 'Deletion submitted for approval';
+            this.approvalNumberPopupDescription = 'This number tracks your deletion request while it is awaiting approval.';
+            this.showApprovalNumberPopup = true;
+          }
           this.showDeleteConfirm = false;
           this.deleteRecordId = null;
           this.loadGridData();
@@ -5480,7 +5844,12 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       next: (data) => {
         this.isProcessing = false;
         this.exportProgressMessage = '';
-        const msg = data?.[0]?.apiData?.ResultMessage || `${total} record(s) deleted.`;
+        const apiData = data?.[0]?.apiData;
+        const msg = apiData?.ResultMessage || `${total} record(s) deleted.`;
+        if (!String(apiData?.Result ?? '').toLowerCase().includes('success')) {
+          this.toastr.showError(msg);
+          return;
+        }
         this.toastr.showSuccess(msg);
         this.showDeleteSelectedConfirm = false;
         this.selectAll = false;
@@ -5533,11 +5902,13 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   goToPage(page: number) {
     if (page >= 1 && page <= this.totalPages) {
       this.currentPage = page;
+      void this.loadWorkflowStatuses();
     }
   }
 
   onPageSizeChange() {
     this.currentPage = 1;
+    void this.loadWorkflowStatuses();
   }
 
   minVal(a: number, b: number): number {

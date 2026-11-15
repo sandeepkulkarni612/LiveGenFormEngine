@@ -1,0 +1,16 @@
+@baseUrl = https://localhost:7257
+@formCode = REPLACE_WITH_FORM_CODE
+@formRecordId = REPLACE_WITH_FORM_RECORD_UUID
+@token = REPLACE_WITH_JWT
+
+### Search all permitted form-record audit events
+GET {{baseUrl}}/api/FormAuditTrail?page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### Filter audit events by form, record, action, actor, and date range
+GET {{baseUrl}}/api/FormAuditTrail?formCode={{formCode}}&formRecordId={{formRecordId}}&action=update&actor=person%40example.com&from=2026-01-01T00%3A00%3A00Z&to=2027-01-01T00%3A00%3A00Z&page=1&pageSize=25
+Authorization: Bearer {{token}}
+
+### Invalid page size returns 400
+GET {{baseUrl}}/api/FormAuditTrail?page=1&pageSize=500
+Authorization: Bearer {{token}}
