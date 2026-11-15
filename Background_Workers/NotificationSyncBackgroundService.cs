@@ -79,7 +79,11 @@ namespace LiveGenFormEngineServer.Background_Workers
             // 3. Clean up stale doc-expiry notifications (date extended beyond 30d)
             await repo.CleanupStaleDocExpiryNotificationsAsync();
 
-            // 4. Push real-time update to connected users that have unread items
+            // 4. Create in-app escalation notifications for overdue approval stages.
+            var workflowService = scope.ServiceProvider.GetRequiredService<IFormWorkflowService>();
+            await workflowService.ProcessEscalationsAsync();
+
+            // 5. Push real-time update to connected users that have unread items
             var usersWithNew = await repo.GetUsersWithNewNotificationsAsync();
 
             foreach (var userEmail in usersWithNew)

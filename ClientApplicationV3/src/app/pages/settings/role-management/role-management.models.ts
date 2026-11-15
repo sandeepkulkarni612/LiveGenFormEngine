@@ -91,7 +91,10 @@ export const STATIC_FORMS: FormAccessItem[] = [
   { formCode: 'USER-ROLE-ASSIGNMENTS-001', clientFormName: 'User Role Assignments', formIcon: 'group', selected: false, canInsert: true, canUpdate: true, canDelete: true, canShowActionMenu: true },
   { formCode: 'FORM-PERMISSION-001', clientFormName: 'Form Permission', formIcon: 'assignment', selected: false, canInsert: true, canUpdate: true, canDelete: true, canShowActionMenu: true },
   { formCode: 'BRAINSTORM-IDEAS-001', clientFormName: 'Brainstorming', formIcon: 'lightbulb', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
-  { formCode: 'WHITEBOARD-001', clientFormName: 'Whiteboard', formIcon: 'brush', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false }
+  { formCode: 'WHITEBOARD-001', clientFormName: 'Whiteboard', formIcon: 'brush', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
+  { formCode: 'APPROVAL-WORKFLOW-SETUP-001', clientFormName: 'Approval setup', formIcon: 'rule', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
+  { formCode: 'APPROVAL-WORKFLOW-REVIEWS-001', clientFormName: 'Review requests', formIcon: 'rate_review', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
+  { formCode: 'AUDIT-TRAIL-001', clientFormName: 'Audit Trail', formIcon: 'history', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false }
 ];
 
 

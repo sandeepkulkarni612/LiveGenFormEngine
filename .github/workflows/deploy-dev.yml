@@ -1,4 +1,4 @@
-name: LiveGen DEV Deployment
+name: LIVEGEN_DEMO_DEV
 
 on:
   push:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy DEV
+    name: LIVEGEN_DEMO_DEV
     runs-on: [self-hosted, linux, x64]
 
     environment:
