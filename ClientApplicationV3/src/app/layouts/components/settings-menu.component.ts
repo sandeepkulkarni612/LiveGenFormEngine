@@ -31,7 +31,7 @@ interface SettingItem {
       </button>
 
       <!-- Settings Dropdown -->
-      <div *ngIf="isOpen" class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50">
+      <div *ngIf="isOpen" class="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg z-50">
         <div class="px-4 py-3 border-b border-gray-200 font-semibold text-gray-800">
           Settings
         </div>

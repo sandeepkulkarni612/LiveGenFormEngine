@@ -256,6 +256,24 @@ private defaultForms: FormItem[] = [
     group: 'Document & Storage'
   },
   {
+    recordId: '130',
+    name: 'Employee Documents',
+    code: 'EMPLOYEE-DOCUMENTS-001',
+    icon: 'folder_shared',
+    iconColor: 'text-cyan-300',
+    json: {},
+    group: 'HR'
+  },
+  {
+    recordId: '131',
+    name: 'Leave Management',
+    code: 'LEAVE-MANAGEMENT-001',
+    icon: 'event_available',
+    iconColor: 'text-emerald-300',
+    json: {},
+    group: 'HR'
+  },
+  {
     recordId: '103',
     name: 'Job Board',
     code: 'JOB-BOARD-001',
@@ -659,6 +677,10 @@ private defaultForms: FormItem[] = [
       matchedFormId = urlSegments.includes('review-requests') ? '128' : '127';
     } else if (urlSegments.includes('audit-trail')) {
       matchedFormId = '129';
+    } else if (urlSegments.includes('employee-documents')) {
+      matchedFormId = '130';
+    } else if (urlSegments.includes('leave-management')) {
+      matchedFormId = '131';
     } else if (urlSegments.includes('form-group-management')) {
       // Dynamic form group management
       matchedFormId = '122';
@@ -781,6 +803,10 @@ private defaultForms: FormItem[] = [
           return allowedCodes.has('ROLE-MGMT-001')
             || allowedCodes.has('USER-ROLE-ASSIGNMENTS-001')
             || allowedCodes.has('FORM-PERMISSION-001');
+        }
+
+        if (formCode === 'EMPLOYEE-DOCUMENTS-001') {
+          return true;
         }
 
         return allowedCodes.has(normalizeRoleFormCode(formCode));
@@ -933,6 +959,7 @@ getIconColor(icon: string): string {
       'Audit & Compliance',
       'Planning & Scheduling',
       'Recruitment & Workforce',
+      'HR',
       'Help & Knowledge'
     ];
     const groupIcons: Record<string, string> = {
@@ -945,6 +972,7 @@ getIconColor(icon: string): string {
       'Audit & Compliance': 'manage_search',
       'Planning & Scheduling': 'event',
       'Recruitment & Workforce': 'work',
+      'HR': 'groups',
       'Help & Knowledge': 'help_center'
     };
 
@@ -1030,6 +1058,14 @@ getIconColor(icon: string): string {
     }
     else if(form.code === 'CLOUD-DRIVE-001') {
       this.router.navigate(['/dashboard', 'cloud-drive']);
+      return;
+    }
+    else if(form.code === 'EMPLOYEE-DOCUMENTS-001') {
+      this.router.navigate(['/dashboard', 'employee-documents']);
+      return;
+    }
+    else if(form.code === 'LEAVE-MANAGEMENT-001') {
+      this.router.navigate(['/dashboard', 'leave-management']);
       return;
     }
     else if(form.code === 'JOB-BOARD-001') {

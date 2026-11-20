@@ -42,7 +42,7 @@ namespace LiveGenFormEngineServer.Controllers
         {
             var result = new
             {
-                apiData = await _service.SendFormUpdateOtp(request.FormCode)
+                apiData = await _service.SendFormUpdateOtp(request.FormCode, request.Operation)
             };
             return Ok(result);
         }

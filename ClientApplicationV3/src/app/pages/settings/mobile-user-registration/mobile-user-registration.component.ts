@@ -33,7 +33,7 @@ const formControlList: any = {
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, MatIconModule, AddSpaceAfterCapitalPipe],
   template: `
-<div class="w-full" *ngIf="!showModel">
+<div class="w-full px-2" *ngIf="!showModel">
     <div class="flex justify-between items-center mb-4 mr-4">
         <!-- Email Filter -->
         <div class="flex items-center space-x-2 ml-4 mt-3">
@@ -59,7 +59,7 @@ const formControlList: any = {
           </button>
         </div>
     </div>
-    <div class="bg-white shadow-md overflow-hidden">
+    <div class="bg-white shadow-md overflow-hidden rounded-md">
         <div class="overflow-y-auto max-h-[76vh]" style="scrollbar-width: thin;">
             <table class="min-w-full bg-white text-start overflow-y-auto text-nowrap">
                 <thead class="bg-[#3f4d67] text-white sticky top-0 z-10">
@@ -130,19 +130,25 @@ const formControlList: any = {
             <td class="px-4 py-2 border-b border-gray-300 nowrap">
               {{ row.CreatedDate ? (row.CreatedDate | date:'MM/dd/yyyy hh:mm a') : '-' }}
             </td>
-                        <td class="px-4 py-2 border-b border-gray-300 nowrap w-72">
+                        <td class="px-4 py-2 border-b border-gray-300 nowrap">
                             <!-- <button (click)="openPopup('NewLicense',row)"
                                 class="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white px-3 py-1 rounded-lg shadow-md transform hover:scale-105 transition">
                                 New License
                             </button> &nbsp;&nbsp; -->
-                            <button *ngIf="canUpdatePermission" (click)="openPopup('Edit',row)"
-                                class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">
-                                Edit
-                            </button> &nbsp;&nbsp;
-                            <button *ngIf="canDeletePermission" (click)="openPopup('Delete',row)"
-                                class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full">
-                                Delete
-                            </button>
+                            <div class="flex items-center gap-2">
+                              <button *ngIf="canUpdatePermission" type="button" (click)="openPopup('Edit', row)"
+                                  [attr.aria-label]="'Edit mobile user ' + (row.Email || row.UserEmail)"
+                                  [title]="'Edit ' + (row.Email || row.UserEmail)"
+                                  class="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50">
+                                  <mat-icon aria-hidden="true">edit</mat-icon>
+                              </button>
+                              <button *ngIf="canDeletePermission" type="button" (click)="openPopup('Delete', row)"
+                                  [attr.aria-label]="'Delete mobile user ' + (row.Email || row.UserEmail)"
+                                  [title]="'Delete ' + (row.Email || row.UserEmail)"
+                                  class="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50">
+                                  <mat-icon aria-hidden="true">delete</mat-icon>
+                              </button>
+                            </div>
                         </td>
                     </tr>
                     @if(mergedTableData.length === 0) {
