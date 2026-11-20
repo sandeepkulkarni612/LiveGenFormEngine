@@ -194,6 +194,16 @@ export const routes: Routes = [
           import('./pages/cloud-drive/cloud-drive.component').then(m => m.CloudDriveComponent)
       },
       {
+        path: 'employee-documents',
+        loadComponent: () =>
+          import('./pages/employee-documents/employee-documents.component').then(m => m.EmployeeDocumentsComponent)
+      },
+      {
+        path: 'leave-management',
+        loadComponent: () =>
+          import('./pages/leave-management/leave-management.component').then(m => m.LeaveManagementComponent)
+      },
+      {
         path: 'job-board',
         loadComponent: () =>
           import('./pages/job-board/job-board.component').then(m => m.JobBoardComponent)

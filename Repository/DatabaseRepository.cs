@@ -22,7 +22,7 @@ namespace LiveGenFormEngineServer.Repository
     {
         Task<string> CreateFormAsync(CreateForm model);
         Task<string> UpdateFormAsync(UpdateForm model);
-        Task<string> SendFormUpdateOtpAsync(string formCode);
+        Task<string> SendFormUpdateOtpAsync(string formCode, string operation);
         Task<List<Dictionary<string, object>>> GetFormUpdateHistoryAsync(string formCode);
         Task<string> AddColumnsAsync(CreateForm model);
         Task<string> RemoveColumnsAsync(CreateForm model);
@@ -1341,6 +1341,7 @@ namespace LiveGenFormEngineServer.Repository
                     user_schema_name TEXT NOT NULL,
                     user_email TEXT NOT NULL,
                     form_code TEXT NOT NULL,
+                    operation_type TEXT NOT NULL DEFAULT 'update',
                     otp_hash TEXT NOT NULL,
                     expires_at TIMESTAMPTZ NOT NULL,
                     attempt_count INTEGER NOT NULL DEFAULT 0,
@@ -1348,8 +1349,11 @@ namespace LiveGenFormEngineServer.Repository
                     created_date TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
 
+                ALTER TABLE livegen.form_update_otps
+                    ADD COLUMN IF NOT EXISTS operation_type TEXT NOT NULL DEFAULT 'update';
+
                 CREATE INDEX IF NOT EXISTS ix_form_update_otps_lookup
-                    ON livegen.form_update_otps (user_schema_name, user_email, form_code, created_date DESC);
+                    ON livegen.form_update_otps (user_schema_name, user_email, form_code, operation_type, created_date DESC);
 
                 CREATE TABLE IF NOT EXISTS livegen.form_update_history
                 (
@@ -1427,10 +1431,14 @@ namespace LiveGenFormEngineServer.Repository
             return (await command.ExecuteScalarAsync())?.ToString();
         }
 
-        public async Task<string> SendFormUpdateOtpAsync(string formCode)
+        public async Task<string> SendFormUpdateOtpAsync(string formCode, string operation)
         {
             if (string.IsNullOrWhiteSpace(formCode))
                 return "Error : FormCode is required.";
+
+            operation = operation?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (operation is not ("update" or "delete"))
+                return "Error : Unsupported form verification operation.";
 
             var userSchema = _headerTokenValidationService.GetUserSchemaName()?.Trim();
             var tokenEmail = _headerTokenValidationService.GetUserEmail()?.Trim();
@@ -1471,26 +1479,29 @@ namespace LiveGenFormEngineServer.Repository
                 WHERE user_schema_name = @userSchema
                   AND user_email = @userEmail
                   AND form_code = @formCode
+                  AND operation_type = @operation
                   AND is_used = FALSE;";
             await using (var invalidateCommand = new NpgsqlCommand(invalidateSql, connection, transaction))
             {
                 invalidateCommand.Parameters.AddWithValue("@userSchema", userSchema);
                 invalidateCommand.Parameters.AddWithValue("@userEmail", userEmail);
                 invalidateCommand.Parameters.AddWithValue("@formCode", formCode.Trim());
+                invalidateCommand.Parameters.AddWithValue("@operation", operation);
                 await invalidateCommand.ExecuteNonQueryAsync();
             }
 
             const string otpInsertSql = @"
                 INSERT INTO livegen.form_update_otps
-                    (record_id, user_schema_name, user_email, form_code, otp_hash, expires_at)
+                    (record_id, user_schema_name, user_email, form_code, operation_type, otp_hash, expires_at)
                 VALUES
-                    (@recordId, @userSchema, @userEmail, @formCode, @otpHash, @expiresAt);";
+                    (@recordId, @userSchema, @userEmail, @formCode, @operation, @otpHash, @expiresAt);";
             await using (var otpCommand = new NpgsqlCommand(otpInsertSql, connection, transaction))
             {
                 otpCommand.Parameters.AddWithValue("@recordId", challengeId);
                 otpCommand.Parameters.AddWithValue("@userSchema", userSchema);
                 otpCommand.Parameters.AddWithValue("@userEmail", userEmail);
                 otpCommand.Parameters.AddWithValue("@formCode", formCode.Trim());
+                otpCommand.Parameters.AddWithValue("@operation", operation);
                 otpCommand.Parameters.AddWithValue("@otpHash", otpHash);
                 otpCommand.Parameters.AddWithValue("@expiresAt", expiresAt);
                 await otpCommand.ExecuteNonQueryAsync();
@@ -1503,8 +1514,8 @@ namespace LiveGenFormEngineServer.Repository
                      email_to_status, retry_count, email_type)
                 VALUES
                     (1001, 'SAND', @formName, @formCode, TRUE, FALSE,
-                     @userEmail, @fromEmail, @userEmail, 'Form update verification code',
-                     @emailBody, 'New', 1, 'Form Update OTP');";
+                     @userEmail, @fromEmail, @userEmail, @emailSubject,
+                     @emailBody, 'New', 1, @emailType);";
             await using (var emailCommand = new NpgsqlCommand(emailSql, connection, transaction))
             {
                 emailCommand.Parameters.AddWithValue("@formName", formName);
@@ -1512,9 +1523,13 @@ namespace LiveGenFormEngineServer.Repository
                 emailCommand.Parameters.AddWithValue("@userEmail", userEmail);
                 emailCommand.Parameters.AddWithValue("@fromEmail", "support@livegentechnologies.com");
                 emailCommand.Parameters.AddWithValue(
+                    "@emailSubject",
+                    operation == "delete" ? "Form deletion verification code" : "Form update verification code");
+                emailCommand.Parameters.AddWithValue("@emailType", $"Form {operation} OTP");
+                emailCommand.Parameters.AddWithValue(
                     "@emailBody",
-                    $"Your verification code to update the form <strong>{System.Net.WebUtility.HtmlEncode(formName)}</strong> is <strong>{otp}</strong>. " +
-                    "This code expires in 5 minutes and can only be used once.");
+                    $"Your verification code to {operation} the form <strong>{System.Net.WebUtility.HtmlEncode(formName)}</strong> is <strong>{otp}</strong>. " +
+                    "This code expires in 5 minutes, can only be used once, and is valid only for this operation.");
                 await emailCommand.ExecuteNonQueryAsync();
             }
 
@@ -1592,6 +1607,7 @@ namespace LiveGenFormEngineServer.Repository
                         WHERE user_schema_name = @userSchema
                           AND user_email = @userEmail
                           AND form_code = @formCode
+                          AND operation_type = 'update'
                           AND is_used = FALSE
                           AND expires_at > CURRENT_TIMESTAMP
                           AND attempt_count < 5
@@ -2048,27 +2064,128 @@ namespace LiveGenFormEngineServer.Repository
 
         public async Task<string> DeleteFormAsync(CreateForm model)
         {
+            if (string.IsNullOrWhiteSpace(model.FormCode))
+                return "Error : FormCode is required.";
+
+            if (string.IsNullOrWhiteSpace(model.Otp) || model.Otp.Length != 6 || !model.Otp.All(char.IsDigit))
+                return "Error : A valid six-digit OTP is required.";
+
+            var userSchema = _headerTokenValidationService.GetUserSchemaName()?.Trim();
+            var tokenEmail = _headerTokenValidationService.GetUserEmail()?.Trim();
+            if (string.IsNullOrWhiteSpace(userSchema) || string.IsNullOrWhiteSpace(tokenEmail))
+                return "Error : Authenticated user schema or email is unavailable.";
+
             try
             {
-                string sql = @"
-                                  UPDATE livegen.form_css 
-                                  SET is_active = false, is_delete = true  
-                                  WHERE form_code = @formCode;
-                              
-                                  UPDATE livegen.form_grid_table_info 
-                                  SET is_active = false, is_delete = true  
-                                  WHERE form_code = @formCode;
-                              
-                                  UPDATE livegen.form_document_details 
-                                  SET is_active = false, is_delete = true  
-                                  WHERE form_code = @formCode;
-                              
-                                  UPDATE livegen.check_box_list_data 
-                                  SET is_active = false, is_delete = true  
-                                  WHERE form_code = @formCode;
-                              ";
+                await using var connection = new NpgsqlConnection(_connectionString);
+                await connection.OpenAsync();
+                await EnsureFormUpdateTrackingTablesAsync(connection);
+                await using var transaction = await connection.BeginTransactionAsync();
 
-                await _pgSqlQueryExecutor.QueryListAsync(sql,new NpgsqlParameter("@formCode", model.FormCode));
+                var userEmail = await GetAuthenticatedUserEmailAsync(
+                    connection, userSchema, tokenEmail, transaction);
+                if (string.IsNullOrWhiteSpace(userEmail))
+                {
+                    await transaction.RollbackAsync();
+                    return "Error : No active user email is registered for the authenticated schema.";
+                }
+
+                const string formExistsSql = @"
+                    SELECT EXISTS (
+                        SELECT 1
+                        FROM livegen.form_css
+                        WHERE form_code = @formCode AND is_delete = FALSE
+                    );";
+                await using (var formCommand = new NpgsqlCommand(formExistsSql, connection, transaction))
+                {
+                    formCommand.Parameters.AddWithValue("@formCode", model.FormCode.Trim());
+                    if (!(bool)(await formCommand.ExecuteScalarAsync() ?? false))
+                    {
+                        await transaction.RollbackAsync();
+                        return $"Error : No form found with FormCode '{model.FormCode}'.";
+                    }
+                }
+
+                const string otpSql = @"
+                    SELECT record_id, otp_hash, attempt_count
+                    FROM livegen.form_update_otps
+                    WHERE user_schema_name = @userSchema
+                      AND user_email = @userEmail
+                      AND form_code = @formCode
+                      AND operation_type = 'delete'
+                      AND is_used = FALSE
+                      AND expires_at > CURRENT_TIMESTAMP
+                      AND attempt_count < 5
+                    ORDER BY created_date DESC
+                    LIMIT 1
+                    FOR UPDATE;";
+                Guid challengeId;
+                string storedOtpHash;
+                int attemptCount;
+                await using (var otpCommand = new NpgsqlCommand(otpSql, connection, transaction))
+                {
+                    otpCommand.Parameters.AddWithValue("@userSchema", userSchema);
+                    otpCommand.Parameters.AddWithValue("@userEmail", userEmail);
+                    otpCommand.Parameters.AddWithValue("@formCode", model.FormCode.Trim());
+                    await using var otpReader = await otpCommand.ExecuteReaderAsync();
+                    if (!await otpReader.ReadAsync())
+                    {
+                        await otpReader.DisposeAsync();
+                        await transaction.RollbackAsync();
+                        return "Error : OTP is invalid, expired, or already used. Request a new code.";
+                    }
+
+                    challengeId = otpReader.GetGuid(0);
+                    storedOtpHash = otpReader.GetString(1);
+                    attemptCount = otpReader.GetInt32(2);
+                }
+
+                var expectedHash = Convert.FromBase64String(HashFormUpdateOtp(challengeId, model.Otp));
+                var savedHash = Convert.FromBase64String(storedOtpHash);
+                if (!CryptographicOperations.FixedTimeEquals(expectedHash, savedHash))
+                {
+                    const string failedOtpSql = @"
+                        UPDATE livegen.form_update_otps
+                        SET attempt_count = attempt_count + 1,
+                            is_used = (attempt_count + 1 >= 5)
+                        WHERE record_id = @recordId;";
+                    await using var failedOtpCommand = new NpgsqlCommand(failedOtpSql, connection, transaction);
+                    failedOtpCommand.Parameters.AddWithValue("@recordId", challengeId);
+                    await failedOtpCommand.ExecuteNonQueryAsync();
+                    await transaction.CommitAsync();
+                    return attemptCount + 1 >= 5
+                        ? "Error : Too many incorrect OTP attempts. Request a new code."
+                        : $"Error : Incorrect OTP. {4 - attemptCount} attempt(s) remaining.";
+                }
+
+                const string deleteSql = @"
+                    UPDATE livegen.form_update_otps
+                    SET is_used = TRUE
+                    WHERE record_id = @recordId;
+
+                    UPDATE livegen.form_css
+                    SET is_active = FALSE, is_delete = TRUE
+                    WHERE form_code = @formCode;
+
+                    UPDATE livegen.form_grid_table_info
+                    SET is_active = FALSE, is_delete = TRUE
+                    WHERE form_code = @formCode;
+
+                    UPDATE livegen.form_document_details
+                    SET is_active = FALSE, is_delete = TRUE
+                    WHERE form_code = @formCode;
+
+                    UPDATE livegen.check_box_list_data
+                    SET is_active = FALSE, is_delete = TRUE
+                    WHERE form_code = @formCode;";
+                await using (var deleteCommand = new NpgsqlCommand(deleteSql, connection, transaction))
+                {
+                    deleteCommand.Parameters.AddWithValue("@recordId", challengeId);
+                    deleteCommand.Parameters.AddWithValue("@formCode", model.FormCode.Trim());
+                    await deleteCommand.ExecuteNonQueryAsync();
+                }
+
+                await transaction.CommitAsync();
 
                 return "Deleted Successfully";
             }

@@ -229,6 +229,7 @@ onDocumentClick(): void {
   jsonCopied = false
   showDeleteConfirmModal = false
   showFormUpdateOtpModal = false
+  isDeleteOtpFlow = false
   formUpdateOtp = ''
   formUpdateOtpTimeRemaining = 300
   private formUpdateOtpTimer: number | null = null
@@ -243,6 +244,9 @@ onDocumentClick(): void {
   formsList: any[] = []
   selectedFormCode = ''
   selectedFormRecordId = ''
+  showWorkflowSetupPrompt = false
+  newlyCreatedFormCode = ''
+  newlyCreatedFormName = ''
   isLoadingForms = false
   optionFormColumns: { label: string; value: string }[] = []
   isLoadingOptionFormColumns = false
@@ -399,6 +403,7 @@ onDocumentClick(): void {
       this.formsList = [];
     } finally {
       this.isLoadingForms = false;
+      this.cdr.detectChanges();
     }
   }
 
@@ -432,7 +437,10 @@ onDocumentClick(): void {
     this.operationProgressMessage = 'Sending verification code...';
     let otpSent = false;
     try {
-      const result = await this.commonDataUpdateService.sendFormUpdateOtp(this.selectedFormCode);
+      const result = await this.commonDataUpdateService.sendFormUpdateOtp(
+        this.selectedFormCode,
+        this.isDeleteOtpFlow ? 'delete' : 'update'
+      );
       const responseText = String(result?.apiData || result || '');
       if (!responseText.toLowerCase().startsWith('success')) {
         this.toasterService.showError(responseText || 'Unable to send the verification code.');
@@ -493,6 +501,7 @@ onDocumentClick(): void {
   cancelFormUpdateOtp(): void {
     this.showFormUpdateOtpModal = false;
     this.formUpdateOtp = '';
+    this.isDeleteOtpFlow = false;
     this.stopFormUpdateOtpTimer();
   }
 
@@ -512,7 +521,9 @@ onDocumentClick(): void {
 
       this.formUpdateOtp = '';
       this.startFormUpdateOtpTimer();
-      this.toasterService.showSuccess('A new verification code was sent to your registered email.');
+      this.toasterService.showSuccess(this.isDeleteOtpFlow
+        ? 'A new deletion verification code was sent to your registered email.'
+        : 'A new verification code was sent to your registered email.');
     } catch (error) {
       console.error('Error resending form update verification code:', error);
       this.toasterService.showError('Unable to resend the verification code.');
@@ -611,29 +622,65 @@ onDocumentClick(): void {
       this.toasterService.showInfo('Please select a form to delete.');
       return;
     }
+    this.isDeleteOtpFlow = false;
     this.showDeleteConfirmModal = true;
   }
 
   async confirmDeleteForm(): Promise<void> {
     this.showDeleteConfirmModal = false;
-    this.operationProgressMessage = 'Deleting form, please wait...';
+    this.operationProgressMessage = 'Sending deletion verification code...';
+    this.cdr.detectChanges();
     try {
-      const result = await this.commonDataUpdateService.deleteForm(this.selectedFormCode);
+      const result = await this.commonDataUpdateService.sendFormUpdateOtp(this.selectedFormCode, 'delete');
       const responseText = String(result?.apiData || result || '');
-      if (responseText.toLowerCase().startsWith('success')) {
-        this.toasterService.showSuccess('Form deleted successfully.');
+      if (!responseText.trim().toLowerCase().startsWith('success')) {
+        this.toasterService.showError(responseText || 'Unable to send the deletion verification code.');
+        return;
+      }
 
+      this.formUpdateOtp = '';
+      this.startFormUpdateOtpTimer();
+      this.isDeleteOtpFlow = true;
+      this.showFormUpdateOtpModal = true;
+      this.toasterService.showSuccess('A deletion verification code was sent to your registered email.');
+    } catch (error) {
+      console.error('Error sending form deletion verification code:', error);
+      this.toasterService.showError('Unable to send the deletion verification code.');
+    } finally {
+      this.operationProgressMessage = '';
+      this.cdr.detectChanges();
+    }
+  }
+
+  async confirmDeleteFormOtp(): Promise<void> {
+    if (!/^\d{6}$/.test(this.formUpdateOtp)) {
+      this.toasterService.showError('Enter the six-digit verification code.');
+      return;
+    }
+
+    this.operationProgressMessage = 'Verifying code and deleting form...';
+    this.cdr.detectChanges();
+    try {
+      const result = await this.commonDataUpdateService.deleteForm(this.selectedFormCode, this.formUpdateOtp);
+      const responseText = String(result?.apiData || result || '');
+      if (responseText.trim().toLowerCase().startsWith('deleted successfully')) {
+        this.showFormUpdateOtpModal = false;
+        this.formUpdateOtp = '';
+        this.isDeleteOtpFlow = false;
+        this.stopFormUpdateOtpTimer();
+        this.toasterService.showSuccess('Form deleted successfully.');
         this.commonDataUpdateService.notifyFormListChanged();
+        this.resetDesignerState();
         await this.loadAllFormsForDropdown();
-        await this.resetDesignerState();
       } else {
         this.toasterService.showError(responseText || 'Form deletion failed.');
       }
     } catch (error) {
-      console.error('Error deleting form:', error);
-      this.toasterService.showError('Error deleting form.');
+      console.error('Error verifying code or deleting form:', error);
+      this.toasterService.showError('Unable to verify the code or delete the form.');
     } finally {
       this.operationProgressMessage = '';
+      this.cdr.detectChanges();
     }
   }
 
@@ -1395,12 +1442,31 @@ onDocumentClick(): void {
 
   async createForm(formJson: any) {
     this.operationProgressMessage = 'Creating form, please wait...';
+    const existingFormCodes = new Set(this.formsList.map((form: any) =>
+      String(form?.formCode ?? '').trim().toLowerCase()
+    ).filter(Boolean));
     try {
       const data: any = await this.commonDataUpdateService.createForm(formJson.title, formJson);
       if (data.apiData.toString().includes('Success')) {
         this.toasterService.showSuccess('Form created successfully');
         this.commonDataUpdateService.notifyFormListChanged();
         await this.loadAllFormsForDropdown();
+        const newForms = this.formsList.filter((form: any) => {
+          const code = String(form?.formCode ?? '').trim().toLowerCase();
+          return code && !existingFormCodes.has(code);
+        });
+        const matchingNewForms = newForms.filter((form: any) =>
+          String(form?.clientFormName ?? '').trim().toLowerCase() ===
+          String(formJson.title ?? '').trim().toLowerCase()
+        );
+        const createdForm = matchingNewForms.length === 1
+          ? matchingNewForms[0]
+          : newForms.length === 1 ? newForms[0] : null;
+        this.newlyCreatedFormCode = String(createdForm?.formCode ?? '');
+        this.newlyCreatedFormName = String(
+          createdForm?.clientFormName ?? formJson.title ?? 'your new form'
+        );
+        this.showWorkflowSetupPrompt = true;
         this.cdr.detectChanges();
       } else {
         this.toasterService.showError('Form creation failed');
@@ -1411,6 +1477,23 @@ onDocumentClick(): void {
     } finally {
       this.operationProgressMessage = '';
     }
+  }
+
+  configureApprovalWorkflow(): void {
+    this.showWorkflowSetupPrompt = false;
+    void this.router.navigate(['/dashboard/approval-workflow/setup'], {
+      queryParams: this.newlyCreatedFormCode
+        ? { formCode: this.newlyCreatedFormCode }
+        : {}
+    });
+  }
+
+  dismissWorkflowSetupPrompt(): void {
+    this.showWorkflowSetupPrompt = false;
+    this.resetDesigner();
+    this.newlyCreatedFormCode = '';
+    this.newlyCreatedFormName = '';
+    this.cdr.detectChanges();
   }
 
   private hasNestedCurrencyField(fields: FormField[] | undefined, insideContainer = false): boolean {
