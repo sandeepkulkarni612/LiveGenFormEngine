@@ -94,11 +94,12 @@ export class CommonDataUpdateService {
     });
   }
 
-  async deleteForm(formCode: string): Promise<any> {
+  async deleteForm(formCode: string, otp: string): Promise<any> {
     return new Promise((resolve, reject) => {
       const payload = {
         FormCode: formCode,
-        UserEmail: localStorage.getItem('userEmail') || ''
+        UserEmail: localStorage.getItem('userEmail') || '',
+        Otp: otp
       };
       const headers = this.authService.getJwtToken();
       const url = `${this.envService.siteUrl}/api/Database/DeleteForm`;
@@ -115,11 +116,11 @@ export class CommonDataUpdateService {
     });
   }
 
-  async sendFormUpdateOtp(formCode: string): Promise<any> {
+  async sendFormUpdateOtp(formCode: string, operation: 'update' | 'delete' = 'update'): Promise<any> {
     const headers = this.authService.getJwtToken();
     const url = `${this.envService.siteUrl}/api/Database/SendFormUpdateOtp`;
     return new Promise((resolve, reject) => {
-      this.http.post<any>(url, { FormCode: formCode }, { headers }).subscribe({
+      this.http.post<any>(url, { FormCode: formCode, Operation: operation }, { headers }).subscribe({
         next: resolve,
         error: reject
       });

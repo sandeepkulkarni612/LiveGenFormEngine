@@ -1,4 +1,4 @@
-﻿import { CommonModule } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { AfterViewInit, ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +16,7 @@ interface Point {
   y: number;
 }
 
-type ToolType = 'pen' | 'line' | 'rect' | 'circle' | 'arrow' | 'text' | 'comment' | 'move';
+type ToolType = 'pen' | 'eraser' | 'line' | 'rect' | 'circle' | 'arrow' | 'text' | 'comment' | 'move';
 
 interface WhiteboardElement {
   id: string;
@@ -24,6 +24,7 @@ interface WhiteboardElement {
   color: string;
   size: number;
   points?: Point[];
+  isEraser?: boolean;
   start?: Point;
   end?: Point;
   text?: string;
@@ -50,102 +51,90 @@ type AttachmentPreviewType = 'image' | 'pdf' | 'other';
   standalone: true,
   imports: [CommonModule, FormsModule, MatIconModule],
   template: `
-    <div class="h-[calc(90vh-25px)] rounded-xl border border-slate-200 bg-linear-to-br from-emerald-50 via-cyan-50 to-sky-100 p-3 shadow overflow-hidden">
-      <div class="flex h-full flex-col gap-3 xl:flex-row">
-        <section class="rounded-xl border border-white/60 bg-white/85 p-3 backdrop-blur overflow-auto xl:w-[320px] xl:flex-none">
-          <div class="mb-3 flex items-center justify-between">
-            <h2 class="text-lg font-semibold text-slate-800">Whiteboard</h2>
-            <button type="button" class="rounded bg-slate-800 px-2 py-1 text-xs text-white hover:bg-slate-700" (click)="createNewBoard()">New</button>
-          </div>
-
-          <div class="mb-1 flex items-center justify-between gap-2">
-            <label class="block text-xs text-slate-600">Board title</label>
-            <button
-              type="button"
-              class="icon-btn icon-btn-sm"
-              title="Rename whiteboard title"
-              (click)="renameCurrentBoard()">
-              <mat-icon>edit</mat-icon>
-            </button>
-          </div>
-          <input [(ngModel)]="boardTitle" type="text" maxlength="120" class="mb-3 w-full rounded border border-slate-200 px-2 py-2 text-sm" placeholder="Project whiteboard" />
-
-          <div class="mb-3 grid grid-cols-4 gap-2">
-            <button type="button" class="icon-btn" title="Pen" [class.active]="tool==='pen'" (click)="setTool('pen')"><mat-icon>brush</mat-icon></button>
-            <button type="button" class="icon-btn" title="Line" [class.active]="tool==='line'" (click)="setTool('line')"><mat-icon>show_chart</mat-icon></button>
-            <button type="button" class="icon-btn" title="Rectangle" [class.active]="tool==='rect'" (click)="setTool('rect')"><mat-icon>rectangle</mat-icon></button>
-            <button type="button" class="icon-btn" title="Circle" [class.active]="tool==='circle'" (click)="setTool('circle')"><mat-icon>circle</mat-icon></button>
-            <button type="button" class="icon-btn" title="Arrow" [class.active]="tool==='arrow'" (click)="setTool('arrow')"><mat-icon>arrow_right_alt</mat-icon></button>
-            <button type="button" class="icon-btn" title="Text" [class.active]="tool==='text'" (click)="setTool('text')"><mat-icon>title</mat-icon></button>
-            <button type="button" class="icon-btn" title="Comment pin" [class.active]="tool==='comment'" (click)="setTool('comment')"><mat-icon>comment</mat-icon></button>
-            <button type="button" class="icon-btn" title="Move image" [class.active]="tool==='move'" (click)="setTool('move')"><mat-icon>open_with</mat-icon></button>
-          </div>
-
-          <div class="mb-3">
-            <label class="mb-1 block text-xs text-slate-600">Pen color</label>
+    
+      <div class="flex h-full min-h-0 flex-col gap-3 p-2">
+        <section class="flex-none rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+          <div class="flex flex-wrap items-center gap-3">
             <div class="flex items-center gap-2">
-              <input [(ngModel)]="strokeColor" type="color" class="h-10 w-16 rounded border border-slate-200" />
-              <div class="flex gap-1">
-                <button *ngFor="let color of colorPresets" type="button" class="h-6 w-6 rounded-full border border-slate-200" [style.background]="color" (click)="strokeColor=color"></button>
-              </div>
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label class="mb-1 block text-xs text-slate-600">Pen size: {{ strokeSize }}</label>
-            <input [(ngModel)]="strokeSize" type="range" min="1" max="20" class="w-full" />
-          </div>
-
-          <div class="mb-3">
-            <label class="mb-1 block text-xs text-slate-600">Background</label>
-            <input [(ngModel)]="backgroundColor" type="color" class="h-10 w-16 rounded border border-slate-200" (change)="redrawAndSync()" />
-          </div>
-
-          <div class="mb-3 grid grid-cols-5 gap-2">
-            <button type="button" class="icon-btn" title="Undo" (click)="undo()"><mat-icon>undo</mat-icon></button>
-            <button type="button" class="icon-btn" title="Redo" (click)="redo()"><mat-icon>redo</mat-icon></button>
-            <button type="button" class="icon-btn" title="Clear board" (click)="clearBoard()"><mat-icon>ink_eraser</mat-icon></button>
-            <button type="button" class="icon-btn" title="Upload image" (click)="fileInput.click()"><mat-icon>image</mat-icon></button>
-            <button type="button" class="icon-btn" title="Attach files" (click)="attachmentInput.click()"><mat-icon>attach_file</mat-icon></button>
-          </div>
-
-          <input #fileInput type="file" accept="image/*" class="hidden" (change)="onImageSelected($event)" />
-          <input #attachmentInput type="file" multiple class="hidden" (change)="onAttachmentsSelected($event)" />
-
-          <div class="mb-3 grid grid-cols-3 gap-2">
-            <button type="button" class="save-btn" title="Save board" (click)="saveBoard()"><mat-icon>save</mat-icon></button>
-            <button type="button" class="icon-btn" title="Export PNG" (click)="exportPng()"><mat-icon>image</mat-icon></button>
-            <button type="button" class="icon-btn" title="Export PDF" (click)="exportPdf()"><mat-icon>picture_as_pdf</mat-icon></button>
-          </div>
-
-          <div class="mb-3">
-            <label class="mb-1 block text-xs text-slate-600">Boards</label>
-            <div class="max-h-40 overflow-auto rounded border border-slate-200">
+              <!-- <div>
+                <h2 class="text-base font-semibold tracking-tight text-slate-900">Whiteboard</h2>
+                <p class="text-[11px] text-slate-500">Create and organize ideas</p>
+              </div> -->
+              <input [(ngModel)]="boardTitle" type="text" maxlength="120" class="w-40 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100" placeholder="Project whiteboard" aria-label="Board title" />
               <button
-                *ngFor="let board of boards"
                 type="button"
-                class="flex w-full items-center justify-between border-b border-slate-100 px-2 py-2 text-left text-sm hover:bg-slate-50"
-                (click)="onBoardRowClick(board)">
-                <span class="truncate pr-2">{{ board.title || 'Untitled Whiteboard' }}</span>
-                <span class="flex items-center gap-1">
-                  <button
-                    type="button"
-                    class="icon-btn icon-btn-sm"
-                    title="Delete board"
-                    (click)="deleteSavedBoard(board, $event)">
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                  <mat-icon class="text-slate-500" style="font-size:16px;width:16px;height:16px;line-height:16px;">chevron_right</mat-icon>
-                </span>
+                class="icon-btn icon-btn-sm toolbar-action-btn"
+                aria-label="Rename whiteboard title"
+                title="Rename whiteboard title"
+                (click)="renameCurrentBoard()">
+                <mat-icon>edit</mat-icon>
               </button>
+              <button type="button" class="toolbar-action-btn inline-flex items-center justify-center rounded-lg bg-indigo-600 text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-200" title="New board" aria-label="New board" (click)="createNewBoard()"><mat-icon>add</mat-icon></button>
+              <button type="button" class="toolbar-open-btn inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-200" title="Open saved boards" (click)="openSavedBoardsPopup()"><mat-icon>folder_open</mat-icon></button>
+              <button type="button" class="save-btn toolbar-save-btn toolbar-action-btn" title="Save board" aria-label="Save board" (click)="saveBoard()"><mat-icon>save</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Export PNG" (click)="exportPng()"><mat-icon>image</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Export PDF" (click)="exportPdf()"><mat-icon>picture_as_pdf</mat-icon></button>
+            </div>
+
+            <div class="flex items-center gap-1 border-l border-slate-200 pl-3">
+              <!-- <span class="mr-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Tools</span> -->
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Pen" [class.active]="tool==='pen'" (click)="setTool('pen')"><mat-icon>brush</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Line" [class.active]="tool==='line'" (click)="setTool('line')"><mat-icon>show_chart</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Rectangle" [class.active]="tool==='rect'" (click)="setTool('rect')"><mat-icon>rectangle</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Circle" [class.active]="tool==='circle'" (click)="setTool('circle')"><mat-icon>circle</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Arrow" [class.active]="tool==='arrow'" (click)="setTool('arrow')"><mat-icon>arrow_right_alt</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Text" [class.active]="tool==='text'" (click)="setTool('text')"><mat-icon>title</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Comment pin" [class.active]="tool==='comment'" (click)="setTool('comment')"><mat-icon>comment</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Move image" [class.active]="tool==='move'" (click)="setTool('move')"><mat-icon>open_with</mat-icon></button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 border-l border-slate-200 pl-3">
+              <!-- <span class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Style</span> -->
+              <label class="sr-only" for="whiteboard-stroke-color">Pen color</label>
+              <input id="whiteboard-stroke-color" [(ngModel)]="strokeColor" type="color" class="h-8 w-10 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" />
+              <div class="flex items-center gap-1">
+                <button *ngFor="let color of colorPresets" type="button" class="h-5 w-5 rounded-full border border-white shadow-sm ring-1 ring-slate-200 transition hover:scale-110" [style.background]="color" [attr.aria-label]="'Choose color ' + color" [title]="color" (click)="strokeColor=color"></button>
+              </div>
+              <label class="sr-only" for="whiteboard-stroke-size">Pen size</label>
+              <input id="whiteboard-stroke-size" [(ngModel)]="strokeSize" type="range" min="1" max="20" class="w-20" />
+              <span class="text-xs text-slate-600">{{ strokeSize }} px</span>
+              <label class="sr-only" for="whiteboard-background-color">Canvas background</label>
+              <input id="whiteboard-background-color" [(ngModel)]="backgroundColor" type="color" class="h-8 w-10 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" title="Canvas background" (change)="redrawAndSync()" />
+            </div>
+
+            <input #fileInput type="file" accept="image/*" class="hidden" (change)="onImageSelected($event)" />
+            <input #attachmentInput type="file" multiple class="hidden" (change)="onAttachmentsSelected($event)" />
+
+            <div class="flex items-center gap-1 border-l border-slate-200 pl-3">
+              <!-- <span class="mr-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">Edit</span> -->
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Undo" (click)="undo()"><mat-icon>undo</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Redo" (click)="redo()"><mat-icon>redo</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Eraser" aria-label="Eraser" [class.active]="tool==='eraser'" (click)="setTool('eraser')">
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l8.6-8.6a2.4 2.4 0 0 1 3.4 0l6.6 6.6a2.4 2.4 0 0 1 0 3.4L14 21z"></path>
+                  <path d="m5 11 9 9"></path>
+                  <path d="M22 21H7"></path>
+                </svg>
+              </button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Upload image" (click)="fileInput.click()"><mat-icon>image</mat-icon></button>
+              <button type="button" class="icon-btn toolbar-icon-btn" title="Attach files" (click)="attachmentInput.click()"><mat-icon>attach_file</mat-icon></button>
+            </div>
+
+            <div class="flex items-center gap-1 border-l border-slate-200 pl-3">
+             
             </div>
           </div>
+        </section>
 
-          <div class="mb-3">
-            <label class="mb-1 block text-xs text-slate-600">Attachments ({{ attachments.length }})</label>
-            <div class="max-h-40 overflow-auto rounded border border-slate-200 bg-white">
-              <div *ngIf="attachments.length === 0" class="px-2 py-2 text-xs text-slate-500">No attachments uploaded for this board.</div>
-              <div *ngFor="let file of attachments" class="flex items-center justify-between gap-2 border-b border-slate-100 px-2 py-2 text-xs">
+        <div class="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">
+          <section class="min-h-0 overflow-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm xl:w-[320px] xl:flex-none">
+          <div class="mb-4">
+            <label class="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span>Attachments</span><span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{{ attachments.length }}</span>
+            </label>
+            <div class="max-h-40 overflow-auto rounded-xl border border-slate-200 bg-white">
+              <div *ngIf="attachments.length === 0" class="px-3 py-3 text-xs text-slate-500">No attachments uploaded for this board.</div>
+              <div *ngFor="let file of attachments" class="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2.5 text-xs last:border-b-0">
                 <div class="min-w-0">
                   <div class="truncate font-medium text-slate-700">{{ file.name }}</div>
                   <div class="text-slate-500">{{ file.fileType }} | {{ file.size }}</div>
@@ -161,125 +150,169 @@ type AttachmentPreviewType = 'image' | 'pdf' | 'other';
             </div>
           </div>
 
-          <div>
-            <h3 class="mb-2 text-sm font-semibold text-slate-700">Comments</h3>
+          <div class="border-t border-slate-100 pt-4">
+            <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Comments</h3>
             <div class="mb-2 flex gap-2">
-              <input [(ngModel)]="newCommentText" type="text" class="flex-1 rounded border border-slate-200 px-2 py-2 text-sm" placeholder="Add comment" />
-              <button type="button" class="rounded bg-cyan-600 px-3 text-sm text-white" (click)="addComment()">Add</button>
+              <input [(ngModel)]="newCommentText" type="text" class="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100" placeholder="Add comment" />
+              <button type="button" class="rounded-lg bg-slate-900 px-3 text-sm font-medium text-white transition hover:bg-slate-700" (click)="addComment()">Add</button>
             </div>
-            <div class="max-h-44 overflow-auto rounded border border-slate-200 bg-white">
-              <div *ngFor="let item of comments" class="border-b border-slate-100 px-2 py-2 text-xs text-slate-700">
+            <div class="max-h-44 overflow-auto rounded-xl border border-slate-200 bg-white">
+              <div *ngIf="comments.length === 0" class="px-3 py-3 text-xs text-slate-500">No comments yet.</div>
+              <div *ngFor="let item of comments" class="border-b border-slate-100 px-3 py-2.5 text-xs text-slate-700 last:border-b-0">
                 <div class="font-medium">{{ item.createdBy || 'User' }}</div>
                 <div>{{ item.commentText }}</div>
               </div>
             </div>
           </div>
-        </section>
+          </section>
 
-        <section
-          class="relative rounded-xl border border-white/60 bg-white/75 p-2 backdrop-blur xl:flex-none"
-          [style.width]="isDesktopLayout ? (canvasPanelWidth + 'px') : '100%'"
-          [style.height.px]="canvasPanelHeight">
+          <section
+            class="relative min-h-0 flex-1 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm xl:flex-none"
+            [style.width.px]="canvasPanelWidth"
+            [style.height.px]="canvasPanelHeight">
           <canvas
             #boardCanvas
-            class="h-full w-full rounded-lg border border-cyan-100 bg-white"
+            class="h-full w-full rounded-xl border border-slate-200 bg-white"
             (mousedown)="onPointerDown($event)"
             (mousemove)="onPointerMove($event)"
             (mouseup)="onPointerUp($event)"
-            (mouseleave)="onPointerUp($event)">
+            (mouseleave)="onPointerUp($event)"
+            [style.backgroundColor]="backgroundColor">
           </canvas>
 
           <div
-            class="absolute bottom-3 right-3 z-20 h-5 w-5 cursor-nwse-resize rounded border border-slate-300 bg-white/90"
-            title="Resize canvas area"
-            (mousedown)="startCanvasResize($event)">
+            class="absolute bottom-0 right-0 z-30 h-5 w-5 cursor-nwse-resize rounded-br-2xl border border-slate-300 bg-white shadow-sm transition hover:border-indigo-400"
+            title="Resize canvas width and height"
+            (mousedown)="startCanvasResize($event, 'both')">
           </div>
 
-          <div class="absolute right-3 top-3 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs text-emerald-800">
+          <div
+            class="absolute right-0 top-1/2 z-30 h-20 w-2 -translate-y-1/2 cursor-ew-resize rounded-full border border-slate-300 bg-white shadow-sm transition hover:border-indigo-400"
+            title="Resize canvas width"
+            (mousedown)="startCanvasResize($event, 'horizontal')">
+          </div>
+
+          <div
+            class="absolute bottom-0 left-1/2 z-30 h-2 w-20 -translate-x-1/2 cursor-ns-resize rounded-full border border-slate-300 bg-white shadow-sm transition hover:border-indigo-400"
+            title="Resize canvas height"
+            (mousedown)="startCanvasResize($event, 'vertical')">
+          </div>
+
+          <div class="absolute right-5 top-5 rounded-full border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm backdrop-blur">
             {{ liveStatus }}
           </div>
 
-          <div class="absolute left-3 top-3 rounded-lg border border-slate-300 bg-white/90 px-2 py-1 text-xs text-slate-700">
-            Active tool: {{ tool === 'move' ? 'move-image' : tool }}
+          <div class="absolute left-5 top-5 rounded-full border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm backdrop-blur">
+            {{ tool === 'move' ? 'Move image' : (tool | titlecase) }}
           </div>
-        </section>
+          </section>
+        </div>
       </div>
 
-      <div *ngIf="showAttachmentPreviewPopup" class="fixed inset-0 z-60 bg-black/70 p-4">
+      <div *ngIf="showAttachmentPreviewPopup" class="fixed inset-0 z-60 bg-slate-950/60 p-4 backdrop-blur-sm">
         <div
-          class="absolute overflow-hidden rounded-xl bg-white shadow-2xl"
+          class="absolute overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
           [style.width.px]="previewPopupWidth"
           [style.height.px]="previewPopupHeight"
           [style.left.px]="previewPopupLeft"
           [style.top.px]="previewPopupTop">
           <div
-            class="flex cursor-move items-center justify-between border-b border-gray-200 bg-gray-50 px-4 py-3"
+            class="flex cursor-move items-center justify-between border-b border-slate-200 bg-white px-5 py-4"
             (mousedown)="startPreviewPopupDrag($event)">
-            <h4 class="truncate text-sm font-semibold text-gray-700">{{ previewAttachmentName || 'Document Preview' }}</h4>
+            <h4 class="truncate text-sm font-semibold text-slate-800">{{ previewAttachmentName || 'Document Preview' }}</h4>
             <button
               type="button"
               (click)="closeAttachmentPreview()"
-              class="text-red-500 transition hover:text-red-600"
+              class="rounded-lg p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
               title="Close preview">
               <mat-icon>close</mat-icon>
             </button>
           </div>
 
-          <div class="flex h-[calc(100%-58px)] items-center justify-center overflow-auto bg-gray-100 p-3">
+          <div class="flex h-[calc(100%-58px)] items-center justify-center overflow-auto bg-slate-50 p-4">
             <img
               *ngIf="previewAttachmentType === 'image' && previewAttachmentUrl"
               [src]="previewAttachmentUrl"
               alt="Attachment preview"
-              class="max-h-full max-w-full rounded border border-gray-200 bg-white object-contain shadow-sm" />
+              class="max-h-full max-w-full rounded-xl border border-slate-200 bg-white object-contain shadow-sm" />
 
             <iframe
               *ngIf="previewAttachmentType === 'pdf' && previewAttachmentSafeUrl"
               [src]="previewAttachmentSafeUrl"
-              class="h-full w-full rounded border border-gray-200 bg-white">
+              class="h-full w-full rounded-xl border border-slate-200 bg-white">
             </iframe>
 
-            <div *ngIf="previewAttachmentType === 'other'" class="flex h-full flex-col items-center justify-center gap-3 text-gray-600">
+            <div *ngIf="previewAttachmentType === 'other'" class="flex h-full flex-col items-center justify-center gap-3 text-slate-600">
               <mat-icon style="font-size: 36px; width: 36px; height: 36px;">insert_drive_file</mat-icon>
               <p class="text-sm">Preview is not available for this file type.</p>
               <button
                 type="button"
                 (click)="downloadPreviewAttachment()"
-                class="rounded bg-blue-600 px-3 py-1.5 text-sm text-white transition hover:bg-blue-700">
+                class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700">
                 Download File
               </button>
             </div>
           </div>
 
           <div
-            class="absolute bottom-2 right-2 h-5 w-5 cursor-nwse-resize rounded border border-slate-300 bg-white/90"
+            class="absolute bottom-2 right-2 h-5 w-5 cursor-nwse-resize rounded-md border border-slate-300 bg-white shadow-sm"
             title="Resize preview"
             (mousedown)="startPreviewPopupResize($event)">
           </div>
         </div>
       </div>
 
-      <div *ngIf="showInputPopup" class="fixed inset-0 z-70 flex items-center justify-center bg-black/45 p-4">
-        <div class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-4 shadow-2xl">
-          <h4 class="mb-3 text-sm font-semibold text-slate-800">{{ inputPopupTitle }}</h4>
+      <div *ngIf="showSavedBoardsPopup" class="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm" (click)="closeSavedBoardsPopup()">
+        <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="saved-boards-title" (click)="$event.stopPropagation()">
+          <div class="mb-4 flex items-center justify-between">
+            <h4 id="saved-boards-title" class="text-base font-semibold tracking-tight text-slate-900">Saved boards</h4>
+            <button type="button" class="icon-btn icon-btn-sm" aria-label="Close saved boards" title="Close" (click)="closeSavedBoardsPopup()"><mat-icon>close</mat-icon></button>
+          </div>
+          <div class="max-h-[60vh] overflow-auto rounded-xl border border-slate-200">
+            <div *ngIf="boards.length === 0" class="px-4 py-8 text-center text-sm text-slate-500">No saved boards found.</div>
+            <div *ngFor="let board of boards" class="flex items-center justify-between gap-3 border-b border-slate-100 px-3 py-2.5 last:border-b-0">
+              <span class="min-w-0 flex-1 truncate text-sm font-medium text-slate-700">{{ board.title || 'Untitled Whiteboard' }}</span>
+              <div class="flex shrink-0 items-center gap-2">
+                <button type="button" class="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-indigo-700" (click)="onBoardRowClick(board)">
+                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">open_in_new</mat-icon>
+                  Open
+                </button>
+                <button
+                  type="button"
+                  class="icon-btn icon-btn-sm text-slate-400 hover:!border-rose-200 hover:!bg-rose-50 hover:!text-rose-600"
+                  [attr.aria-label]="'Delete ' + (board.title || 'Untitled Whiteboard')"
+                  title="Delete board"
+                  (click)="deleteSavedBoard(board, $event)">
+                  <mat-icon aria-hidden="true">delete</mat-icon>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="showInputPopup" class="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
+          <h4 class="mb-4 text-base font-semibold tracking-tight text-slate-900">{{ inputPopupTitle }}</h4>
           <input
             [(ngModel)]="inputPopupValue"
             [placeholder]="inputPopupPlaceholder"
             type="text"
             maxlength="200"
-            class="mb-4 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            class="mb-5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             (keydown.enter)="confirmInputPopup()"
             (keydown.escape)="cancelInputPopup()" />
 
           <div class="flex justify-end gap-2">
             <button
               type="button"
-              class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+              class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               (click)="cancelInputPopup()">
               Cancel
             </button>
             <button
               type="button"
-              class="rounded bg-cyan-600 px-3 py-1.5 text-sm text-white hover:bg-cyan-700"
+              class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-700"
               (click)="confirmInputPopup()">
               Save
             </button>
@@ -287,25 +320,25 @@ type AttachmentPreviewType = 'image' | 'pdf' | 'other';
         </div>
       </div>
 
-      <div *ngIf="showDeleteBoardConfirmPopup" class="fixed inset-0 z-70 flex items-center justify-center bg-black/45 p-4">
-        <div class="w-full max-w-md rounded-xl border border-slate-200 bg-white p-4 shadow-2xl" (click)="$event.stopPropagation()">
-          <h4 class="mb-2 text-sm font-semibold text-slate-800">Delete Saved Board</h4>
-          <p class="mb-4 text-sm text-slate-600">
+      <div *ngIf="showDeleteBoardConfirmPopup" class="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" (click)="$event.stopPropagation()">
+          <h4 class="mb-2 text-base font-semibold tracking-tight text-slate-900">Delete saved board?</h4>
+          <p class="mb-5 text-sm leading-6 text-slate-600">
             Are you sure you want to delete
-            <span class="font-semibold text-slate-800">{{ pendingDeleteBoardTitle || 'Untitled Whiteboard' }}</span>?
+            <span class="font-semibold text-slate-900">{{ pendingDeleteBoardTitle || 'Untitled Whiteboard' }}</span>?
           </p>
 
           <div class="flex justify-end gap-2">
             <button
               type="button"
-              class="rounded border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+              class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
               (click)="cancelDeleteSavedBoard()"
               [disabled]="isDeletingBoard">
               Cancel
             </button>
             <button
               type="button"
-              class="rounded bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:opacity-60"
+              class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-700 disabled:opacity-60"
               (click)="confirmDeleteSavedBoard()"
               [disabled]="isDeletingBoard">
               {{ isDeletingBoard ? 'Deleting...' : 'Delete' }}
@@ -313,41 +346,83 @@ type AttachmentPreviewType = 'image' | 'pdf' | 'other';
           </div>
         </div>
       </div>
-    </div>
+    
   `,
   styles: [`
     :host { display:block; }
     .icon-btn {
-      border: 1px solid rgb(203 213 225);
-      border-radius: 0.5rem;
+      border: 1px solid rgb(226 232 240);
+      border-radius: 0.625rem;
       background: rgb(255 255 255);
-      color: rgb(51 65 85);
-      height: 2.15rem;
+      color: rgb(71 85 105);
+      height: 2.4rem;
       width: 100%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
     }
     .icon-btn.active {
-      background: rgb(14 116 144);
-      color: white;
-      border-color: rgb(14 116 144);
+      background: rgb(238 242 255);
+      color: rgb(79 70 229);
+      border-color: rgb(165 180 252);
+      box-shadow: inset 0 0 0 1px rgb(224 231 255);
     }
-    .icon-btn:hover { background: rgb(248 250 252); }
+    .icon-btn:hover {
+      background: rgb(248 250 252);
+      border-color: rgb(203 213 225);
+      color: rgb(30 41 59);
+    }
+    .icon-btn.active:hover {
+      background: rgb(224 231 255);
+      border-color: rgb(129 140 248);
+      color: rgb(67 56 202);
+    }
+    .icon-btn:focus-visible, .save-btn:focus-visible {
+      outline: 2px solid rgb(99 102 241);
+      outline-offset: 2px;
+    }
     .icon-btn-sm {
       width: 2rem;
       min-width: 2rem;
       height: 2rem;
     }
+    .toolbar-icon-btn {
+      width: 2.25rem;
+      min-width: 2.25rem;
+      height: 2.25rem;
+      flex: none;
+    }
     .save-btn {
-      border-radius: 0.5rem;
-      background: rgb(22 163 74);
+      border-radius: 0.625rem;
+      background: rgb(79 70 229);
       color: white;
-      height: 2.15rem;
+      height: 2.4rem;
       width: 100%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      transition: background-color 150ms ease;
+    }
+    .save-btn:hover { background: rgb(67 56 202); }
+    .toolbar-save-btn {
+      width: auto;
+      padding: 0 0.75rem;
+      flex: none;
+    }
+    .toolbar-action-btn {
+      width: 2.5rem;
+      min-width: 2.5rem;
+      height: 2.5rem;
+      padding: 0;
+      flex: none;
+    }
+    .toolbar-open-btn {
+      height: 2.5rem;
+      flex: none;
     }
   `]
 })
@@ -394,6 +469,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
   canvasPanelWidth = 980;
   isDesktopLayout = false;
   showInputPopup = false;
+  showSavedBoardsPopup = false;
   inputPopupTitle = '';
   inputPopupPlaceholder = '';
   inputPopupValue = '';
@@ -408,6 +484,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
   private previewPopupResizeStart: Point = { x: 0, y: 0 };
   private previewPopupResizeInitial = { width: 960, height: 700 };
   private canvasResizing = false;
+  private canvasResizeDirection: 'horizontal' | 'vertical' | 'both' = 'both';
   private canvasResizeStart = { x: 0, y: 0 };
   private canvasResizeInitial = { width: 980, height: 620 };
   private inputPopupResolver: ((value: string | null) => void) | null = null;
@@ -477,7 +554,16 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
       this.toastr.showInfo('Board id not found for selected item.', 'Whiteboard');
       return;
     }
+    this.closeSavedBoardsPopup();
     this.loadBoard(recordId);
+  }
+
+  openSavedBoardsPopup(): void {
+    this.showSavedBoardsPopup = true;
+  }
+
+  closeSavedBoardsPopup(): void {
+    this.showSavedBoardsPopup = false;
   }
 
   async deleteSavedBoard(board: any, event?: Event): Promise<void> {
@@ -601,14 +687,15 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.startPoint = point;
     this.draftPath = [point];
 
-    if (this.tool === 'pen') {
+    if (this.tool === 'pen' || this.tool === 'eraser') {
       this.pushUndoState();
       this.elements.push({
         id: crypto.randomUUID(),
         type: 'path',
         color: this.strokeColor,
-        size: this.strokeSize,
-        points: [point]
+        size: this.tool === 'eraser' ? Math.max(12, this.strokeSize * 4) : this.strokeSize,
+        points: [point],
+        isEraser: this.tool === 'eraser'
       });
     }
   }
@@ -633,9 +720,9 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const point = this.getCanvasPoint(event);
 
-    if (this.tool === 'pen') {
+    if (this.tool === 'pen' || this.tool === 'eraser') {
       const last = this.elements[this.elements.length - 1];
-      if (last && last.type === 'path') {
+      if (last && last.type === 'path' && last.isEraser === (this.tool === 'eraser')) {
         last.points = [...(last.points || []), point];
         this.redraw();
       }
@@ -661,7 +748,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const point = this.getCanvasPoint(event);
 
-    if (this.tool !== 'pen') {
+    if (this.tool !== 'pen' && this.tool !== 'eraser') {
       this.pushUndoState();
       this.elements.push(this.createShapeElement(this.startPoint, point));
     }
@@ -703,7 +790,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
       this.drawElement(ctx, element);
     }
 
-    if (this.drawing && this.startPoint && previewEndPoint && this.tool !== 'pen') {
+    if (this.drawing && this.startPoint && previewEndPoint && this.tool !== 'pen' && this.tool !== 'eraser') {
       this.drawElement(ctx, this.createShapeElement(this.startPoint, previewEndPoint));
     }
   }
@@ -715,13 +802,25 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    if (element.type === 'path' && element.points && element.points.length > 1) {
-      ctx.beginPath();
-      ctx.moveTo(element.points[0].x, element.points[0].y);
-      for (const p of element.points.slice(1)) {
-        ctx.lineTo(p.x, p.y);
+    if (element.type === 'path' && element.points?.length) {
+      const compositeOperation = ctx.globalCompositeOperation;
+      if (element.isEraser) {
+        ctx.globalCompositeOperation = 'destination-out';
       }
-      ctx.stroke();
+
+      ctx.beginPath();
+      if (element.points.length === 1) {
+        const point = element.points[0];
+        ctx.arc(point.x, point.y, element.size / 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.moveTo(element.points[0].x, element.points[0].y);
+        for (const p of element.points.slice(1)) {
+          ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = compositeOperation;
       return;
     }
 
@@ -1191,9 +1290,11 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     };
   }
 
-  startCanvasResize(event: MouseEvent): void {
+  startCanvasResize(event: MouseEvent, direction: 'horizontal' | 'vertical' | 'both'): void {
     event.preventDefault();
+    event.stopPropagation();
     this.canvasResizing = true;
+    this.canvasResizeDirection = direction;
     this.canvasResizeStart = { x: event.clientX, y: event.clientY };
     this.canvasResizeInitial = {
       width: this.canvasPanelWidth,
@@ -1220,9 +1321,16 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.canvasResizing) {
       const deltaX = event.clientX - this.canvasResizeStart.x;
       const deltaY = event.clientY - this.canvasResizeStart.y;
-      const maxWidth = this.isDesktopLayout ? Math.max(620, window.innerWidth - 380) : window.innerWidth - 32;
-      this.canvasPanelWidth = Math.max(620, Math.min(maxWidth, this.canvasResizeInitial.width + deltaX));
-      this.canvasPanelHeight = Math.max(420, Math.min(window.innerHeight - 140, this.canvasResizeInitial.height + deltaY));
+      const maxWidth = Math.max(320, window.innerWidth - (this.isDesktopLayout ? 380 : 32));
+      const minWidth = Math.min(620, maxWidth);
+      const maxHeight = Math.max(320, window.innerHeight - 140);
+      const minHeight = Math.min(420, maxHeight);
+      if (this.canvasResizeDirection !== 'vertical') {
+        this.canvasPanelWidth = Math.max(minWidth, Math.min(maxWidth, this.canvasResizeInitial.width + deltaX));
+      }
+      if (this.canvasResizeDirection !== 'horizontal') {
+        this.canvasPanelHeight = Math.max(minHeight, Math.min(maxHeight, this.canvasResizeInitial.height + deltaY));
+      }
       this.cdr.detectChanges();
     }
   }
@@ -1267,9 +1375,9 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.isDesktopLayout = window.innerWidth >= 1280;
     if (!this.isDesktopLayout) {
-      this.canvasPanelWidth = Math.max(620, window.innerWidth - 32);
+      this.canvasPanelWidth = Math.max(320, window.innerWidth - 32);
     } else {
-      this.canvasPanelWidth = Math.min(this.canvasPanelWidth, Math.max(620, window.innerWidth - 380));
+      this.canvasPanelWidth = Math.min(this.canvasPanelWidth, Math.max(320, window.innerWidth - 380));
     }
     this.cdr.detectChanges();
   }

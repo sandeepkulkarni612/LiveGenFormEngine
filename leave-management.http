@@ -1,0 +1,107 @@
+@baseUrl = http://localhost:5290
+@token = replace-with-a-valid-jwt
+@leaveTypeId = 00000000-0000-0000-0000-000000000001
+@requestId = 00000000-0000-0000-0000-000000000002
+
+### Employee directory and caller permissions
+GET {{baseUrl}}/api/LeaveManagement/employees
+Authorization: Bearer {{token}}
+
+### List leave types
+GET {{baseUrl}}/api/LeaveManagement/types
+Authorization: Bearer {{token}}
+
+### Create a leave type (Admin/HR)
+POST {{baseUrl}}/api/LeaveManagement/types
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Annual Leave",
+  "isActive": true
+}
+
+### Get a leave type
+GET {{baseUrl}}/api/LeaveManagement/types/{{leaveTypeId}}
+Authorization: Bearer {{token}}
+
+### Update a leave type (Admin/HR)
+PUT {{baseUrl}}/api/LeaveManagement/types/{{leaveTypeId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Annual Leave",
+  "isActive": true
+}
+
+### Delete an unused leave type (Admin/HR)
+DELETE {{baseUrl}}/api/LeaveManagement/types/{{leaveTypeId}}
+Authorization: Bearer {{token}}
+
+### List annual balances (Admin/HR sees tenant balances; employees see their own)
+GET {{baseUrl}}/api/LeaveManagement/balances?year=2026
+Authorization: Bearer {{token}}
+
+### Set an employee annual balance (Admin/HR)
+PUT {{baseUrl}}/api/LeaveManagement/balances
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "employeeEmail": "employee@example.com",
+  "leaveTypeId": "{{leaveTypeId}}",
+  "year": 2026,
+  "grantedDays": 20
+}
+
+### List leave requests
+GET {{baseUrl}}/api/LeaveManagement/requests?status=pending
+Authorization: Bearer {{token}}
+
+### Submit a leave request
+POST {{baseUrl}}/api/LeaveManagement/requests
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "leaveTypeId": "{{leaveTypeId}}",
+  "startDate": "2026-12-21",
+  "endDate": "2026-12-23",
+  "reason": "Family travel"
+}
+
+### Get one leave request
+GET {{baseUrl}}/api/LeaveManagement/requests/{{requestId}}
+Authorization: Bearer {{token}}
+
+### Approve a pending request (Admin/HR)
+POST {{baseUrl}}/api/LeaveManagement/requests/{{requestId}}/review
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "approved",
+  "comment": "Approved"
+}
+
+### Reject a pending request (Admin/HR; reason required)
+POST {{baseUrl}}/api/LeaveManagement/requests/{{requestId}}/review
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "rejected",
+  "comment": "Please select dates with sufficient balance."
+}
+
+### Cancel a pending request
+POST {{baseUrl}}/api/LeaveManagement/requests/{{requestId}}/cancel
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Leave report (Admin/HR)
+GET {{baseUrl}}/api/LeaveManagement/report?fromDate=2026-01-01&toDate=2026-12-31
+Authorization: Bearer {{token}}
