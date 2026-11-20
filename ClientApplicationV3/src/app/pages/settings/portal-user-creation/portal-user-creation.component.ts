@@ -31,7 +31,7 @@ interface PortalUserRow {
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, MatIconModule],
   template: `
-    <div class="w-full" *ngIf="!showModal">
+    <div class="w-full px-2" *ngIf="!showModal">
       <div class="flex justify-between items-center mb-4 mr-4">
         <div class="flex items-center space-x-2 ml-4 mt-3">
           <label for="emailFilter" class="text-gray-700 font-medium">Filter by Email:</label>
@@ -57,7 +57,7 @@ interface PortalUserRow {
         </div>
       </div>
 
-      <div class="bg-white shadow-md overflow-hidden">
+      <div class="bg-white shadow-md overflow-hidden rounded-md">
         <div class="overflow-y-auto max-h-[76vh]" style="scrollbar-width: thin;">
           <table class="min-w-full bg-white text-start overflow-y-auto text-nowrap">
             <thead class="bg-[#3f4d67] text-white sticky top-0 z-10">
@@ -104,10 +104,19 @@ interface PortalUserRow {
                 </td>
                 <td class="px-4 py-2 border-b border-gray-300">{{ user.createdBy || '-' }}</td>
                 <td class="px-4 py-2 border-b border-gray-300">{{ user.createdDate ? (user.createdDate | date:'MM/dd/yyyy hh:mm a') : '-' }}</td>
-                <td class="px-4 py-2 border-b border-gray-300 nowrap w-72">
-                  <button *ngIf="canUpdatePermission" (click)="openPopup('Edit', user)" class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full">Edit</button>
-                  &nbsp;&nbsp;
-                  <button *ngIf="canDeletePermission" (click)="openPopup('Delete', user)" class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full">Delete</button>
+                <td class="px-4 py-2 border-b border-gray-300 nowrap">
+                  <div class="flex items-center gap-2">
+                    <button *ngIf="canUpdatePermission" type="button" (click)="openPopup('Edit', user)"
+                      [attr.aria-label]="'Edit portal user ' + user.email" [title]="'Edit ' + user.email"
+                      class="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50">
+                      <mat-icon aria-hidden="true">edit</mat-icon>
+                    </button>
+                    <button *ngIf="canDeletePermission" type="button" (click)="openPopup('Delete', user)"
+                      [attr.aria-label]="'Delete portal user ' + user.email" [title]="'Delete ' + user.email"
+                      class="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50">
+                      <mat-icon aria-hidden="true">delete</mat-icon>
+                    </button>
+                  </div>
                 </td>
               </tr>
 

@@ -1,0 +1,121 @@
+@baseUrl = http://localhost:5000
+@token = replace-with-a-valid-jwt
+@employeeEmail = employee@example.com
+@categoryId = replace-with-category-guid
+@documentId = replace-with-document-guid
+
+### List employees accessible to the caller
+GET {{baseUrl}}/api/EmployeeDocuments/employees
+Authorization: Bearer {{token}}
+
+### List document categories
+GET {{baseUrl}}/api/EmployeeDocuments/categories
+Authorization: Bearer {{token}}
+
+### Create a category (Admin/HR)
+POST {{baseUrl}}/api/EmployeeDocuments/categories
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Work authorization",
+  "isRequired": true,
+  "requiresExpiry": true
+}
+
+### Rename a category (Admin/HR)
+PATCH {{baseUrl}}/api/EmployeeDocuments/categories/{{categoryId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Work authorization documents"
+}
+
+### Delete a category if no documents use it (Admin/HR)
+DELETE {{baseUrl}}/api/EmployeeDocuments/categories/{{categoryId}}
+Authorization: Bearer {{token}}
+
+### List current documents for an employee
+GET {{baseUrl}}/api/EmployeeDocuments/documents?employeeEmail={{employeeEmail}}&includeVersions=false
+Authorization: Bearer {{token}}
+
+### List document versions
+GET {{baseUrl}}/api/EmployeeDocuments/documents?employeeEmail={{employeeEmail}}&includeVersions=true
+Authorization: Bearer {{token}}
+
+### Upload a document (attach a local file in your REST client)
+POST {{baseUrl}}/api/EmployeeDocuments/documents/upload
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=EmployeeDocumentBoundary
+
+--EmployeeDocumentBoundary
+Content-Disposition: form-data; name="employeeEmail"
+
+{{employeeEmail}}
+--EmployeeDocumentBoundary
+Content-Disposition: form-data; name="categoryId"
+
+{{categoryId}}
+--EmployeeDocumentBoundary
+Content-Disposition: form-data; name="title"
+
+Identity document
+--EmployeeDocumentBoundary
+Content-Disposition: form-data; name="expirationType"
+
+both_manual
+--EmployeeDocumentBoundary
+Content-Disposition: form-data; name="effectiveAt"
+
+2025-01-01T00:00:00Z
+--EmployeeDocumentBoundary
+Content-Disposition: form-data; name="expiresAt"
+
+2030-01-01T23:59:59Z
+--EmployeeDocumentBoundary
+Content-Disposition: form-data; name="file"; filename="identity.pdf"
+Content-Type: application/pdf
+
+< ./identity.pdf
+--EmployeeDocumentBoundary--
+
+### Download a document
+GET {{baseUrl}}/api/EmployeeDocuments/documents/{{documentId}}/download
+Authorization: Bearer {{token}}
+
+### Update document title and expiration metadata without replacing its file
+PATCH {{baseUrl}}/api/EmployeeDocuments/documents/{{documentId}}/metadata
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "title": "Identity document",
+  "expirationType": "manual_expiration_date",
+  "effectiveAt": null,
+  "expiresAt": "2030-01-01T23:59:59Z"
+}
+
+### Approve a document (Admin/HR)
+POST {{baseUrl}}/api/EmployeeDocuments/documents/{{documentId}}/review
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "approved",
+  "comment": "Verified"
+}
+
+### Reject a document (Admin/HR; reason required)
+POST {{baseUrl}}/api/EmployeeDocuments/documents/{{documentId}}/review
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "status": "rejected",
+  "comment": "Please upload a legible copy."
+}
+
+### Soft-delete the current document
+DELETE {{baseUrl}}/api/EmployeeDocuments/documents/{{documentId}}
+Authorization: Bearer {{token}}
