@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../services/AuthService';
 import { EnvService } from '../../services/EnvService';
@@ -166,6 +167,7 @@ export class WorkflowSetupComponent implements OnInit {
 
   constructor(
     private readonly http: HttpClient,
+    private readonly route: ActivatedRoute,
     private readonly authService: AuthService,
     private readonly envService: EnvService,
     private readonly formCssService: FormCSSService,
@@ -177,6 +179,16 @@ export class WorkflowSetupComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     this.pageTitleService.setTitle('Approval setup');
     await Promise.all([this.loadForms(), this.loadUsers()]);
+    const requestedFormCode = this.route.snapshot.queryParamMap.get('formCode');
+    if (requestedFormCode) {
+      const form = this.forms.find(item =>
+        item.formCode.toLowerCase() === requestedFormCode.toLowerCase()
+      );
+      if (form) {
+        this.selectedFormCode = form.formCode;
+        await this.loadConfiguration();
+      }
+    }
   }
 
   async loadForms(): Promise<void> {

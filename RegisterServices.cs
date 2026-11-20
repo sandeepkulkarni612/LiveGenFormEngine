@@ -57,7 +57,7 @@ public class RegisterServices
         // Local Ollama/OpenAI-compatible HTTP endpoint used by AIController.
         services.AddHttpClient("LiveGenAI", client =>
         {
-            client.Timeout = TimeSpan.FromSeconds(180);
+            client.Timeout = TimeSpan.FromMinutes(60);
         });
 
         // File Path Service
@@ -170,6 +170,8 @@ public class RegisterServices
         services.AddScoped<IFormWorkflowService, FormWorkflowService>();
         services.AddScoped<FormAuditTrailRepository>();
         services.AddScoped<IFormAuditTrailService, FormAuditTrailService>();
+        services.AddScoped<IEmployeeDocumentService, EmployeeDocumentService>();
+        services.AddScoped<ILeaveManagementService, LeaveManagementService>();
 
         services.AddScoped<IMobileUsersService, MobileUsersService>();
         services.AddScoped<IMobileUsersRepository, MobileUsersRepository>();

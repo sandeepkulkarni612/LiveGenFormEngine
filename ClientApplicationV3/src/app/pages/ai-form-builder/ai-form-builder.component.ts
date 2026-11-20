@@ -21,6 +21,8 @@ import { ConfirmPageExitPopupComponent } from '../../components/confirm-page-exi
 export class AIFormBuilderComponent implements OnInit, OnDestroy {
   description = '';
   isGenerating = false;
+  responseElapsedSeconds = 0;
+  responseDurationSeconds: number | null = null;
   isSavingSample = false;
   sampleSaved = false;
   generatedSchema: any = null;
@@ -42,27 +44,29 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     { label: 'Applying types & validation',  icon: 'task_alt', done: false, active: false },
   ];
   private stepTimer: any;
+  private responseTimer: ReturnType<typeof setInterval> | undefined;
+  private responseStartedAt: number | null = null;
   private skipExitConfirmationOnce = false;
 
   examples = [
     'A job application form with full name, email, phone, date of birth, education, work experience, skills and resume upload',
     'A patient intake form with personal details, medical history, current medications and emergency contact',
     'An event registration form with name, email, ticket type dropdown, dietary preference and payment method',
-    'A product feedback survey with rating, category, description and contact details',
+    //'A product feedback survey with rating, category, description and contact details',
     'A field service job card with job ID (hidden), service date, start/end time, priority dropdown, customer section (name, email, references repeater, asset section with warranty details nested section), site inspection section (GPS location, site condition notes, equipment list with maintenance schedule and usage statistics including repair history), and customer approval section (signature, feedback comments, job closure checkbox with invoice details)',
     'A site inspection form with GPS location capture, inspector name, inspection date and time, equipment list with running hours and last maintenance date, condition notes textarea, photo upload, warranty status checkbox, and technician signature with job closure confirmation',
     'A field maintenance report with job ID hidden field, technician details section (name, email, phone), asset section (asset ID, warranty checkbox, repair history repeater with repair date and description), site condition section (GPS location, notes), and approval section (customer signature, feedback, invoice amount and date)',
-    'A delivery confirmation form with order ID hidden field, delivery date and time, customer section (name, email, contact number), items delivered repeater (item name, quantity, condition), GPS location capture, delivery notes textarea, recipient signature, and job closure checkbox',
-    'An employee onboarding form with personal details, department and role dropdowns, joining date, laptop requirement toggle, document upload for ID proof, and manager approval section',
-    'A leave request form with employee name, employee ID, leave type dropdown, start date, end date, reason textarea, attachment upload, and reporting manager approval',
-    'A travel reimbursement form with employee details, trip dates, destination, expense category dropdown, amount number field, receipt upload repeater, and finance approval section',
-    'A customer support ticket form with customer details, issue category dropdown, priority radio buttons, issue description, screenshot upload, and SLA acknowledgement checkbox',
-    'A purchase request form with requester details, item list repeater (item name, quantity, estimated cost), vendor preference, business justification, and multi-level approval',
-    'An incident report form with incident date and time, location, severity dropdown, people involved repeater, incident description, immediate action taken, and supervisor sign-off',
-    'A vehicle inspection checklist with vehicle details, odometer reading, fuel level, tyre condition checkboxes, damages photo upload, remarks textarea, and driver signature',
-    'A training feedback form with participant name, training topic, trainer rating scale, content quality rating, key learnings textarea, and improvement suggestions',
-    'A vendor registration form with company details, contact person, GST and PAN fields, bank details section, service categories multiselect, and KYC document uploads',
-    'A warehouse stock audit form with audit date, warehouse location, item scan section, expected vs actual quantity fields, variance reason dropdown, and auditor approval',
+    //'A delivery confirmation form with order ID hidden field, delivery date and time, customer section (name, email, contact number), items delivered repeater (item name, quantity, condition), GPS location capture, delivery notes textarea, recipient signature, and job closure checkbox',
+    //'An employee onboarding form with personal details, department and role dropdowns, joining date, laptop requirement toggle, document upload for ID proof, and manager approval section',
+    //'A leave request form with employee name, employee ID, leave type dropdown, start date, end date, reason textarea, attachment upload, and reporting manager approval',
+    //'A travel reimbursement form with employee details, trip dates, destination, expense category dropdown, amount number field, receipt upload repeater, and finance approval section',
+    //'A customer support ticket form with customer details, issue category dropdown, priority radio buttons, issue description, screenshot upload, and SLA acknowledgement checkbox',
+    //'A purchase request form with requester details, item list repeater (item name, quantity, estimated cost), vendor preference, business justification, and multi-level approval',
+    //'An incident report form with incident date and time, location, severity dropdown, people involved repeater, incident description, immediate action taken, and supervisor sign-off',
+    //'A vehicle inspection checklist with vehicle details, odometer reading, fuel level, tyre condition checkboxes, damages photo upload, remarks textarea, and driver signature',
+    //'A training feedback form with participant name, training topic, trainer rating scale, content quality rating, key learnings textarea, and improvement suggestions',
+    //'A vendor registration form with company details, contact person, GST and PAN fields, bank details section, service categories multiselect, and KYC document uploads',
+    //'A warehouse stock audit form with audit date, warehouse location, item scan section, expected vs actual quantity fields, variance reason dropdown, and auditor approval',
   ];
 
   private readonly STATE_KEY = 'ai_builder_state';
@@ -97,6 +101,7 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     clearInterval(this.stepTimer);
+    this.stopResponseTimer();
   }
 
   canLeavePage(): boolean | Promise<boolean> {
@@ -130,6 +135,20 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
 
   private resetSteps() {
     this.progressSteps.forEach(s => { s.done = false; s.active = false; });
+  }
+
+  formatResponseTime(totalSeconds: number): string {
+    const elapsed = Math.max(0, Math.floor(totalSeconds));
+    const minutes = Math.floor(elapsed / 60);
+    const seconds = elapsed % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+
+  private stopResponseTimer(): void {
+    if (this.responseTimer !== undefined) {
+      clearInterval(this.responseTimer);
+      this.responseTimer = undefined;
+    }
   }
 
   /** Wrap a flat schema without changing the parent/child field structure. */
@@ -179,6 +198,16 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     // Capture existing schema BEFORE resetting so we can send it to the backend
     const existingSchema = this.generatedSchema ?? undefined;
     this.isGenerating = true;
+    this.stopResponseTimer();
+    this.responseStartedAt = Date.now();
+    this.responseElapsedSeconds = 0;
+    this.responseDurationSeconds = null;
+    this.responseTimer = setInterval(() => {
+      if (this.responseStartedAt !== null) {
+        this.responseElapsedSeconds = Math.floor((Date.now() - this.responseStartedAt) / 1000);
+        this.cdr.markForCheck();
+      }
+    }, 1000);
     this.errorMessage = '';
     this.generatedSchema = null;
     this.resetSteps();
@@ -222,6 +251,12 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
       this.toastr.showError(this.errorMessage);
       this.cdr.markForCheck();
     } finally {
+      this.stopResponseTimer();
+      if (this.responseStartedAt !== null) {
+        this.responseElapsedSeconds = Math.floor((Date.now() - this.responseStartedAt) / 1000);
+        this.responseDurationSeconds = this.responseElapsedSeconds;
+        this.responseStartedAt = null;
+      }
       this.isGenerating = false;
       this.cdr.markForCheck();
     }
@@ -245,6 +280,8 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     this.description = '';
     this.showJson = false;
     this.errorMessage = '';
+    this.responseElapsedSeconds = 0;
+    this.responseDurationSeconds = null;
     this.resetSteps();
     sessionStorage.removeItem(this.STATE_KEY);
     this.cdr.markForCheck();

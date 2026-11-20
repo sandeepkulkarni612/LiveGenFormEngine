@@ -73,7 +73,7 @@ namespace LiveGenFormEngineServer.Repositories
                                     ur.role_id, ur.web_login, r.name AS role_name
                                 FROM livegen.user_registration ur
                                 LEFT JOIN livegen.roles r ON r.record_id = ur.role_id AND r.is_delete = false
-                                WHERE (ur.email = @user OR ur.mobile_number = @user);
+                                WHERE (ur.email = @user OR ur.mobile_number = @user) AND ur.is_active = true;
                             ";
                 }
 
@@ -171,7 +171,7 @@ namespace LiveGenFormEngineServer.Repositories
                                             refresh_token = @refreshToken,
                                             login_with_otp = CASE WHEN @isOtpLogin THEN NULL ELSE login_with_otp END,
                                             updated_date = NOW()
-                                        WHERE email = @email;
+                                        WHERE email = @email and is_active = true;
                                     ";
 
                 using var tokenCmd = new NpgsqlCommand(storeTokenSql, connection, tx);
@@ -191,7 +191,7 @@ namespace LiveGenFormEngineServer.Repositories
                     string rememberSql = @"
                                           UPDATE livegen.user_registration
                                           SET remember_me_token = @rememberToken
-                                          WHERE email = @email;
+                                          WHERE email = @email and is_active = true;
                                       ";
 
                     using var rememberCmd = new NpgsqlCommand(rememberSql, connection, tx);

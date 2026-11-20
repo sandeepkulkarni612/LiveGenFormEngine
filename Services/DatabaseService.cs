@@ -8,7 +8,7 @@ namespace LiveGenFormEngineServer.Services
     {
         Task<string> CreateForm(CreateForm model);
         Task<string> UpdateForm(UpdateForm model);
-        Task<string> SendFormUpdateOtp(string formCode);
+        Task<string> SendFormUpdateOtp(string formCode, string operation);
         Task<List<Dictionary<string, object>>> GetFormUpdateHistory(string formCode);
         Task<string> AddColumns(CreateForm model);
         Task<string> RemoveColumns(CreateForm model);
@@ -31,7 +31,7 @@ namespace LiveGenFormEngineServer.Services
 
         public Task<string> CreateForm(CreateForm model) => _repo.CreateFormAsync(model);
         public Task<string> UpdateForm(UpdateForm model) => _repo.UpdateFormAsync(model);
-        public Task<string> SendFormUpdateOtp(string formCode) => _repo.SendFormUpdateOtpAsync(formCode);
+        public Task<string> SendFormUpdateOtp(string formCode, string operation) => _repo.SendFormUpdateOtpAsync(formCode, operation);
         public Task<List<Dictionary<string, object>>> GetFormUpdateHistory(string formCode) => _repo.GetFormUpdateHistoryAsync(formCode);
         public Task<string> AddColumns(CreateForm model) => _repo.AddColumnsAsync(model);
         public Task<string> RemoveColumns(CreateForm model) => _repo.RemoveColumnsAsync(model);
