@@ -23,8 +23,9 @@ namespace LiveGenFormEngineServer.Connections
                 throw new ArgumentNullException(nameof(configuration), "Configuration cannot be null.");
             }
 
-            _connectionString = configuration.GetConnectionString("PostgresConnection")
-                                ?? throw new InvalidOperationException("Connection string 'PostgresConnection' is not configured.");
+            _connectionString = configuration.GetConnectionString("DefaultConnection")
+                                ?? configuration.GetConnectionString("PostgresConnection")
+                                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' or 'PostgresConnection' is not configured.");
         }
 
         // Suggested Fix: Rename the method to `GetConnectionString` to better reflect its purpose.
