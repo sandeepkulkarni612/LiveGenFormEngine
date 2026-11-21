@@ -64,6 +64,8 @@ jobs:
               exit 1
             }
           test -f "$RUNNER_TEMP/livegen-dev-publish/appsettings.json"
+          test -f "$RUNNER_TEMP/livegen-dev-publish/wwwroot/index.html"
+          /usr/bin/grep -q '<app-root' "$RUNNER_TEMP/livegen-dev-publish/wwwroot/index.html"
 
       - name: Deploy DEV
         run: |
@@ -81,6 +83,7 @@ jobs:
             "$RUNNER_TEMP/livegen-dev-deploy.tar.gz" \
             -C "$DEPLOY_PATH"
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
+          test -f "$DEPLOY_PATH/wwwroot/index.html"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -98,12 +101,20 @@ jobs:
             exit 1
           fi
           drop_in="/etc/systemd/system/$API_SERVICE.d/livegen-environment.conf"
-          printf '[Service]\nEnvironmentFile=%s\n' "$ENV_FILE" > "$RUNNER_TEMP/livegen-environment.conf"
+          printf '[Service]\nEnvironmentFile=%s\nExecStart=\nExecStart=/usr/bin/dotnet %s/LiveGenFormEngineServer.dll --urls=http://127.0.0.1:7251\n' \
+            "$ENV_FILE" "$DEPLOY_PATH" > "$RUNNER_TEMP/livegen-environment.conf"
           sudo_with_password /usr/bin/install -D -m 0644 \
             "$RUNNER_TEMP/livegen-environment.conf" "$drop_in"
           sudo_with_password /usr/bin/systemctl daemon-reload
           sudo_with_password /usr/bin/systemctl restart "$API_SERVICE"
           systemctl is-active "$API_SERVICE"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Validate Nginx
+        run: |
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/sbin/nginx -t
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl reload nginx
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 

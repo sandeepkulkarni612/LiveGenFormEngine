@@ -55,7 +55,7 @@
     <Exec WorkingDirectory="$(SpaRoot)" Command="$(NpmBuildCommand)" />
 
     <ItemGroup>
-      <AngularDistFiles Include="$(SpaRoot)dist\**\browser\**\*" />
+      <AngularDistFiles Include="$(SpaRoot)dist\DynamicFormEngineProject\browser\**\*" />
       <ResolvedFileToPublish Include="@(AngularDistFiles)">
         <RelativePath>wwwroot\%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
