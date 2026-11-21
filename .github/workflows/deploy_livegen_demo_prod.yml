@@ -66,7 +66,7 @@ jobs:
         run: |
           test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
           test -f "$RUNNER_TEMP/livegen-prd-publish/appsettings.json"
-          test -n "$(find "$RUNNER_TEMP/livegen-prd-publish/wwwroot" -type f -name index.html -print -quit)"
+          test -n "$(/usr/bin/find "$RUNNER_TEMP/livegen-prd-publish/wwwroot" -type f -name index.html -exec /usr/bin/grep -q '<app-root' {} \; -print -quit)"
 
       - name: Deploy Production
         run: |
@@ -84,9 +84,9 @@ jobs:
             "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
             -C "$DEPLOY_PATH"
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
-          frontend_index="$(/usr/bin/find "$DEPLOY_PATH/wwwroot" -type f -name index.html -print -quit)"
+          frontend_index="$(/usr/bin/find "$DEPLOY_PATH/wwwroot" -type f -name index.html -exec /usr/bin/grep -q '<app-root' {} \; -print -quit)"
           if [ -z "$frontend_index" ]; then
-            echo "Angular index.html not found under $DEPLOY_PATH/wwwroot"
+            echo "Angular index.html containing <app-root> not found under $DEPLOY_PATH/wwwroot"
             exit 1
           fi
           frontend_dir="$(/usr/bin/dirname "$frontend_index")"
