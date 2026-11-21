@@ -23,7 +23,6 @@ jobs:
 
     env:
       DEPLOY_PATH: /var/www/livegen_demo_prod
-      FRONTEND_ROOT: /var/www/html
       API_SERVICES: "livegen7257.service livegen7252.service livegen7254.service livegen7256.service"
       ENV_FILE: /etc/livegen/prod.env
 
@@ -66,7 +65,8 @@ jobs:
         run: |
           test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
           test -f "$RUNNER_TEMP/livegen-prd-publish/appsettings.json"
-          test -n "$(/usr/bin/find "$RUNNER_TEMP/livegen-prd-publish/wwwroot" -type f -name index.html -exec /usr/bin/grep -q '<app-root' {} \; -print -quit)"
+          test -f "$RUNNER_TEMP/livegen-prd-publish/wwwroot/DynamicFormEngineProject/index.html"
+          /usr/bin/grep -q '<app-root' "$RUNNER_TEMP/livegen-prd-publish/wwwroot/DynamicFormEngineProject/index.html"
 
       - name: Deploy Production
         run: |
@@ -84,14 +84,7 @@ jobs:
             "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
             -C "$DEPLOY_PATH"
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
-          frontend_index="$(/usr/bin/find "$DEPLOY_PATH/wwwroot" -type f -name index.html -exec /usr/bin/grep -q '<app-root' {} \; -print -quit)"
-          if [ -z "$frontend_index" ]; then
-            echo "Angular index.html containing <app-root> not found under $DEPLOY_PATH/wwwroot"
-            exit 1
-          fi
-          frontend_dir="$(/usr/bin/dirname "$frontend_index")"
-          sudo_with_password /usr/bin/mkdir -p "$FRONTEND_ROOT"
-          sudo_with_password /usr/bin/cp -a "$frontend_dir/." "$FRONTEND_ROOT/"
+          test -f "$DEPLOY_PATH/wwwroot/DynamicFormEngineProject/index.html"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
