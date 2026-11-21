@@ -66,7 +66,7 @@ jobs:
         run: |
           test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
           test -f "$RUNNER_TEMP/livegen-prd-publish/appsettings.json"
-          test -f "$RUNNER_TEMP/livegen-prd-publish/wwwroot/index.html"
+          test -n "$(find "$RUNNER_TEMP/livegen-prd-publish/wwwroot" -type f -name index.html -print -quit)"
 
       - name: Deploy Production
         run: |
@@ -84,9 +84,14 @@ jobs:
             "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
             -C "$DEPLOY_PATH"
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
+          frontend_index="$(/usr/bin/find "$DEPLOY_PATH/wwwroot" -type f -name index.html -print -quit)"
+          if [ -z "$frontend_index" ]; then
+            echo "Angular index.html not found under $DEPLOY_PATH/wwwroot"
+            exit 1
+          fi
+          frontend_dir="$(/usr/bin/dirname "$frontend_index")"
           sudo_with_password /usr/bin/mkdir -p "$FRONTEND_ROOT"
-          sudo_with_password /usr/bin/cp -a "$DEPLOY_PATH/wwwroot/." "$FRONTEND_ROOT/"
-          sudo_with_password /usr/bin/chown -R www-data:www-data "$FRONTEND_ROOT"
+          sudo_with_password /usr/bin/cp -a "$frontend_dir/." "$FRONTEND_ROOT/"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
