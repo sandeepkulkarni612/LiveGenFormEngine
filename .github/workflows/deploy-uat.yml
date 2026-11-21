@@ -124,8 +124,7 @@ jobs:
           }
           nginx_config=/etc/nginx/nginx.conf
           sudo_with_password /usr/bin/sed -i \
-            -e 's#root /var/www/livegen-uat;#root /var/www/livegen_demo_uat/wwwroot;#' \
-            -e 's#root /var/www/livegen_demo_uat;#root /var/www/livegen_demo_uat/wwwroot;#' \
+            '/server_name uat.livegentechnologies.com;/,/^    }/s#^[[:space:]]*root [^;]*;#        root /var/www/livegen_demo_uat/wwwroot;#' \
             "$nginx_config"
           if ! sudo_with_password /usr/bin/grep -Fq \
             'root /var/www/livegen_demo_uat/wwwroot;' "$nginx_config"; then
