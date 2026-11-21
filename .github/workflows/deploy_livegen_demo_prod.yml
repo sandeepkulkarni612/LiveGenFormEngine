@@ -65,8 +65,8 @@ jobs:
         run: |
           test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
           test -f "$RUNNER_TEMP/livegen-prd-publish/appsettings.json"
-          test -f "$RUNNER_TEMP/livegen-prd-publish/wwwroot/DynamicFormEngineProject/index.html"
-          /usr/bin/grep -q '<app-root' "$RUNNER_TEMP/livegen-prd-publish/wwwroot/DynamicFormEngineProject/index.html"
+          test -f "$RUNNER_TEMP/livegen-prd-publish/wwwroot/index.html"
+          /usr/bin/grep -q '<app-root' "$RUNNER_TEMP/livegen-prd-publish/wwwroot/index.html"
 
       - name: Deploy Production
         run: |
@@ -84,7 +84,7 @@ jobs:
             "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
             -C "$DEPLOY_PATH"
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
-          test -f "$DEPLOY_PATH/wwwroot/DynamicFormEngineProject/index.html"
+          test -f "$DEPLOY_PATH/wwwroot/index.html"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
