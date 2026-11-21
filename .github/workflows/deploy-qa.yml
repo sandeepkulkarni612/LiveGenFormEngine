@@ -119,8 +119,21 @@ jobs:
 
       - name: Validate Nginx
         run: |
-          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/sbin/nginx -t
-          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl reload nginx
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          nginx_config=/etc/nginx/nginx.conf
+          sudo_with_password /usr/bin/sed -i \
+            -e 's#root /var/www/livegen-qa;#root /var/www/livegen_demo_qa/wwwroot;#' \
+            -e 's#root /var/www/livegen_demo_qa;#root /var/www/livegen_demo_qa/wwwroot;#' \
+            "$nginx_config"
+          if ! sudo_with_password /usr/bin/grep -Fq \
+            'root /var/www/livegen_demo_qa/wwwroot;' "$nginx_config"; then
+            echo "QA Nginx root not found in $nginx_config"
+            exit 1
+          fi
+          sudo_with_password /usr/sbin/nginx -t
+          sudo_with_password /usr/bin/systemctl reload nginx
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
