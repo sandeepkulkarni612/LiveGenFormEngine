@@ -16,6 +16,6 @@ jobs:
       db_name: livegen_dnya_prod
       env_file: /etc/livegen/dnya.env
       storage_path: /mnt/CloudStorage/DB_Files/dnya
-      environment_name: LIVEGEN_CLIENT_DNYA
+      environment_name: LIVEGEN_DNYA_PROD
       start_port: "7301"
     secrets: inherit

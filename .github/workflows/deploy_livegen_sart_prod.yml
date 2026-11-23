@@ -16,6 +16,6 @@ jobs:
       db_name: livegen_sart_prod
       env_file: /etc/livegen/sart.env
       storage_path: /mnt/CloudStorage/DB_Files/sart
-      environment_name: LIVEGEN_CLIENT_SART
+      environment_name: LIVEGEN_SART_PROD
       start_port: "7321"
     secrets: inherit
