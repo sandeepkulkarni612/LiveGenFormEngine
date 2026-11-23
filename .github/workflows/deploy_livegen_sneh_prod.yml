@@ -12,7 +12,7 @@ jobs:
     with:
       client_id: sneh
       hostname: sneh.livegentechnologies.com
-      deploy_path: /var/www/livegen_demo_sneh
+      deploy_path: /var/www/livegen_sneh_prod
       db_name: livegen_sneh_prod
       env_file: /etc/livegen/sneh.env
       storage_path: /mnt/CloudStorage/DB_Files/sneh
