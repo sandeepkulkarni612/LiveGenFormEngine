@@ -98,9 +98,9 @@ jobs:
             exit 1
           fi
           if ! sudo_with_password /usr/bin/grep -Eq \
-            "^[[:space:]]*ConnectionStrings__PostgresConnection=.*Database=${DB_NAME}([;[:space:]]|$)" \
+            "^[[:space:]]*ConnectionStrings__DefaultConnection=.*Database=${DB_NAME}([;[:space:]]|$)" \
             "$ENV_FILE"; then
-            echo "Client environment file must define ConnectionStrings__PostgresConnection for the dedicated $DB_NAME database."
+            echo "Client environment file must define ConnectionStrings__DefaultConnection for the dedicated $DB_NAME database."
             exit 1
           fi
           tar -czf "$RUNNER_TEMP/livegen-${CLIENT_ID}-deploy.tar.gz" \

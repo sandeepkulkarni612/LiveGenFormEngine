@@ -1,0 +1,21 @@
+name: LIVEGEN_SAND_PROD
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy_livegen_client_reusable.yml
+    with:
+      client_id: sand
+      hostname: sand.livegentechnologies.com
+      deploy_path: /var/www/livegen_demo_sand
+      db_name: livegen_sand_prod
+      env_file: /etc/livegen/sand.env
+      storage_path: /mnt/CloudStorage/DB_Files/sand
+      environment_name: LIVEGEN_CLIENT_SAND
+      start_port: "7311"
+    secrets: inherit
