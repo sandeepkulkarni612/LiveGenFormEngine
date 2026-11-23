@@ -1,4 +1,4 @@
-name: Deploy Client XYZ
+name: LIVEGEN_XYZ_PROD
 
 on:
   workflow_dispatch:
