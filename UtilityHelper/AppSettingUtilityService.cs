@@ -1,8 +1,10 @@
 ﻿using LiveGenFormEngineServer.Connections;
+using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Utilities;
 using Newtonsoft.Json.Linq;
 using Npgsql;
 using System.Data;
+using System.Text.Json;
 
 namespace LiveGenFormEngineServer.UtilityHelper
 {
@@ -17,6 +19,8 @@ namespace LiveGenFormEngineServer.UtilityHelper
         private string _cloudDrive;
         private string _clientIcons;
         private string _tempFilesPath;
+        private string _employeedocuments;
+        private LiveGenAISettings? _liveGenAISettings;
 
         private string _cloudDriveHost = string.Empty;
         private string _cloudDrivePort = string.Empty;
@@ -86,6 +90,16 @@ namespace LiveGenFormEngineServer.UtilityHelper
         public string GetTempFilesPath()
         {
             return _tempFilesPath;
+        }
+
+        public string GetEmployeeDocumentsPath()
+        {
+            return _employeedocuments;
+        }
+
+        public LiveGenAISettings? GetLiveGenAISettings()
+        {
+            return _liveGenAISettings;
         }
 
         public string GetCloudDriveHost()
@@ -279,6 +293,41 @@ namespace LiveGenFormEngineServer.UtilityHelper
             if (dataList != null && dataList.Count > 0)
             {
                 var settingsDict = dataList[0];
+
+                var liveGenAIJson = GetJsonStringValue(settingsDict, "LiveGenAISettings");
+                if (!string.IsNullOrWhiteSpace(liveGenAIJson))
+                {
+                    var liveGenAISettings = JObject.Parse(liveGenAIJson);
+                    var baseUrl = liveGenAISettings["BaseUrl"]?.Value<string>()?.Trim();
+                    var model = liveGenAISettings["Model"]?.Value<string>()?.Trim();
+                    var temperatureToken = liveGenAISettings["Temperature"];
+                    var maxTokensToken = liveGenAISettings["MaxTokens"];
+
+                    if (string.IsNullOrWhiteSpace(baseUrl) ||
+                        string.IsNullOrWhiteSpace(model) ||
+                        temperatureToken?.Type is not (JTokenType.Float or JTokenType.Integer) ||
+                        maxTokensToken?.Type != JTokenType.Integer)
+                    {
+                        throw new InvalidOperationException(
+                            "The livegen.client LiveGenAISettings value must contain BaseUrl, Model, numeric Temperature, and integer MaxTokens.");
+                    }
+
+                    var temperature = temperatureToken.Value<double>();
+                    var maxTokens = maxTokensToken.Value<int>();
+                    if (!double.IsFinite(temperature) || temperature < 0 || maxTokens <= 0)
+                    {
+                        throw new InvalidOperationException(
+                            "LiveGenAISettings Temperature must be finite and non-negative, and MaxTokens must be positive.");
+                    }
+
+                    _liveGenAISettings = new LiveGenAISettings(
+                        baseUrl,
+                        model,
+                        liveGenAISettings["ApiKey"]?.Value<string>(),
+                        temperature,
+                        maxTokens);
+                }
+
                 // File Upload Settings 
 
                 if (dataList[0].ContainsKey("FileUploadSettings") && dataList[0]["FileUploadSettings"] is string fileUploadJson)
@@ -305,6 +354,12 @@ namespace LiveGenFormEngineServer.UtilityHelper
 
                     var tempFilesRaw = fileUploadSettings["TempFiles"]?.ToString() ?? string.Empty;
                     _tempFilesPath = NormalizeStoragePath(tempFilesRaw, _siteUploadFolderPath, "temp_files");
+
+                    var employeedocumentsFilesRaw = fileUploadSettings["EmployeeDocuments"]?.ToString() ?? string.Empty;
+                    _employeedocuments = NormalizeStoragePath(
+                        employeedocumentsFilesRaw,
+                        _siteUploadFolderPath,
+                        "employee_documents");
 
                 }
 
@@ -480,20 +535,32 @@ namespace LiveGenFormEngineServer.UtilityHelper
 
         private static string GetJsonStringValue(Dictionary<string, object> settingsDict, string keyName)
         {
-            if (settingsDict.TryGetValue(keyName, out var directValue) && directValue is string directJson)
+            if (settingsDict.TryGetValue(keyName, out var directValue))
             {
-                return directJson;
+                return ConvertJsonValue(directValue);
             }
 
             foreach (var kvp in settingsDict)
             {
-                if (string.Equals(kvp.Key, keyName, StringComparison.OrdinalIgnoreCase) && kvp.Value is string json)
+                if (string.Equals(kvp.Key, keyName, StringComparison.OrdinalIgnoreCase))
                 {
-                    return json;
+                    return ConvertJsonValue(kvp.Value);
                 }
             }
 
             return string.Empty;
+        }
+
+        private static string ConvertJsonValue(object? value)
+        {
+            return value switch
+            {
+                string json => json,
+                JsonDocument document => document.RootElement.GetRawText(),
+                JsonElement element => element.GetRawText(),
+                JToken token => token.ToString(Newtonsoft.Json.Formatting.None),
+                _ => string.Empty
+            };
         }
     }
 }

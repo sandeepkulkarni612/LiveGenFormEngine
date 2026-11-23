@@ -1,0 +1,21 @@
+name: Deploy Client PQR
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy_livegen_client_reusable.yml
+    with:
+      client_id: pqr
+      hostname: pqr.livegentechnologies.com
+      deploy_path: /var/www/livegen_pqr
+      db_name: livegen_pqr
+      env_file: /etc/livegen/pqr.env
+      storage_path: /mnt/CloudStorage/DB_Files/pqr
+      environment_name: LIVEGEN_CLIENT_PQR
+      start_port: "7321"
+    secrets: inherit

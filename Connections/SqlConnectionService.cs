@@ -24,8 +24,7 @@ namespace LiveGenFormEngineServer.Connections
             }
 
             _connectionString = configuration.GetConnectionString("DefaultConnection")
-                                ?? configuration.GetConnectionString("PostgresConnection")
-                                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' or 'PostgresConnection' is not configured.");
+                                ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
         }
 
         // Suggested Fix: Rename the method to `GetConnectionString` to better reflect its purpose.

@@ -83,20 +83,17 @@ public sealed class EmployeeDocumentService : IEmployeeDocumentService
     private readonly IHeaderTokenValidationService _tokenService;
     private readonly AppSettingUtilityService _appSettings;
     private readonly IWebHostEnvironment _environment;
-    private readonly IConfiguration _configuration;
 
     public EmployeeDocumentService(
         SqlConnectionService connectionService,
         IHeaderTokenValidationService tokenService,
         AppSettingUtilityService appSettings,
-        IWebHostEnvironment environment,
-        IConfiguration configuration)
+        IWebHostEnvironment environment)
     {
         _connectionString = connectionService.GetConnectionString();
         _tokenService = tokenService;
         _appSettings = appSettings;
         _environment = environment;
-        _configuration = configuration;
     }
 
     public async Task<EmployeeDocumentDirectoryResponse> GetDirectoryAsync(CancellationToken cancellationToken)
@@ -1138,16 +1135,20 @@ public sealed class EmployeeDocumentService : IEmployeeDocumentService
 
     private string GetStorageRoot()
     {
-        var configuredPath = _configuration["EmployeeDocuments:StoragePath"];
+        var appSettingPath = _appSettings.GetEmployeeDocumentsPath();
         var uploadRoot = _appSettings.GetFileUploadPath();
-        var path = !string.IsNullOrWhiteSpace(configuredPath)
-            ? configuredPath
+        var path = !string.IsNullOrWhiteSpace(appSettingPath)
+            ? appSettingPath
             : !string.IsNullOrWhiteSpace(uploadRoot)
                 ? Path.Combine(uploadRoot, "employee-documents")
                 : Path.Combine(_environment.ContentRootPath, "App_Data", "employee-documents");
         if (string.IsNullOrWhiteSpace(path))
             path = Path.Combine(_environment.ContentRootPath, "App_Data", "employee-documents");
-        return Path.IsPathRooted(path) ? path : Path.Combine(_environment.ContentRootPath, path);
+        var storageRoot = Path.IsPathRooted(path)
+            ? path
+            : Path.Combine(_environment.ContentRootPath, path);
+        Directory.CreateDirectory(storageRoot);
+        return storageRoot;
     }
 
     private static string GetSchemaDirectory(string schema)
