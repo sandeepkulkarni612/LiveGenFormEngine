@@ -12,10 +12,10 @@ jobs:
     with:
       client_id: sart
       hostname: sart.livegentechnologies.com
-      deploy_path: /var/www/livegen_demo_sart
+      deploy_path: /var/www/livegen_sart_prod
       db_name: livegen_sart_prod
       env_file: /etc/livegen/sart.env
       storage_path: /mnt/CloudStorage/DB_Files/sart
-      environment_name: LIVEGEN_CLIENT_SART
+      environment_name: LIVEGEN_SART_PROD
       start_port: "7321"
     secrets: inherit
