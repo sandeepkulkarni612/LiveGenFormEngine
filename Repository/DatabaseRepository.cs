@@ -30,6 +30,7 @@ namespace LiveGenFormEngineServer.Repository
         Task<List<Dictionary<string, object>>> GetTableColumnsInfoAsync(string formCode);
         Task<List<Dictionary<string, object>>> GetAllDataTypesAsync();
         Task<List<Dictionary<string, object>>> GetAllFormControlsAsync();
+        Task<List<Dictionary<string, object>>> GetAllFormControlsForValidationAsync();
         Task<List<Dictionary<string, object>>> GetAllValidationPatternsAsync();
         Task<List<Dictionary<string, object>>> LoadAllTableColumnListForDropDownAsync(string formCode);
     }
@@ -2247,6 +2248,17 @@ namespace LiveGenFormEngineServer.Repository
                 throw;
             }
 
+        }
+
+        public async Task<List<Dictionary<string, object>>> GetAllFormControlsForValidationAsync()
+        {
+            string sql = @"
+                SELECT control_type, control_value
+                FROM livegen.form_controls
+                WHERE control_value IS NOT NULL AND BTRIM(control_value) <> ''
+                ORDER BY id ASC";
+
+            return await _pgSqlQueryExecutor.QueryListAsync(sql);
         }
 
         public async Task<List<Dictionary<string, object>>> GetAllValidationPatternsAsync()

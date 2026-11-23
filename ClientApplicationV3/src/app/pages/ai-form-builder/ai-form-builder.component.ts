@@ -52,21 +52,21 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     'A job application form with full name, email, phone, date of birth, education, work experience, skills and resume upload',
     'A patient intake form with personal details, medical history, current medications and emergency contact',
     'An event registration form with name, email, ticket type dropdown, dietary preference and payment method',
-    //'A product feedback survey with rating, category, description and contact details',
+    'A product feedback survey with rating, category, description and contact details',
     'A field service job card with job ID (hidden), service date, start/end time, priority dropdown, customer section (name, email, references repeater, asset section with warranty details nested section), site inspection section (GPS location, site condition notes, equipment list with maintenance schedule and usage statistics including repair history), and customer approval section (signature, feedback comments, job closure checkbox with invoice details)',
     'A site inspection form with GPS location capture, inspector name, inspection date and time, equipment list with running hours and last maintenance date, condition notes textarea, photo upload, warranty status checkbox, and technician signature with job closure confirmation',
     'A field maintenance report with job ID hidden field, technician details section (name, email, phone), asset section (asset ID, warranty checkbox, repair history repeater with repair date and description), site condition section (GPS location, notes), and approval section (customer signature, feedback, invoice amount and date)',
-    //'A delivery confirmation form with order ID hidden field, delivery date and time, customer section (name, email, contact number), items delivered repeater (item name, quantity, condition), GPS location capture, delivery notes textarea, recipient signature, and job closure checkbox',
-    //'An employee onboarding form with personal details, department and role dropdowns, joining date, laptop requirement toggle, document upload for ID proof, and manager approval section',
-    //'A leave request form with employee name, employee ID, leave type dropdown, start date, end date, reason textarea, attachment upload, and reporting manager approval',
-    //'A travel reimbursement form with employee details, trip dates, destination, expense category dropdown, amount number field, receipt upload repeater, and finance approval section',
-    //'A customer support ticket form with customer details, issue category dropdown, priority radio buttons, issue description, screenshot upload, and SLA acknowledgement checkbox',
-    //'A purchase request form with requester details, item list repeater (item name, quantity, estimated cost), vendor preference, business justification, and multi-level approval',
-    //'An incident report form with incident date and time, location, severity dropdown, people involved repeater, incident description, immediate action taken, and supervisor sign-off',
-    //'A vehicle inspection checklist with vehicle details, odometer reading, fuel level, tyre condition checkboxes, damages photo upload, remarks textarea, and driver signature',
-    //'A training feedback form with participant name, training topic, trainer rating scale, content quality rating, key learnings textarea, and improvement suggestions',
-    //'A vendor registration form with company details, contact person, GST and PAN fields, bank details section, service categories multiselect, and KYC document uploads',
-    //'A warehouse stock audit form with audit date, warehouse location, item scan section, expected vs actual quantity fields, variance reason dropdown, and auditor approval',
+    'A delivery confirmation form with order ID hidden field, delivery date and time, customer section (name, email, contact number), items delivered repeater (item name, quantity, condition), GPS location capture, delivery notes textarea, recipient signature, and job closure checkbox',
+    'An employee onboarding form with personal details, department and role dropdowns, joining date, laptop requirement toggle, document upload for ID proof, and manager approval section',
+    'A leave request form with employee name, employee ID, leave type dropdown, start date, end date, reason textarea, attachment upload, and reporting manager approval',
+    'A travel reimbursement form with employee details, trip dates, destination, expense category dropdown, amount number field, receipt upload repeater, and finance approval section',
+    'A customer support ticket form with customer details, issue category dropdown, priority radio buttons, issue description, screenshot upload, and SLA acknowledgement checkbox',
+    'A purchase request form with requester details, item list repeater (item name, quantity, estimated cost), vendor preference, business justification, and multi-level approval',
+    'An incident report form with incident date and time, location, severity dropdown, people involved repeater, incident description, immediate action taken, and supervisor sign-off',
+    'A vehicle inspection checklist with vehicle details, odometer reading, fuel level, tyre condition checkboxes, damages photo upload, remarks textarea, and driver signature',
+    'A training feedback form with participant name, training topic, trainer rating scale, content quality rating, key learnings textarea, and improvement suggestions',
+    'A vendor registration form with company details, contact person, GST and PAN fields, bank details section, service categories multiselect, and KYC document uploads',
+    'A warehouse stock audit form with audit date, warehouse location, item scan section, expected vs actual quantity fields, variance reason dropdown, and auditor approval',
   ];
 
   private readonly STATE_KEY = 'ai_builder_state';
@@ -209,7 +209,6 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
       }
     }, 1000);
     this.errorMessage = '';
-    this.generatedSchema = null;
     this.resetSteps();
 
     // Animate steps every 900 ms while waiting for API
@@ -247,7 +246,17 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     } catch (err: any) {
       clearInterval(this.stepTimer);
       this.resetSteps();
-      this.errorMessage = err?.error?.error ?? 'Failed to generate form. Please try again.';
+      const responseError = err?.error;
+      const details = Array.isArray(responseError?.details)
+        ? responseError.details.join(' ')
+        : '';
+      this.errorMessage = [responseError?.error ?? 'Failed to generate form. Please try again.', details]
+        .filter(Boolean)
+        .join(' ');
+      console.error('AI form generation failed:', {
+        status: err?.status,
+        message: this.errorMessage
+      });
       this.toastr.showError(this.errorMessage);
       this.cdr.markForCheck();
     } finally {

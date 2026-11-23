@@ -1,0 +1,21 @@
+name: Deploy Client ABC
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy_livegen_client_reusable.yml
+    with:
+      client_id: abc
+      hostname: abc.livegentechnologies.com
+      deploy_path: /var/www/livegen_abc
+      db_name: livegen_abc
+      env_file: /etc/livegen/abc.env
+      storage_path: /mnt/CloudStorage/DB_Files/abc
+      environment_name: LIVEGEN_CLIENT_ABC
+      start_port: "7301"
+    secrets: inherit
