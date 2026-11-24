@@ -931,7 +931,7 @@
                 <mat-icon [ngClass]="formDesignCSS?.formHeader" title="Drag to reposition">drag_indicator</mat-icon>
                 <button type="button" ngClass="p-1 text-red-500 transition hover:text-white"
                     aria-label="Close approval history" (click)="closeWorkflowHistory()">
-                    <mat-icon>close</mat-icon>
+                    <mat-icon class="pt-1">close</mat-icon>
                 </button>
             </div>
         </header>
@@ -1333,7 +1333,7 @@
                         d="M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
                 </svg>
                 <button type="button" (click)="OperationModePopup('Close', '')" aria-label="Close popup"
-                    ngClass="p-1 text-red-500 transition hover:text-white">
+                    ngClass="p-1 font-extrabold text-red-500 transition hover:text-white">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                     </svg>

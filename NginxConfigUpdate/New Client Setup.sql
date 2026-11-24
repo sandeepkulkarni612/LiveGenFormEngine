@@ -1,4 +1,4 @@
-﻿-- ============================================================
+-- ============================================================
 -- LIVEGEN: COPY PRODUCTION DATABASE TO DEVELOPMENT
 -- Source: livegenformenginedbv3_prod
 -- Target: livegen_dev
@@ -15,7 +15,6 @@
 -- 1. Verify the current database.
 -- ============================================================
 SELECT current_database() AS connected_database;
-
 -- Expected: postgres
 
 
@@ -49,7 +48,7 @@ WHERE datname = 'livegenformenginedbv3_prod'
 -- that the command cannot run inside a transaction block.
 -- ============================================================
 
-CREATE DATABASE livegen_dev
+CREATE DATABASE livegen_demo_dev,livegen_demo_qa,livegen_demo_uat,livegen_demo_sand, livegen_demo_sneh, livegen_demo_sart, livegen_demo_dnya,
 WITH TEMPLATE livegenformenginedbv3_prod
 OWNER postgres;
 
@@ -66,7 +65,7 @@ SELECT datname AS database_name
 FROM pg_database
 WHERE datname IN (
     'livegenformenginedbv3_prod',
-    'livegen_dev'
+    'livegen_demo_dev','livegen_demo_qa','livegen_demo_uat','livegen_demo_sand', 'livegen_demo_sneh', 'livegen_demo_sart', 'livegen_demo_dnya',
 )
 ORDER BY datname;
 
@@ -106,21 +105,34 @@ BEGIN;
 -- ============================================================
 
 TRUNCATE TABLE
-    livegen.check_box_list_data,
-    livegen.email_jobs,
-    livegen.form_css,
-    livegen.form_document_details,
-    livegen.form_fields_information,
-    livegen.form_grid_table_info,
-    livegen.form_update_history,
-    livegen.form_update_otps,
-    livegen.login_using_email_otp,
-    livegen.mobile_jobs,
-    livegen.mobile_users,
-    livegen.notifications,
-    livegen.role_form_access,
-    livegen.tenant_domain_mapping,
+    livegen.check_box_list_data
+    livegen.email_jobs
+    livegen.employee_document_categories
+    livegen.employee_document_category_seed_state
+    livegen.employee_document_events
+    livegen.employee_documents
+    livegen.form_audit_events
+    livegen.form_css
+    livegen.form_document_details
+    livegen.form_fields_information
+    livegen.form_grid_table_info
+    livegen.form_update_history
+    livegen.form_update_otps
+    livegen.form_workflow_actions
+    livegen.form_workflow_definitions
+    livegen.form_workflow_instances
+    livegen.leave_balances
+    livegen.leave_requests
+    livegen.leave_types
+    livegen.login_using_email_otp
+    livegen.mobile_jobs
+    livegen.mobile_offline_sync_requests
+    livegen.mobile_users
+    livegen.notifications
+    livegen.role_form_access
+    livegen.roles
     livegen.user_registration
+
 CASCADE;
 
 
@@ -179,13 +191,26 @@ SELECT current_database() AS connected_database;
 -- After Step 3 finishes, verify the specified tables have no remaining rows.
 -- ============================================================
 
-SELECT
-    'check_box_list_data' AS table_name,
-    COUNT(*) AS row_count
-FROM livegen.check_box_list_data
+INSERT INTO livegen.roles (name, description, created_by)
+VALUES
+    ('Admin', 'Full access to all forms and settings', 'system'),
+    ('User',  'Standard user with access to assigned forms', 'system')
+ON CONFLICT DO NOTHING;
 
+
+SELECT 'check_box_list_data' AS table_name, COUNT(*) AS row_count FROM livegen.check_box_list_data
 UNION ALL
 SELECT 'email_jobs', COUNT(*) FROM livegen.email_jobs
+UNION ALL
+SELECT 'employee_document_categories', COUNT(*) FROM livegen.employee_document_categories
+UNION ALL
+SELECT 'employee_document_category_seed_state', COUNT(*) FROM livegen.employee_document_category_seed_state
+UNION ALL
+SELECT 'employee_document_events', COUNT(*) FROM livegen.employee_document_events
+UNION ALL
+SELECT 'employee_documents', COUNT(*) FROM livegen.employee_documents
+UNION ALL
+SELECT 'form_audit_events', COUNT(*) FROM livegen.form_audit_events
 UNION ALL
 SELECT 'form_css', COUNT(*) FROM livegen.form_css
 UNION ALL
@@ -199,9 +224,23 @@ SELECT 'form_update_history', COUNT(*) FROM livegen.form_update_history
 UNION ALL
 SELECT 'form_update_otps', COUNT(*) FROM livegen.form_update_otps
 UNION ALL
+SELECT 'form_workflow_actions', COUNT(*) FROM livegen.form_workflow_actions
+UNION ALL
+SELECT 'form_workflow_definitions', COUNT(*) FROM livegen.form_workflow_definitions
+UNION ALL
+SELECT 'form_workflow_instances', COUNT(*) FROM livegen.form_workflow_instances
+UNION ALL
+SELECT 'leave_balances', COUNT(*) FROM livegen.leave_balances
+UNION ALL
+SELECT 'leave_requests', COUNT(*) FROM livegen.leave_requests
+UNION ALL
+SELECT 'leave_types', COUNT(*) FROM livegen.leave_types
+UNION ALL
 SELECT 'login_using_email_otp', COUNT(*) FROM livegen.login_using_email_otp
 UNION ALL
 SELECT 'mobile_jobs', COUNT(*) FROM livegen.mobile_jobs
+UNION ALL
+SELECT 'mobile_offline_sync_requests', COUNT(*) FROM livegen.mobile_offline_sync_requests
 UNION ALL
 SELECT 'mobile_users', COUNT(*) FROM livegen.mobile_users
 UNION ALL
@@ -209,6 +248,7 @@ SELECT 'notifications', COUNT(*) FROM livegen.notifications
 UNION ALL
 SELECT 'role_form_access', COUNT(*) FROM livegen.role_form_access
 UNION ALL
-SELECT 'tenant_domain_mapping', COUNT(*) FROM livegen.tenant_domain_mapping
+SELECT 'roles', COUNT(*) FROM livegen.roles
 UNION ALL
-SELECT 'user_registration', COUNT(*) FROM livegen.user_registration;
+SELECT 'user_registration', COUNT(*) FROM livegen.user_registration
+ORDER BY table_name;

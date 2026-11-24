@@ -1,0 +1,21 @@
+name: LIVEGEN_DNYA_PROD
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy_livegen_client_reusable.yml
+    with:
+      client_id: dnya
+      hostname: dnya.livegentechnologies.com
+      deploy_path: /var/www/livegen_dnya_prod
+      db_name: livegen_dnya_prod
+      env_file: /etc/livegen/dnya.env
+      storage_path: /mnt/CloudStorage/DB_Files/dnya
+      environment_name: LIVEGEN_DNYA_PROD
+      start_port: "7301"
+    secrets: inherit
