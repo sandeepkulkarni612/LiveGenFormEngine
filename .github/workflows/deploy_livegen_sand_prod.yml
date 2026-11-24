@@ -16,6 +16,6 @@ jobs:
       db_name: livegen_sand_prod
       env_file: /etc/livegen/sand.env
       storage_path: /mnt/CloudStorage/DB_Files/sand
-      environment_name: LIVEGEN_SAND PROD
+      environment_name: LIVEGEN_SAND_PROD
       start_port: "7311"
     secrets: inherit
