@@ -32,8 +32,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: livegen-client-${{ inputs.client_id }}
+  group: livegen-client-deployments
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
@@ -53,7 +54,7 @@ jobs:
       ENV_FILE: ${{ inputs.env_file }}
       STORAGE_PATH: ${{ inputs.storage_path }}
       START_PORT: ${{ inputs.start_port }}
-      INSTANCE_COUNT: "4"
+      INSTANCE_COUNT: "2"
 
     steps:
       - name: Checkout Source
@@ -159,41 +160,227 @@ jobs:
             service="livegen-${CLIENT_ID}-${port}.service"
             sudo_with_password /usr/bin/systemctl enable "$service"
             sudo_with_password /usr/bin/systemctl restart "$service"
-            systemctl is-active "$service"
+            healthy=false
+            for ((attempt = 0; attempt < 30; attempt++)); do
+              if systemctl is-active --quiet "$service" &&
+                 /usr/bin/curl --noproxy '*' --fail --silent --show-error \
+                   --connect-timeout 2 --max-time 3 \
+                   -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$port/health" |
+                   /usr/bin/grep -Eq '"[Ss]tatus"[[:space:]]*:[[:space:]]*"Healthy"'; then
+                healthy=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$healthy" != true ]; then
+              echo "Client API $service did not become healthy on port $port."
+              exit 1
+            fi
           done
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Validate and Reload Nginx
         run: |
+          set -o pipefail
           if [ -z "$SUDO_PASSWORD" ]; then
             echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          if ! [[ "$CLIENT_ID" =~ ^[a-z0-9]+$ && "$START_PORT" =~ ^[0-9]{4,5}$ ]]; then
+            echo "Invalid client ID or starting port."
             exit 1
           fi
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
+          extract_https_server() {
+            /usr/bin/awk -v hostname="$HOSTNAME" '
+              /^    server[[:space:]]*\{[[:space:]]*$/ {
+                in_server = 1
+                block = $0 ORS
+                matches_host = 0
+                listens_https = 0
+                next
+              }
+              in_server {
+                block = block $0 ORS
+                if (index($0, "server_name " hostname ";")) matches_host = 1
+                if ($0 ~ /^[[:space:]]*listen[[:space:]]+443([[:space:];]|$)/) listens_https = 1
+                if ($0 ~ /^    \}[[:space:]]*$/) {
+                  if (matches_host && listens_https) {
+                    found++
+                    printf "%s", block
+                  }
+                  in_server = 0
+                }
+              }
+              END { if (found != 1 || in_server) exit 2 }
+            ' "$1"
+          }
           nginx_config=/etc/nginx/nginx.conf
-          if ! sudo_with_password /usr/bin/grep -Fq \
-            "server_name $HOSTNAME;" "$nginx_config"; then
-            echo "Nginx server block for $HOSTNAME is missing."
-            exit 1
-          fi
-          if ! sudo_with_password /usr/bin/grep -Fq \
-            "root $DEPLOY_PATH/wwwroot;" "$nginx_config"; then
-            echo "Nginx root for client $CLIENT_ID is incorrect."
-            exit 1
-          fi
-          for ((index = 0; index < INSTANCE_COUNT; index++)); do
-            port=$((START_PORT + index))
-            if ! sudo_with_password /usr/bin/grep -Fq \
-              "server 127.0.0.1:$port" "$nginx_config"; then
-              echo "Nginx upstream for client $CLIENT_ID is missing port $port."
+          candidate=''
+          backup=''
+          source_file=''
+          input_file=''
+          upstream_file=''
+          server_file=''
+          inventory_file=''
+          restore_required=false
+          cleanup() {
+            for file in "$source_file" "$input_file" "$upstream_file" "$server_file" "$inventory_file"; do
+              if [ -n "$file" ]; then
+                /usr/bin/rm -f -- "$file"
+              fi
+            done
+            if [ -n "$candidate" ]; then
+              sudo_with_password /usr/bin/rm -f -- "$candidate"
+            fi
+            if [ -n "$backup" ]; then
+              if [ "$restore_required" = true ]; then
+                echo "Previous Nginx configuration retained at $backup for manual recovery."
+              else
+                sudo_with_password /usr/bin/rm -f -- "$backup"
+              fi
+            fi
+          }
+          trap cleanup EXIT
+          candidate=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-candidate.XXXXXX")
+          backup=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-backup.XXXXXX")
+          source_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx.XXXXXX")
+          input_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-input.XXXXXX")
+          sudo_with_password /usr/bin/cat "$nginx_config" > "$input_file"
+          inventory_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-inventory.XXXXXX")
+          sudo_with_password /usr/sbin/nginx -T > "$inventory_file"
+          if /usr/bin/grep -Fq "server_name $HOSTNAME;" "$input_file"; then
+            local_host_count=$(/usr/bin/awk -v hostname="$HOSTNAME" 'index($0, hostname) { count++ } END { print count+0 }' "$input_file")
+            all_host_count=$(/usr/bin/awk -v hostname="$HOSTNAME" 'index($0, hostname) { count++ } END { print count+0 }' "$inventory_file")
+            if [ "$local_host_count" -ne "$all_host_count" ] || [ "$local_host_count" -gt 2 ]; then
+              echo "Client $CLIENT_ID has ambiguous Nginx hostname configuration."
               exit 1
             fi
+            server_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-server.XXXXXX")
+            if ! extract_https_server "$input_file" > "$server_file" ||
+               ! /usr/bin/grep -Fq "root $DEPLOY_PATH/wwwroot;" "$server_file" ||
+               ! /usr/bin/grep -Fq "proxy_pass http://livegen_${CLIENT_ID}_api;" "$server_file"; then
+              echo "Nginx HTTPS server block for client $CLIENT_ID is missing, ambiguous, or incorrect."
+              exit 1
+            fi
+          else
+            if /usr/bin/grep -Fq "$HOSTNAME" "$inventory_file" ||
+               /usr/bin/grep -Fq "upstream livegen_${CLIENT_ID}_api" "$inventory_file"; then
+              echo "Client $CLIENT_ID already has Nginx configuration outside the expected server block."
+              exit 1
+            fi
+            upstream_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-upstream.XXXXXX")
+            server_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-server.XXXXXX")
+            reference_config="$GITHUB_WORKSPACE/nginx.conf"
+            if ! /usr/bin/awk -v upstream="livegen_${CLIENT_ID}_api" '
+              $0 ~ "^    upstream " upstream "[[:space:]]*\\{[[:space:]]*$" {
+                found++
+                in_upstream = 1
+              }
+              in_upstream { print }
+              in_upstream && /^    \}[[:space:]]*$/ { in_upstream = 0 }
+              END { if (found != 1 || in_upstream) exit 2 }
+            ' "$reference_config" > "$upstream_file"; then
+              echo "The repository Nginx configuration has no unique upstream for client $CLIENT_ID."
+              exit 1
+            fi
+            if ! extract_https_server "$reference_config" > "$server_file" ||
+               ! /usr/bin/grep -Fq "root $DEPLOY_PATH/wwwroot;" "$server_file" ||
+               ! /usr/bin/grep -Fq "proxy_pass http://livegen_${CLIENT_ID}_api;" "$server_file"; then
+              echo "The repository Nginx server block for client $CLIENT_ID is missing or incorrect."
+              exit 1
+            fi
+            if ! /usr/bin/awk -v upstream_file="$upstream_file" -v server_file="$server_file" -v hostname="$HOSTNAME" '
+              /^http[[:space:]]*\{[[:space:]]*$/ { http_count++; in_http = 1 }
+              in_http && /^\}[[:space:]]*$/ {
+                while ((getline line < upstream_file) > 0) print line
+                close(upstream_file)
+                print "    server {"
+                print "        listen 80;"
+                print "        listen [::]:80;"
+                print "        server_name " hostname ";"
+                print "        return 301 https://$host$request_uri;"
+                print "    }"
+                while ((getline line < server_file) > 0) print line
+                close(server_file)
+                inserted++
+                in_http = 0
+              }
+              { print }
+              END { if (http_count != 1 || inserted != 1 || in_http) exit 2 }
+            ' "$input_file" > "$source_file"; then
+              echo "Could not safely add the client routes to the server Nginx configuration."
+              exit 1
+            fi
+            /usr/bin/cp -- "$source_file" "$input_file"
+          fi
+          if ! /usr/bin/cat "$input_file" |
+            /usr/bin/awk -v upstream="livegen_${CLIENT_ID}_api" -v start="$START_PORT" -v count="$INSTANCE_COUNT" '
+              $0 ~ "^[[:space:]]*upstream[[:space:]]+" upstream "[[:space:]]*\\{[[:space:]]*$" {
+                found++
+                if (found > 1) exit 2
+                in_upstream = 1
+                print
+                for (i = 0; i < count; i++)
+                  printf "        server 127.0.0.1:%d max_fails=3 fail_timeout=30s;\n", start + i
+                next
+              }
+              in_upstream && /^[[:space:]]*server[[:space:]]+/ { next }
+              in_upstream && /^[[:space:]]*\}/ { in_upstream = 0 }
+              { print }
+              END { if (found != 1 || in_upstream) exit 2 }
+            ' > "$source_file"; then
+            echo "Could not safely update the Nginx upstream for client $CLIENT_ID."
+            exit 1
+          fi
+          sudo_with_password /usr/bin/cp -- "$source_file" "$candidate"
+          sudo_with_password /usr/bin/chmod --reference="$nginx_config" "$candidate"
+          sudo_with_password /usr/bin/chown --reference="$nginx_config" "$candidate"
+          sudo_with_password /usr/sbin/nginx -t -c "$candidate"
+          sudo_with_password /usr/bin/cp -p -- "$nginx_config" "$backup"
+          sudo_with_password /usr/bin/mv -f -- "$candidate" "$nginx_config"
+          candidate=''
+          restore_required=true
+
+          rollback_nginx() {
+            echo "Restoring the previous Nginx configuration."
+            sudo_with_password /usr/bin/mv -f -- "$backup" "$nginx_config"
+            backup=''
+            restore_required=false
+            sudo_with_password /usr/sbin/nginx -t
+            sudo_with_password /usr/bin/systemctl reload nginx
+          }
+          if ! sudo_with_password /usr/sbin/nginx -t ||
+             ! sudo_with_password /usr/bin/systemctl reload nginx; then
+            rollback_nginx
+            exit 1
+          fi
+          routed=false
+          for ((attempt = 0; attempt < 10; attempt++)); do
+            if [ "$(/usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+              --connect-timeout 2 --max-time 3 --resolve "$HOSTNAME:443:127.0.0.1" \
+              "https://$HOSTNAME/api/status")" = 'App Started' ]; then
+              routed=true
+              break
+            fi
+            sleep 2
           done
-          sudo_with_password /usr/sbin/nginx -t
-          sudo_with_password /usr/bin/systemctl reload nginx
+          if [ "$routed" != true ]; then
+            echo "The client API did not respond through the updated Nginx upstream."
+            rollback_nginx
+            exit 1
+          fi
+          restore_required=false
+          for ((index = INSTANCE_COUNT; index < 4; index++)); do
+            port=$((START_PORT + index))
+            service="livegen-${CLIENT_ID}-${port}.service"
+            if sudo_with_password /usr/bin/test -f "/etc/systemd/system/$service"; then
+              sudo_with_password /usr/bin/systemctl disable --now "$service"
+            fi
+          done
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
