@@ -16,6 +16,6 @@ jobs:
       db_name: livegen_sneh_prod
       env_file: /etc/livegen/sneh.env
       storage_path: /mnt/CloudStorage/DB_Files/sneh
-      environment_name: LIVEGEN_SNEH_PROD
+      environment_name: LIVEGEN_SNEH PROD
       start_port: "7331"
     secrets: inherit
