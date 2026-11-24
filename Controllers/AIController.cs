@@ -1,9 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using LiveGenFormEngineServer.Repository;
+using LiveGenFormEngineServer.Repositories;
+using LiveGenFormEngineServer.Services;
+using LiveGenFormEngineServer.UtilityHelper;
 using System.Net.Http.Headers;
 using System.Text.RegularExpressions;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace LiveGenFormEngineServer.Controllers
 {
@@ -12,16 +17,22 @@ namespace LiveGenFormEngineServer.Controllers
     [Authorize]
     public class AIController : ControllerBase
     {
-        private readonly IConfiguration _config;
+        private readonly AppSettingUtilityService _appSettings;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly ILogger<AIController> _logger;
+        private readonly IDatabaseRepository _databaseRepository;
+        private readonly ISampleFormsRepository _sampleFormsRepository;
 
-        public AIController(IConfiguration config, IHttpClientFactory httpClientFactory,
-            ILogger<AIController> logger)
+        public AIController(AppSettingUtilityService appSettings, IHttpClientFactory httpClientFactory,
+            ILogger<AIController> logger,
+            IDatabaseRepository databaseRepository,
+            ISampleFormsRepository sampleFormsRepository)
         {
-            _config       = config;
+            _appSettings = appSettings;
             _httpClientFactory = httpClientFactory;
             _logger       = logger;
+            _databaseRepository = databaseRepository;
+            _sampleFormsRepository = sampleFormsRepository;
         }
 
         // GET /api/AI/ping - reports local model configuration without contacting the model.
@@ -29,82 +40,126 @@ namespace LiveGenFormEngineServer.Controllers
         [AllowAnonymous]
         public IActionResult Ping()
         {
-            var model = _config["LiveGenAI:Model"] ?? "qwen3-coder:30b";
+            var settings = _appSettings.GetLiveGenAISettings();
+            if (settings is null)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                {
+                    status = "not_configured",
+                    error = "LiveGenAI settings are missing from the database."
+                });
+            }
+
             return Ok(new
             {
                 status = "configured",
-                model,
+                model = settings.Model,
                 provider = "LiveGenAI"
             });
         }
 
         //    POST /api/AI/generate-form                                             
         [HttpPost("generate-form")]
-        public async Task<IActionResult> GenerateForm([FromBody] GenerateFormRequest request)
+        public async Task<IActionResult> GenerateForm(
+            [FromBody] GenerateFormRequest request,
+            CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(request.Description))
                 return BadRequest(new { error = "Description is required." });
 
-            const string controlTypeRef = @"
-Control Type Reference (use EXACTLY these values for the ""type"" field):
-| type          | HTML equivalent           | When to use                                              |
-|---------------|---------------------------|----------------------------------------------------------|
-| text          | input[type=text]          | General single-line text                                 |
-| email         | input[type=email]         | Email address                                            |
-| tel           | input[type=tel]           | Phone/mobile - ALWAYS use tel, NEVER ""phone""           |
-| number        | input[type=number]        | Numeric values                                           |
-| password      | input[type=password]      | Password or secret input                                 |
-| url           | input[type=url]           | Website or link fields                                   |
-| date          | input[type=date]          | Date picker                                              |
-| time          | input[type=time]          | Time picker                                              |
-| datetime      | input[type=datetime-local]| Date + time combined                                     |
-| textarea      | textarea                  | Multi-line text                                          |
-| select        | select (single)           | Single-choice dropdown - NEVER use ""dropdown""          |
-| multiselect   | select[multiple]          | Multiple-choice dropdown                                 |
-| radio         | input[type=radio]         | Single choice from a small list (6 options)             |
-| checkbox      | input[type=checkbox]      | Boolean yes/no or multi-check group                      |
-| toggle        | custom toggle switch      | Boolean on/off setting                                   |
-| range         | input[type=range]         | Numeric slider                                           |
-| file          | input[type=file]          | File / document / image upload                           |
-| hidden        | input[type=hidden]        | Hidden system values not shown to the user               |
-| section       | grouped fieldset          | Logical sub-group of related fields INSIDE a section     |
-| repeater      | dynamic row list          | Repeatable group of fields (e.g. list of items)          |
-| gps           | geolocation capture       | GPS / map location capture                               |
-| signature     | signature pad             | Handwritten signature capture                            |
-| photowithcomment | file + comment metadata | Photo upload with associated comment                     |
-| documentwithexpiration | file + date metadata | Document upload with from/to date metadata               |
-| documentwithexpirationandremarknote | file + date + remark | Document upload with expiration and remark note          |
+            var controlRows = await _databaseRepository.GetAllFormControlsForValidationAsync();
+            var validationRows = await _databaseRepository.GetAllValidationPatternsAsync();
+            var sampleForms = await _sampleFormsRepository.GetAllAsync(cancellationToken);
 
-| currency      | numeric + calc fields     | Monetary input with derived pricing fields               |
+            var databaseControlReferences = controlRows
+                .Select(row => (
+                    Label: ReadDatabaseValue(row, "control_type"),
+                    Type: ReadDatabaseValue(row, "control_value")))
+                .Where(control =>
+                    !string.IsNullOrWhiteSpace(control.Label) &&
+                    !string.IsNullOrWhiteSpace(control.Type))
+                .Select(control => (Label: control.Label!, Type: control.Type!))
+                .DistinctBy(control => control.Type, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            var supportedControlTypes = databaseControlReferences
+                .Select(control => control.Type)
+                .ToArray();
+            var validationPatterns = validationRows
+                .Select(row => (
+                    Type: ReadDatabaseValue(row, "pattern_type"),
+                    Pattern: ReadDatabaseValue(row, "pattern")))
+                .Where(item => !string.IsNullOrWhiteSpace(item.Pattern))
+                .Select(item => (Type: item.Type ?? string.Empty, Pattern: item.Pattern!))
+                .ToArray();
+            var sampleSchemas = sampleForms.Select(form => form.SchemaJson).ToArray();
+            var sampleContainerTypes = AIFormSchemaValidator.GetSampleContainerTypes(sampleSchemas);
+            var containerControls = databaseControlReferences
+                .Where(control =>
+                    IsDatabaseContainerControl(control.Label) &&
+                    sampleContainerTypes.Contains(control.Type))
+                .ToArray();
+            var requiredContainerTypes = containerControls
+                .Where(control => IsRequestedContainer(control.Label, request.Description))
+                .Select(control => control.Type)
+                .ToArray();
+            var sectionContainerType = containerControls
+                .FirstOrDefault(control =>
+                    Regex.Matches(control.Label, "[A-Za-z]+")
+                        .Any(term => string.Equals(term.Value, "section", StringComparison.OrdinalIgnoreCase)))
+                .Type;
 
-| tags          | chips/tag entry           | Add one or more free-form tags                           |
+            var missingReferenceData = new List<string>();
+            if (supportedControlTypes.Length == 0)
+                missingReferenceData.Add("livegen.form_controls");
+            if (validationPatterns.Length == 0)
+                missingReferenceData.Add("livegen.validation_patterns");
+            if (sampleSchemas.Length == 0)
+                missingReferenceData.Add("active livegen.sample_forms");
 
-| buttongroup   | grouped option buttons    | Single choice displayed as buttons                       |
-| cardselect    | card-style selector       | Select one option from visual cards                      |
+            if (missingReferenceData.Count > 0)
+            {
+                _logger.LogError(
+                    "AI form generation reference data is missing from {MissingReferences}. Loaded {ControlTypeCount} control types, {ValidationPatternCount} validation patterns, and {SampleFormCount} active sample forms.",
+                    missingReferenceData,
+                    supportedControlTypes.Length,
+                    validationPatterns.Length,
+                    sampleSchemas.Length);
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                {
+                    error = "Form generation reference data is unavailable.",
+                    details = missingReferenceData
+                });
+            }
 
-
-| statusbadge   | badge/status display      | Display status label with visual emphasis                |
-| matrix        | table/matrix input        | Grid-style row/column data capture                       |
-
-| voiceinput    | microphone capture        | Capture spoken text/input                                |
-| barcodescanner| barcode scanner input     | Scan barcode/QR into a field                             |
-| webcamphoto   | webcam capture            | Take photo directly from device camera                   |
-| imageannotation | drawable image canvas   | Mark up or annotate an image                             |
-";
-/*
-    | progressbar   | progress indicator        | Visual progress display                                  |
-    | qrcodedisplay | QR output block           | Render QR code from field value                          |
-    | heading       | static heading text       | Section title or display-only heading                    |
-    | colorpicker   | input[type=color]         | Pick a color value                                       |
-    | otp           | segmented numeric input   | One-time passcode entry                                  |
-| duration      | hh:mm:ss input            | Duration capture (hours/minutes/seconds)                 |
-| daterange     | from/to date inputs       | Capture start and end dates                              |
-| rating        | star rating widget        | Collect rating score                                     |
-| autocomplete  | searchable input/select   | Search and select from suggestions                       |
-| cascadeselect | dependent dropdowns       | Hierarchical parent/child option selection               |
-| formula       | computed expression field | Calculated value from other fields                       |
-| counter       | auto-increment display    | Auto-generated serial/counter value                      |
-*/
+            var controlTypeRef =
+                "Supported control labels and exact type values from livegen.form_controls: " +
+                JsonSerializer.Serialize(databaseControlReferences.Select(control => new
+                {
+                    control.Label,
+                    type = control.Type
+                }));
+            var validationPatternRef =
+                "Available validation patterns from livegen.validation_patterns (use exact pattern values; " +
+                "leave regexPattern empty when no pattern applies; do not use the Custom selector placeholder): " +
+                JsonSerializer.Serialize(validationPatterns.Select(item => new
+                {
+                    patternType = item.Type,
+                    pattern = item.Pattern
+                }));
+            var sampleStructureRef = AIFormSchemaValidator.DescribeSampleStructure(
+                sampleSchemas,
+                containerControls.Select(control => control.Type));
+            var containerControlRef = string.Join(
+                Environment.NewLine,
+                new[]
+                {
+                    "Nested controls available from the database:",
+                    string.Join(
+                        Environment.NewLine,
+                        containerControls.Select(control =>
+                            $"- Use type \"{control.Type}\" ({control.Label}) with a nested \"fields\" array when that group/list is requested.")),
+                    "- Do not flatten a requested group or repeated list into ordinary fields."
+                });
 
             string systemPrompt;
             string userMessage;
@@ -121,10 +176,13 @@ Your task: Apply ONLY the requested changes. Follow these rules strictly:
 2. ADD new fields to the most relevant existing section. If none fits, append a new section.
 3. REMOVE only explicitly named fields.
 4. RENAME or EDIT only the targeted field properties.
-5. Every new field must have: id (unique string), type, name (camelCase), label, placeholder, isRequired, isEnable, isVisible, fieldLock, regexPattern, controlCss, errorMessage, optionItems.
-6. For optionItems use: {{ ""label"": ""..."", ""value"": ""..."" }}
+5. Give every new field a unique name and include properties observed in the sample form structures.
+6. Match optionItems object properties to those in the database sample forms.
 
 {controlTypeRef}
+{validationPatternRef}
+{sampleStructureRef}
+{containerControlRef}
 
 Return ONLY the complete modified schema as valid JSON - no markdown, no explanation.
 The output must contain ALL sections and ALL fields (preserved + modified + new).
@@ -140,108 +198,172 @@ Given a plain-English description, generate a JSON form schema.
 
 Return ONLY valid JSON - no markdown fences, no explanation.
 
-Schema shape (sections can contain nested sub-sections using type ""section""):
+Use this top-level schema shape, matching the database sample forms:
 {{
   ""formTitle"": ""<string>"",
-  ""sections"": [
+  ""fields"": [
     {{
-      ""id"": ""<unique-string>"",
-      ""type"": ""section"",
-      ""label"": ""<Top-Level Section Label>"",
-      ""fields"": [
-        {{
-          ""id"": ""<unique-string>"",
-          ""type"": ""<see Control Type Reference>"",
-          ""name"": ""<camelCaseFieldName>"",
-          ""label"": ""<Human Readable Label>"",
-          ""placeholder"": ""<optional>"",
-          ""isRequired"": true,
-          ""isEnable"": true,
-          ""isVisible"": true,
-          ""fieldLock"": false,
-          ""dataType"": ""varchar"",
-          ""regexPattern"": """",
-          ""controlCss"": ""form-control"",
-          ""errorMessage"": ""<fieldLabel> is required"",
-          ""optionItems"": []
-        }},
-        {{
-          ""id"": ""<unique-string>"",
-          ""type"": ""section"",
-          ""name"": ""<camelCaseSubSectionName>"",
-          ""label"": ""<Sub-Section Label>"",
-          ""dataType"": ""jsonb"",
-          ""isEnable"": true,
-          ""isVisible"": true,
-          ""fieldLock"": false,
-          ""isRequired"": false,
-          ""controlCss"": ""form-control"",
-          ""errorMessage"": """",
-          ""fields"": [
-            {{
-              ""id"": ""<unique-string>"",
-              ""type"": ""<control-type>"",
-              ""name"": ""<camelCaseFieldName>"",
-              ""label"": ""<Human Readable Label>"",
-              ""placeholder"": ""<optional>"",
-              ""isRequired"": true,
-              ""isEnable"": true,
-              ""isVisible"": true,
-              ""fieldLock"": false,
-              ""dataType"": ""varchar"",
-              ""regexPattern"": """",
-              ""controlCss"": ""form-control"",
-              ""errorMessage"": ""<fieldLabel> is required"",
-              ""optionItems"": []
-            }}
-          ]
-        }}
-      ]
+      ""type"": ""<database control value>"",
+      ""name"": ""<camelCase field name>"",
+      ""label"": ""<human-readable label>"",
+      ""regexPattern"": """"
     }}
   ]
 }}
 
 {controlTypeRef}
+{validationPatternRef}
+{sampleStructureRef}
+{containerControlRef}
 
 CRITICAL RULES:
-- NEVER use ""phone"" - use ""tel"".
-- NEVER use ""dropdown"" - use ""select"".
-- NEVER use ""photowithdocexpiration"" - use ""documentwithexpiration"".
-- For optionItems: {{ ""text"": ""..."", ""value"": ""..."" }}.
+- Use only control type and validation pattern values supplied from the database.
+- Match optionItems object properties to those in the database sample forms.
 - Use meaningful camelCase field names (e.g. customerName, invoiceDate).
-- Group related fields into top-level sections.
-- When a section has sub-topics (e.g. Equipment  Maintenance Schedule, Usage Statistics), create NESTED sub-sections of type ""section"" inside that section's fields array. Nest as deeply as the description implies.
-- Use type ""repeater"" for lists of repeated items (e.g. repair history entries, line items).
-- Use type ""gps"" for GPS/location capture fields.
-- Use type ""signature"" for signature fields.
-- Every section and sub-section field must include: id, type, name, label, dataType (""jsonb"" for sections, appropriate type for fields), isEnable, isVisible, fieldLock, isRequired, controlCss, errorMessage, fields.
+- Follow the nested fields structure shown by the database sample forms.
+- Include regexPattern as an empty string when no database pattern applies.
 - Return ONLY the JSON object, nothing else.
 ";
                 userMessage = $"Create a form for: {request.Description}";
             }
 
-            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage, maxTokens: 4096);
-            if (error != null) return StatusCode(502, new { error });
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var (content, error) = await CallLiveGenAI(systemPrompt, userMessage);
+                if (error != null)
+                    return StatusCode(502, new { error });
 
-            // Strip markdown fences the model sometimes wraps around JSON
-            var json = content!.Trim();
-            if (json.StartsWith("```"))
-            {
-                var start = json.IndexOf('\n') + 1;
-                var end   = json.LastIndexOf("```");
-                if (end > start) json = json[start..end].Trim();
+                var json = StripJsonCodeFence(content!);
+                JsonObject? generatedSchema;
+                try
+                {
+                    generatedSchema = AIFormSchemaRepair.ParseObject(json);
+                }
+                catch (JsonException exception)
+                {
+                    _logger.LogWarning(exception, "LiveGenAI returned invalid JSON for generate-form.");
+                    if (attempt == 0)
+                    {
+                        systemPrompt += "\nThe previous attempt was not valid JSON. Regenerate the complete schema as one valid JSON object, with no markdown or explanation.";
+                        continue;
+                    }
+
+                    return StatusCode(502, new
+                    {
+                        error = "AI returned invalid JSON after retrying. Please try again."
+                    });
+                }
+
+                if (generatedSchema is null)
+                {
+                    const string rootError = "The generated JSON must be a form schema object.";
+                    if (attempt == 0)
+                    {
+                        systemPrompt += $"\nThe previous response failed: {rootError} Regenerate a complete JSON object.";
+                        continue;
+                    }
+
+                    return StatusCode(502, new { error = rootError });
+                }
+
+                var repairs = AIFormSchemaRepair.NormalizeControlTypes(
+                    generatedSchema,
+                    databaseControlReferences);
+                if (!string.IsNullOrWhiteSpace(sectionContainerType) &&
+                    requiredContainerTypes.Contains(sectionContainerType, StringComparer.OrdinalIgnoreCase) &&
+                    AIFormSchemaRepair.AddRequestedSection(
+                        generatedSchema,
+                        sectionContainerType,
+                        sampleSchemas))
+                {
+                    repairs = repairs.Append(
+                        $"Added a requested '{sectionContainerType}' section using the database sample structure.").ToArray();
+                }
+
+                if (repairs.Count > 0)
+                    _logger.LogInformation("AI form schema helper applied repairs: {Repairs}", repairs);
+
+                using (var document = JsonDocument.Parse(generatedSchema.ToJsonString()))
+                {
+                    var validationErrors = AIFormSchemaValidator.Validate(
+                        document.RootElement,
+                        supportedControlTypes,
+                        validationPatterns,
+                        sampleSchemas,
+                        requiredContainerTypes);
+                    if (validationErrors.Count == 0)
+                        return Ok(document.RootElement.Clone());
+
+                    _logger.LogWarning(
+                        "AI generated a form schema that failed database reference validation: {Errors}",
+                        validationErrors);
+                    if (attempt == 0)
+                    {
+                        systemPrompt +=
+                            "\nThe previous attempt failed these schema checks: " +
+                            string.Join("; ", validationErrors) +
+                            ". Regenerate the complete schema, correct every listed issue, and preserve the requested groups and repeated lists.";
+                        continue;
+                    }
+
+                    return StatusCode(502, new
+                    {
+                        error = "AI could not create a compatible form schema. See details and update the prompt.",
+                        details = validationErrors
+                    });
+                }
             }
 
-            try
+            return StatusCode(502, new { error = "AI could not generate a compatible form schema." });
+        }
+
+        private static string StripJsonCodeFence(string content)
+        {
+            var json = content.Trim();
+            if (!json.StartsWith("```", StringComparison.Ordinal))
+                return json;
+
+            var start = json.IndexOf('\n') + 1;
+            var end = json.LastIndexOf("```", StringComparison.Ordinal);
+            return end > start ? json[start..end].Trim() : json;
+        }
+
+        private static bool IsRequestedContainer(string controlLabel, string description)
+        {
+            return Regex.Matches(controlLabel, "[A-Za-z]{4,}")
+                .Select(match => match.Value)
+                .Any(term => description.Contains(term, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool IsDatabaseContainerControl(string controlLabel)
+        {
+            return Regex.Matches(controlLabel, "[A-Za-z]+")
+                .Select(match => match.Value)
+                .Any(term =>
+                    string.Equals(term, "section", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(term, "repeater", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string? ReadDatabaseValue(Dictionary<string, object> row, string key)
+        {
+            var normalizedKey = NormalizeDatabaseColumnName(key);
+            foreach (var entry in row)
             {
-                using var doc = JsonDocument.Parse(json);
-                return Ok(doc.RootElement.Clone());
+                if (string.Equals(
+                    NormalizeDatabaseColumnName(entry.Key),
+                    normalizedKey,
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    return entry.Value?.ToString();
+                }
             }
-            catch
-            {
-                _logger.LogWarning("OpenAI returned non-JSON for generate-form: {raw}", content);
-                return StatusCode(502, new { error = "AI returned invalid JSON.", raw = content });
-            }
+
+            return null;
+        }
+
+        private static string NormalizeDatabaseColumnName(string name)
+        {
+            return string.Concat(name.Where(char.IsLetterOrDigit));
         }
 
         //    POST /api/AI/suggest-values                                            
@@ -454,7 +576,7 @@ Max words: {maxWords}
 Output format: {format}
 ";
 
-            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage, maxTokens: 4096);
+            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage);
             if (error != null) return StatusCode(502, new { error });
 
             var json = content!.Trim();
@@ -548,7 +670,7 @@ Output format: {format}
 Current document content:
 {request.Content}";
 
-            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage, maxTokens: 4096);
+            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage);
             if (error != null) return StatusCode(502, new { error });
 
             var json = content!.Trim();
@@ -597,27 +719,40 @@ Current document content:
             }
         }
 
-        private Task<(string? content, string? error)> CallLiveGenAI(string systemPrompt, string userMessage, int maxTokens = 2048)
+        private Task<(string? content, string? error)> CallLiveGenAI(string systemPrompt, string userMessage)
             => CallLiveGenAIWithHistory(systemPrompt,
-               new List<object> { new { role = "user", content = userMessage } }, maxTokens);
+               new List<object> { new { role = "user", content = userMessage } });
 
         private async Task<(string? content, string? error)> CallLiveGenAIWithHistory(
-            string systemPrompt, List<object> messages, int maxTokens = 2048)
+            string systemPrompt, List<object> messages)
         {
-            var model = _config["LiveGenAI:Model"] ?? "qwen3-coder:30b";
-            var baseUrl = (_config["LiveGenAI:BaseUrl"] ?? "http://127.0.0.1:11434/v1").TrimEnd('/');
-            var apiKey = _config["LiveGenAI:ApiKey"];
+            var settings = _appSettings.GetLiveGenAISettings();
+            if (settings is null)
+            {
+                _logger.LogError("LiveGenAI settings are missing from the database.");
+                return (null, "LiveGenAI is not configured in the database.");
+            }
+
+            var model = settings.Model;
+            var baseUrl = settings.BaseUrl.TrimEnd('/');
+            var apiKey = settings.ApiKey;
             if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint)
                 || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
             {
-                _logger.LogError("LiveGenAI:BaseUrl must be an absolute HTTP or HTTPS URL.");
+                _logger.LogError("The LiveGenAI database BaseUrl must be an absolute HTTP or HTTPS URL.");
                 return (null, "The LiveGenAI server URL is not configured correctly.");
             }
 
             var allMessages = new List<object> { new { role = "system", content = systemPrompt } };
             allMessages.AddRange(messages);
 
-            var payload     = new { model, messages = allMessages, temperature = 0.3, max_tokens = maxTokens };
+            var payload = new
+            {
+                model,
+                messages = allMessages,
+                temperature = settings.Temperature,
+                max_tokens = settings.MaxTokens
+            };
             var httpContent = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
             using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"{baseUrl}/chat/completions")
             {
