@@ -2,17 +2,6 @@ name: LIVEGEN_DEMO_PROD
 
 on:
   workflow_dispatch:
-    inputs:
-      instance_count:
-        description: Number of production API instances to run
-        required: true
-        type: number
-        default: 4
-      start_port:
-        description: First production API port (7257-7267)
-        required: true
-        type: number
-        default: 7257
 
 permissions:
   contents: read
@@ -34,8 +23,7 @@ jobs:
 
     env:
       DEPLOY_PATH: /var/www/livegen_demo_prod
-      INSTANCE_COUNT: ${{ inputs.instance_count }}
-      START_PORT: ${{ inputs.start_port }}
+      API_SERVICES: "livegen7257.service livegen7252.service livegen7254.service livegen7256.service"
       ENV_FILE: /etc/livegen/prod.env
 
     steps:
@@ -77,6 +65,8 @@ jobs:
         run: |
           test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
           test -f "$RUNNER_TEMP/livegen-prd-publish/appsettings.json"
+          test -f "$RUNNER_TEMP/livegen-prd-publish/wwwroot/index.html"
+          /usr/bin/grep -q '<app-root' "$RUNNER_TEMP/livegen-prd-publish/wwwroot/index.html"
 
       - name: Deploy Production
         run: |
@@ -94,6 +84,7 @@ jobs:
             "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
             -C "$DEPLOY_PATH"
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
+          test -f "$DEPLOY_PATH/wwwroot/index.html"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -110,34 +101,14 @@ jobs:
             echo "Required environment file not found: $ENV_FILE"
             exit 1
           fi
-          if ! [[ "$INSTANCE_COUNT" =~ ^[0-9]{1,2}$ && "$START_PORT" =~ ^[0-9]{4}$ ]]; then
-            echo "Instance count or start port must be numeric."
-            exit 1
-          fi
-          instance_count=$((10#$INSTANCE_COUNT))
-          start_port=$((10#$START_PORT))
-          last_port=$((start_port + instance_count - 1))
-          if (( instance_count < 1 || instance_count > 11 || start_port < 7257 || last_port > 7267 )); then
-            echo "Production API ports must remain within 7257-7267, with 1-11 instances."
-            exit 1
-          fi
-          for ((index = 0; index < instance_count; index++)); do
-            port=$((start_port + index))
-            service="livegen${port}.service"
-            if ! sudo_with_password /usr/bin/test -f "/etc/systemd/system/$service"; then
-              echo "Required API service does not exist: $service"
-              echo "Run create_livegen_server_instance.sh with the same count and start port first."
-              exit 1
-            fi
+          for service in $API_SERVICES; do
             drop_in="/etc/systemd/system/$service.d/livegen-environment.conf"
             printf '[Service]\nEnvironmentFile=%s\n' "$ENV_FILE" > "$RUNNER_TEMP/livegen-environment.conf"
             sudo_with_password /usr/bin/install -D -m 0644 \
               "$RUNNER_TEMP/livegen-environment.conf" "$drop_in"
           done
           sudo_with_password /usr/bin/systemctl daemon-reload
-          for ((index = 0; index < instance_count; index++)); do
-            port=$((start_port + index))
-            service="livegen${port}.service"
+          for service in $API_SERVICES; do
             sudo_with_password /usr/bin/systemctl restart "$service"
             systemctl is-active "$service"
           done
@@ -155,5 +126,5 @@ jobs:
         run: |
           echo "Production deployment completed."
           echo "Deployment path: $DEPLOY_PATH"
-          echo "API instances: $INSTANCE_COUNT starting at port $START_PORT"
+          echo "API services: $API_SERVICES"
           echo "Commit: $GITHUB_SHA"
