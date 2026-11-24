@@ -1,0 +1,21 @@
+name: LIVEGEN_VASU_PROD
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy_livegen_client_reusable.yml
+    with:
+      client_id: vasu
+      hostname: vasu.livegentechnologies.com
+      deploy_path: /var/www/livegen_vasu_prod
+      db_name: livegen_vasu_prod
+      env_file: /etc/livegen/vasu.env
+      storage_path: /mnt/CloudStorage/DB_Files/vasu
+      environment_name: LIVEGEN_VASU_PROD
+      start_port: "7341"
+    secrets: inherit
