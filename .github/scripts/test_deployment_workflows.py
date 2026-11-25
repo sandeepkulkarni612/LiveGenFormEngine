@@ -121,6 +121,51 @@ class FrontendActivationTests(unittest.TestCase):
         self.assertFalse(backup.exists())
         self.assertFalse(state.exists())
 
+    def test_existing_client_nginx_can_be_safely_updated(self):
+        source = os.environ.get("TEST_LIVE_NGINX_CONFIG")
+        initial = Path(source).read_text() if source else (ROOT / "nginx.conf").read_text()
+        inventory = os.environ.get("TEST_LIVE_NGINX_INVENTORY")
+        script = without_sudo(step_script(
+            "deploy_livegen_client_reusable.yml", "Validate and Reload Nginx"
+        ))
+        script = script.replace("nginx_config=/etc/nginx/nginx.conf", 'nginx_config="$TEST_CONFIG"')
+        script = script.replace("/usr/sbin/nginx", "mock_nginx")
+        script = script.replace("/usr/bin/systemctl", "mock_systemctl")
+        script = script.replace("/usr/bin/curl", "mock_curl")
+        script = script.replace("/usr/bin/chmod", "mock_true")
+        script = script.replace("/usr/bin/chown", "mock_true")
+        script = script.replace('"/etc/systemd/system/$service"', '"$TEST_UNIT_DIR/$service"')
+        script = """mock_nginx() {
+  if [ "$1" = -T ]; then cat "$TEST_INVENTORY"; fi
+}
+mock_systemctl() { return 0; }
+mock_curl() { printf 'App Started'; }
+mock_true() { return 0; }
+""" + script
+        for client, port in (("dnya", 7301), ("sand", 7311), ("sart", 7321),
+                             ("sneh", 7331), ("vasu", 7341), ("shri", 7351)):
+            with self.subTest(client=client):
+                config = self.root / f"{client}-nginx.conf"
+                config.write_text(initial)
+                env = dict(
+                    self.env, CLIENT_ID=client, HOSTNAME=f"{client}.livegentechnologies.com",
+                    DEPLOY_PATH=f"/var/www/livegen_{client}_prod", START_PORT=str(port),
+                    INSTANCE_COUNT="2", GITHUB_WORKSPACE=str(ROOT), TEST_CONFIG=str(config),
+                    TEST_INVENTORY=inventory or str(config), TEST_UNIT_DIR=str(self.root / "units"),
+                )
+                result = subprocess.run(
+                    ["bash", "-e", "-o", "pipefail", "-c", script],
+                    env=env, text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                state = self.root / f"livegen-client-nginx-{client}-123-1.state"
+                backup = Path(state.read_text().strip())
+                self.assertEqual(backup.read_text(), initial)
+                upstream = config.read_text().split(f"upstream livegen_{client}_api {{", 1)[1].split("}", 1)[0]
+                self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
+                self.assertIn(f"127.0.0.1:{port}", upstream)
+                self.assertIn(f"127.0.0.1:{port + 1}", upstream)
+
     def run_production(self, config, response="good", bad_candidate="0"):
         script = without_sudo(step_script("deploy_livegen_demo_prod.yml", "Update Production Nginx Upstream"))
         script = script.replace("nginx_config=/etc/nginx/nginx.conf", 'nginx_config="$TEST_CONFIG"')
