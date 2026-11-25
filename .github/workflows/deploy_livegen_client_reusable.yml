@@ -79,11 +79,12 @@ jobs:
 
       - name: Publish API
         run: |
-          dotnet publish -c Release -p:SkipAngularBuild=true -o "$RUNNER_TEMP/livegen-${CLIENT_ID}-publish"
+          dotnet publish -c Release -p:SkipAngularBuild=true \
+            -o "$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
 
       - name: Verify Publish Output
         run: |
-          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-publish"
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           test -f "$publish_path/LiveGenFormEngineServer.dll"
           test -f "$publish_path/appsettings.json"
 
@@ -123,7 +124,7 @@ jobs:
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
-          if ! sudo_with_password /usr/bin/test -r "$ENV_FILE"; then
+          if ! sudo_with_password /usr/bin/test -f "$ENV_FILE"; then
             echo "Required client environment file is missing or unreadable: $ENV_FILE"
             exit 1
           fi
@@ -133,9 +134,17 @@ jobs:
             echo "Client environment file must define ConnectionStrings__DefaultConnection for the dedicated $DB_NAME database."
             exit 1
           fi
-          tar -czf "$RUNNER_TEMP/livegen-${CLIENT_ID}-deploy.tar.gz" \
-            -C "$RUNNER_TEMP/livegen-${CLIENT_ID}-publish" .
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          services=()
+          for ((index = 0; index < INSTANCE_COUNT; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
           sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH" "$STORAGE_PATH"
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            backup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+          tar -czf "$RUNNER_TEMP/livegen-${CLIENT_ID}-deploy.tar.gz" -C "$publish_path" .
           sudo_with_password /usr/bin/tar -xzf \
             "$RUNNER_TEMP/livegen-${CLIENT_ID}-deploy.tar.gz" \
             -C "$DEPLOY_PATH" --exclude=./wwwroot
@@ -212,19 +221,9 @@ jobs:
             if [ "$legacy_active" = true ] || [ "$legacy_enabled" = true ]; then
               sudo_with_password /usr/bin/systemctl disable --now "$legacy_service"
             fi
-            restore_legacy_service() {
-              sudo_with_password /usr/bin/systemctl disable --now "$service"
-              if [ "$legacy_enabled" = true ]; then
-                sudo_with_password /usr/bin/systemctl enable "$legacy_service"
-              fi
-              if [ "$legacy_active" = true ]; then
-                sudo_with_password /usr/bin/systemctl start "$legacy_service"
-              fi
-            }
             if ! sudo_with_password /usr/bin/systemctl enable "$service" ||
                ! sudo_with_password /usr/bin/systemctl restart "$service"; then
               echo "Failed to enable or restart $service."
-              restore_legacy_service
               exit 1
             fi
             healthy=false
@@ -241,7 +240,6 @@ jobs:
             done
             if [ "$healthy" != true ]; then
               echo "Client API $service did not become healthy on port $port."
-              restore_legacy_service
               exit 1
             fi
           done
@@ -485,6 +483,47 @@ jobs:
             fi
             exit 1
           fi
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Restore Client API on Failure
+        if: ${{ failure() || cancelled() }}
+        run: |
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if [ ! -e "$backup_path" ]; then
+            echo "No API backup was created."
+            exit 0
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          services=()
+          for ((index = 0; index < INSTANCE_COUNT; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            restore "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+          if sudo_with_password /usr/bin/test -f "$backup_path/ready"; then
+            sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+              cleanup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+          fi
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Remove Client API Backup
+        run: |
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          services=()
+          for ((index = 0; index < INSTANCE_COUNT; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            cleanup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
