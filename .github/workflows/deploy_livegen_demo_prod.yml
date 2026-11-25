@@ -7,8 +7,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: livegen-production
+  group: livegen-client-deployments
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
@@ -24,7 +25,7 @@ jobs:
     env:
       DEPLOY_PATH: /var/www/livegen_demo_prod
       FRONTEND_ROOT: /var/www/livegen_demo_prod/frontend/browser
-      API_SERVICES: "livegen7257.service livegen7252.service livegen7254.service livegen7256.service"
+      API_SERVICES: "livegen7257.service livegen7258.service"
       ENV_FILE: /etc/livegen/prod.env
 
     steps:

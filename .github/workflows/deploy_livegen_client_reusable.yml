@@ -151,20 +151,11 @@ jobs:
         working-directory: ClientApplicationV3
         run: |
           set -e
-          frontend_root="$DEPLOY_PATH/frontend"
+          frontend_root="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           npm run build -- --configuration production --output-path "$frontend_root"
           test -f "$frontend_root/browser/index.html"
           grep -q '<app-root' "$frontend_root/browser/index.html"
           chmod -R a+rX "$frontend_root"
-          # Nginx keeps its existing root ($DEPLOY_PATH/wwwroot), which now links to this client's own build.
-          if [ ! -L "$DEPLOY_PATH/wwwroot" ]; then
-            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/rm -rf "$DEPLOY_PATH/wwwroot"
-          fi
-          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/ln -sfn \
-            "$frontend_root/browser" "$DEPLOY_PATH/wwwroot"
-          test -f "$DEPLOY_PATH/wwwroot/index.html"
-        env:
-          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Configure and Restart Client APIs
         run: |
@@ -459,6 +450,41 @@ jobs:
               fi
             done
           done
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Activate Frontend
+        run: |
+          set -o pipefail
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          frontend_root="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/browser"
+          link="$DEPLOY_PATH/wwwroot"
+          temporary_link="$DEPLOY_PATH/.wwwroot-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          previous_target=''
+          if sudo_with_password /usr/bin/test -L "$link"; then
+            previous_target=$(sudo_with_password /usr/bin/readlink "$link")
+          elif sudo_with_password /usr/bin/test -e "$link"; then
+            echo "$link is not a symlink; refusing to replace it."
+            exit 1
+          fi
+          sudo_with_password /usr/bin/ln -s -- "$frontend_root" "$temporary_link"
+          sudo_with_password /usr/bin/mv -Tf -- "$temporary_link" "$link"
+          response_file="$RUNNER_TEMP/livegen-${CLIENT_ID}-frontend.html"
+          if ! /usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+            --connect-timeout 2 --max-time 3 --resolve "$HOSTNAME:443:127.0.0.1" \
+            "https://$HOSTNAME/index.html" > "$response_file" ||
+            ! /usr/bin/cmp -s "$frontend_root/index.html" "$response_file"; then
+            echo "Frontend verification failed; restoring the previous link."
+            if [ -n "$previous_target" ]; then
+              sudo_with_password /usr/bin/ln -s -- "$previous_target" "$temporary_link"
+              sudo_with_password /usr/bin/mv -Tf -- "$temporary_link" "$link"
+            else
+              sudo_with_password /usr/bin/rm -f -- "$link"
+            fi
+            exit 1
+          fi
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 

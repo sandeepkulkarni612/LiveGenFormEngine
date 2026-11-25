@@ -1,6 +1,6 @@
 export const environment = {
     production: true,
-    siteUrl: 'https://livegentechnologies.com',
+    siteUrl: window.location.origin,
     notificationWsPath: '/api/ws/notifications',
     notificationWsEnabled: false,
     notificationPollingMs: 30000,
