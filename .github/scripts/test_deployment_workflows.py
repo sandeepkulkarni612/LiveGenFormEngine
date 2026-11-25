@@ -159,6 +159,22 @@ mock_true() { return 0; }
         self.assertEqual(config.read_text(), initial)
         self.assertFalse((self.deploy / "frontend" / "current").exists())
 
+    def test_existing_server_config_can_be_safely_migrated(self):
+        source = os.environ.get("TEST_LIVE_NGINX_CONFIG")
+        if not source:
+            self.skipTest("Live Nginx configuration was not supplied.")
+        config = self.root / "nginx.conf"
+        initial = Path(source).read_text().replace(
+            "/var/www/livegen_demo_prod", str(self.deploy)
+        )
+        config.write_text(initial)
+        result = self.run_production(config)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        upstream = config.read_text().split("upstream livegen_prd_api {", 1)[1].split("}", 1)[0]
+        self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
+        self.assertIn("127.0.0.1:7257", upstream)
+        self.assertIn("127.0.0.1:7258", upstream)
+
 
 if __name__ == "__main__":
     unittest.main()
