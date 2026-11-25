@@ -335,10 +335,18 @@ jobs:
             exit 1
           fi
           response_file="$RUNNER_TEMP/livegen-prod-frontend.html"
-          if ! /usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
-            --connect-timeout 2 --max-time 3 --resolve "livegentechnologies.com:443:127.0.0.1" \
-            "https://livegentechnologies.com/index.html" > "$response_file" ||
-            ! /usr/bin/cmp -s "$FRONTEND_ROOT/index.html" "$response_file"; then
+          frontend_verified=false
+          for ((attempt = 0; attempt < 10; attempt++)); do
+            if /usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+              --connect-timeout 2 --max-time 3 --resolve "livegentechnologies.com:443:127.0.0.1" \
+              "https://livegentechnologies.com/index.html" > "$response_file" &&
+              /usr/bin/cmp -s "$FRONTEND_ROOT/index.html" "$response_file"; then
+              frontend_verified=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$frontend_verified" != true ]; then
             echo "Production frontend did not match the new release."
             exit 1
           fi

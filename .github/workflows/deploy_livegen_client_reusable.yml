@@ -492,10 +492,18 @@ jobs:
           temporary_created=false
           frontend_switched=true
           response_file="$RUNNER_TEMP/livegen-${CLIENT_ID}-frontend.html"
-          if ! /usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
-            --connect-timeout 2 --max-time 3 --resolve "$HOSTNAME:443:127.0.0.1" \
-            "https://$HOSTNAME/index.html" > "$response_file" ||
-            ! /usr/bin/cmp -s "$frontend_root/index.html" "$response_file"; then
+          frontend_verified=false
+          for ((attempt = 0; attempt < 10; attempt++)); do
+            if /usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+              --connect-timeout 2 --max-time 3 --resolve "$HOSTNAME:443:127.0.0.1" \
+              "https://$HOSTNAME/index.html" > "$response_file" &&
+              /usr/bin/cmp -s "$frontend_root/index.html" "$response_file"; then
+              frontend_verified=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$frontend_verified" != true ]; then
             echo "Frontend verification failed."
             exit 1
           fi
