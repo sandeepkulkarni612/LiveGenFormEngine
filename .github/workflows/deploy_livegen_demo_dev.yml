@@ -77,12 +77,12 @@ jobs:
           deploy_path="/var/www/livegen_demo_${ENV_SLUG}"
           env_file="/etc/livegen/${ENV_SLUG}.env"
           service="livegen${API_PORT}.service"
-          if ! sudo_with_password /usr/bin/test -r "$env_file"; then
-            echo "Required environment file is missing or unreadable: $env_file"
+          if ! sudo_with_password /usr/bin/test -f "$env_file"; then
+            echo "Required environment file is missing: $env_file"
             exit 1
           fi
           if ! sudo_with_password /usr/bin/grep -Eq '^[[:space:]]*ConnectionStrings__DefaultConnection=.+$' "$env_file"; then
-            echo "The environment file must set ConnectionStrings__DefaultConnection."
+            echo "Cannot read ConnectionStrings__DefaultConnection from $env_file, or it is not set."
             exit 1
           fi
           fragment=$(systemctl show --property=FragmentPath --value "$service")
