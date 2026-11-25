@@ -50,12 +50,20 @@ class FrontendActivationTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def run_client(self):
+    def run_client(self, transient=False):
         script = without_sudo(step_script("deploy_livegen_client_reusable.yml", "Activate Frontend"))
         script = script.replace("/usr/bin/curl", "mock_curl")
-        script = 'mock_curl() { cat "$MOCK_RESPONSE_FILE"; }\n' + script
+        script = """sleep() { :; }
+mock_curl() {
+  if [ "${MOCK_TRANSIENT:-0}" = 1 ] && [ ! -f "$RUNNER_TEMP/client-retry" ]; then
+    touch "$RUNNER_TEMP/client-retry"
+    printf 'stale response'
+  else cat "$MOCK_RESPONSE_FILE"; fi
+}
+""" + script
         return subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script],
-                              env=self.env, text=True, capture_output=True)
+                              env=dict(self.env, MOCK_TRANSIENT="1" if transient else "0"),
+                              text=True, capture_output=True)
 
     def test_client_switches_verified_release_and_preserves_old_release(self):
         link = self.deploy / "wwwroot"
@@ -72,6 +80,14 @@ class FrontendActivationTests(unittest.TestCase):
         result = self.run_client()
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(link.resolve(), self.old)
+
+    def test_client_retries_a_transient_stale_response(self):
+        link = self.deploy / "wwwroot"
+        link.symlink_to(self.old, target_is_directory=True)
+        result = self.run_client(transient=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / "client-retry").exists())
+        self.assertEqual(link.resolve(), self.release)
 
     def test_client_refuses_to_delete_an_existing_directory(self):
         directory = self.deploy / "wwwroot"
@@ -183,9 +199,13 @@ mock_systemctl() { return 0; }
 mock_curl() {
   for arg in "$@"; do case "$arg" in */api/status) printf 'App Started'; return;; esac; done
   if [ "$MOCK_RESPONSE" = good ]; then cat "$frontend_release/browser/index.html"
+  elif [ "$MOCK_RESPONSE" = transient ]; then
+    if [ -f "$RUNNER_TEMP/production-retry" ]; then cat "$frontend_release/browser/index.html"
+    else touch "$RUNNER_TEMP/production-retry"; printf 'stale response'; fi
   else printf 'wrong response'; fi
 }
 mock_true() { return 0; }
+sleep() { :; }
 """ + script
         env = dict(self.env, TEST_CONFIG=str(config), MOCK_RESPONSE=response,
                    MOCK_BAD_CANDIDATE=bad_candidate,
@@ -227,6 +247,14 @@ mock_true() { return 0; }
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(config.read_text(), initial)
         self.assertEqual(current.resolve(), self.old.parent)
+
+    def test_production_retries_a_transient_stale_response(self):
+        config = self.root / "nginx.conf"
+        config.write_text(self.production_config(self.deploy / "frontend" / "browser"))
+        result = self.run_production(config, response="transient")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / "production-retry").exists())
+        self.assertEqual((self.deploy / "frontend" / "current").resolve(), self.release.parent)
 
     def test_production_rejects_duplicate_upstream_without_changing_config(self):
         config = self.root / "nginx.conf"
