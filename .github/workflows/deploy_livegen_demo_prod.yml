@@ -128,6 +128,7 @@ jobs:
 
       - name: Restart Production APIs
         run: |
+          set -o pipefail
           if [ -z "$SUDO_PASSWORD" ]; then
             echo "Configure the RUNNER_SUDO_PASSWORD secret in the LIVEGEN_DEMO_PROD GitHub environment."
             exit 1
@@ -147,16 +148,110 @@ jobs:
           done
           sudo_with_password /usr/bin/systemctl daemon-reload
           for service in $API_SERVICES; do
+            port="${service#livegen}"
+            port="${port%.service}"
+            case "$port" in
+              7257|7258) ;;
+              *) echo "Unexpected production API service: $service"; exit 1 ;;
+            esac
             sudo_with_password /usr/bin/systemctl restart "$service"
-            systemctl is-active "$service"
+            healthy=false
+            for ((attempt = 0; attempt < 30; attempt++)); do
+              if systemctl is-active --quiet "$service" &&
+                 /usr/bin/curl --noproxy '*' --fail --silent --show-error \
+                   --connect-timeout 2 --max-time 3 -H 'X-Forwarded-Proto: https' \
+                   "http://127.0.0.1:$port/health" |
+                   /usr/bin/grep -Eq '"[Ss]tatus"[[:space:]]*:[[:space:]]*"Healthy"'; then
+                healthy=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$healthy" != true ]; then
+              echo "$service did not become healthy on port $port."
+              exit 1
+            fi
           done
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
-      - name: Validate Nginx
+      - name: Update Production Nginx Upstream
         run: |
-          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/sbin/nginx -t
-          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl reload nginx
+          set -o pipefail
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          nginx_config=/etc/nginx/nginx.conf
+          source_file=''
+          candidate=''
+          backup=''
+          restore_required=false
+          cleanup() {
+            if [ "$restore_required" = true ]; then
+              echo "Restoring the previous Nginx configuration."
+              if sudo_with_password /usr/bin/cp -p -- "$backup" "$nginx_config" &&
+                 sudo_with_password /usr/sbin/nginx -t &&
+                 sudo_with_password /usr/bin/systemctl reload nginx; then
+                restore_required=false
+              else
+                echo "Nginx rollback failed. Previous configuration retained at $backup."
+              fi
+            fi
+            if [ -n "$source_file" ]; then /usr/bin/rm -f -- "$source_file"; fi
+            if [ -n "$candidate" ]; then sudo_with_password /usr/bin/rm -f -- "$candidate"; fi
+            if [ -n "$backup" ] && [ "$restore_required" = false ]; then
+              sudo_with_password /usr/bin/rm -f -- "$backup"
+            fi
+          }
+          trap cleanup EXIT
+          count_upstreams() {
+            /usr/bin/awk '/^[[:space:]]*upstream[[:space:]]+livegen_prd_api[[:space:]]*\{/ { count++ } END { print count+0 }'
+          }
+          main_count=$(sudo_with_password /usr/bin/cat "$nginx_config" | count_upstreams)
+          all_count=$(sudo_with_password /usr/sbin/nginx -T | count_upstreams)
+          if [ "$main_count" -ne 1 ] || [ "$all_count" -ne 1 ]; then
+            echo "Production Nginx upstream is missing or ambiguous."
+            exit 1
+          fi
+          source_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-prod-nginx.XXXXXX")
+          if ! sudo_with_password /usr/bin/cat "$nginx_config" |
+            /usr/bin/awk '
+              /^[[:space:]]*upstream[[:space:]]+livegen_prd_api[[:space:]]*\{/ {
+                found++
+                if (found > 1) exit 2
+                in_upstream = 1
+                print
+                print "        server 127.0.0.1:7257 max_fails=3 fail_timeout=30s;"
+                print "        server 127.0.0.1:7258 max_fails=3 fail_timeout=30s;"
+                next
+              }
+              in_upstream && /^[[:space:]]*server[[:space:]]+/ { next }
+              in_upstream && /^[[:space:]]*\}/ { in_upstream = 0 }
+              { print }
+              END { if (found != 1 || in_upstream) exit 2 }
+            ' > "$source_file"; then
+            echo "Could not safely update the production Nginx upstream."
+            exit 1
+          fi
+          candidate=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-candidate.XXXXXX")
+          backup=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-backup.XXXXXX")
+          sudo_with_password /usr/bin/cp -- "$source_file" "$candidate"
+          sudo_with_password /usr/bin/chmod --reference="$nginx_config" "$candidate"
+          sudo_with_password /usr/bin/chown --reference="$nginx_config" "$candidate"
+          sudo_with_password /usr/sbin/nginx -t -c "$candidate"
+          sudo_with_password /usr/bin/cp -p -- "$nginx_config" "$backup"
+          sudo_with_password /usr/bin/mv -f -- "$candidate" "$nginx_config"
+          candidate=''
+          restore_required=true
+          sudo_with_password /usr/sbin/nginx -t
+          sudo_with_password /usr/bin/systemctl reload nginx
+          if [ "$(/usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+            --connect-timeout 2 --max-time 3 --resolve "livegentechnologies.com:443:127.0.0.1" \
+            "https://livegentechnologies.com/api/status")" != 'App Started' ]; then
+            echo "Production API did not respond through Nginx."
+            exit 1
+          fi
+          restore_required=false
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
