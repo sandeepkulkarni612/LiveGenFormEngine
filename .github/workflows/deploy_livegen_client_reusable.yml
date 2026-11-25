@@ -73,17 +73,19 @@ jobs:
           node --version
           npm --version
 
-      - name: Build and Publish
+      - name: Install Frontend Dependencies
+        working-directory: ClientApplicationV3
+        run: npm ci --legacy-peer-deps
+
+      - name: Publish API
         run: |
-          dotnet publish -c Release -o "$RUNNER_TEMP/livegen-${CLIENT_ID}-publish"
+          dotnet publish -c Release -p:SkipAngularBuild=true -o "$RUNNER_TEMP/livegen-${CLIENT_ID}-publish"
 
       - name: Verify Publish Output
         run: |
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-publish"
           test -f "$publish_path/LiveGenFormEngineServer.dll"
           test -f "$publish_path/appsettings.json"
-          test -f "$publish_path/wwwroot/index.html"
-          grep -q '<app-root' "$publish_path/wwwroot/index.html"
 
       - name: Check Client Service Ownership
         run: |
@@ -136,9 +138,31 @@ jobs:
           sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH" "$STORAGE_PATH"
           sudo_with_password /usr/bin/tar -xzf \
             "$RUNNER_TEMP/livegen-${CLIENT_ID}-deploy.tar.gz" \
-            -C "$DEPLOY_PATH"
+            -C "$DEPLOY_PATH" --exclude=./wwwroot
           sudo_with_password /usr/bin/chown -R www-data:www-data \
             "$DEPLOY_PATH" "$STORAGE_PATH"
+          # The frontend is built in place under $DEPLOY_PATH/frontend; the runner needs write access.
+          sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH/frontend"
+          sudo_with_password /usr/bin/chown -R "$(id -un)" "$DEPLOY_PATH/frontend"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Build Frontend In Place
+        working-directory: ClientApplicationV3
+        run: |
+          set -e
+          frontend_root="$DEPLOY_PATH/frontend"
+          npm run build -- --configuration production --output-path "$frontend_root"
+          test -f "$frontend_root/browser/index.html"
+          grep -q '<app-root' "$frontend_root/browser/index.html"
+          chmod -R a+rX "$frontend_root"
+          # Nginx keeps its existing root ($DEPLOY_PATH/wwwroot), which now links to this client's own build.
+          if [ ! -L "$DEPLOY_PATH/wwwroot" ]; then
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/rm -rf "$DEPLOY_PATH/wwwroot"
+          fi
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/ln -sfn \
+            "$frontend_root/browser" "$DEPLOY_PATH/wwwroot"
+          test -f "$DEPLOY_PATH/wwwroot/index.html"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 

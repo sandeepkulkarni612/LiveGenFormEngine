@@ -23,6 +23,7 @@ jobs:
 
     env:
       DEPLOY_PATH: /var/www/livegen_demo_prod
+      FRONTEND_ROOT: /var/www/livegen_demo_prod/frontend/browser
       API_SERVICES: "livegen7257.service livegen7252.service livegen7254.service livegen7256.service"
       ENV_FILE: /etc/livegen/prod.env
 
@@ -57,34 +58,70 @@ jobs:
           node --version
           npm --version
 
-      - name: Build and Publish Production
-        run: |
-          dotnet publish -c Release -o "$RUNNER_TEMP/livegen-prd-publish"
+      - name: Install Frontend Dependencies
+        working-directory: ClientApplicationV3
+        run: npm ci --legacy-peer-deps
 
-      - name: Verify Publish Output
+      - name: Publish API
+        run: |
+          dotnet publish -c Release -p:SkipAngularBuild=true -o "$RUNNER_TEMP/livegen-prd-publish"
+
+      - name: Verify Build Output
         run: |
           test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
           test -f "$RUNNER_TEMP/livegen-prd-publish/appsettings.json"
-          test -f "$RUNNER_TEMP/livegen-prd-publish/wwwroot/index.html"
-          /usr/bin/grep -q '<app-root' "$RUNNER_TEMP/livegen-prd-publish/wwwroot/index.html"
 
-      - name: Deploy Production
+      - name: Deploy Production API
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
             echo "Configure the RUNNER_SUDO_PASSWORD secret in the LIVEGEN_DEMO_PROD GitHub environment."
             exit 1
           fi
-          tar -czf "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
+          set -e
+          tar -czf "$RUNNER_TEMP/livegen-prd-api.tar.gz" \
             -C "$RUNNER_TEMP/livegen-prd-publish" .
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
           sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH"
           sudo_with_password /usr/bin/tar -xzf \
-            "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
-            -C "$DEPLOY_PATH"
+            "$RUNNER_TEMP/livegen-prd-api.tar.gz" \
+            -C "$DEPLOY_PATH" --exclude=./wwwroot
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
-          test -f "$DEPLOY_PATH/wwwroot/index.html"
+          # The frontend is built straight into $FRONTEND_ROOT, so give the runner write access first.
+          sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH/frontend"
+          sudo_with_password /usr/bin/chown -R "$(id -un)" "$DEPLOY_PATH/frontend"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Build Frontend In Place
+        working-directory: ClientApplicationV3
+        run: |
+          set -e
+          npm run build -- --configuration production --output-path "$DEPLOY_PATH/frontend"
+          test -f "$FRONTEND_ROOT/index.html"
+          grep -q '<app-root' "$FRONTEND_ROOT/index.html"
+          chmod -R a+rX "$DEPLOY_PATH/frontend"
+
+      - name: Point Nginx To Frontend
+        run: |
+          set -e
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          nginx_config=/etc/nginx/nginx.conf
+          backup=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-backup.XXXXXX")
+          sudo_with_password /usr/bin/cp -p -- "$nginx_config" "$backup"
+          sudo_with_password /usr/bin/sed -i \
+            "s#root $DEPLOY_PATH/wwwroot;#root $FRONTEND_ROOT;#" "$nginx_config"
+          if ! sudo_with_password /usr/sbin/nginx -t; then
+            echo "Nginx validation failed; restoring the previous configuration."
+            sudo_with_password /usr/bin/cp -p -- "$backup" "$nginx_config"
+            sudo_with_password /usr/bin/rm -f -- "$backup"
+            exit 1
+          fi
+          sudo_with_password /usr/bin/rm -f -- "$backup"
+          sudo_with_password /usr/bin/grep -Fq "root $FRONTEND_ROOT;" "$nginx_config"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
