@@ -135,6 +135,9 @@ case "$action" in
       if [ "$active" = false ] && systemctl is-active --quiet "$service"; then
         systemctl stop "$service"
       fi
+      if [ "$enabled" = false ] && systemctl is-enabled --quiet "$service"; then
+        systemctl disable "$service"
+      fi
     done < "$backup/services"
     while IFS= read -r -d '' relative; do
       cp -p -- "$backup/files/$relative" "$deploy/$relative"

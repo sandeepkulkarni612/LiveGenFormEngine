@@ -54,6 +54,8 @@ if command == "show":
 if command == "is-active":
     sys.exit(0 if entry["active"] else 3)
 if command == "is-enabled":
+    if not os.path.exists(os.path.join(os.environ["FAKE_UNIT_ROOT"], service)):
+        sys.exit(1)
     sys.exit(0 if entry["enabled"] else 1)
 if command in ("stop", "restart"):
     entry["active"] = command == "restart"
@@ -68,7 +70,7 @@ with open(path, "w") as f:
         curl.write_text("#!/bin/sh\nprintf '%s\\n' '{\"Status\":\"Healthy\"}'\n")
         curl.chmod(0o755)
         self.env = dict(os.environ, PATH=f"{self.bin}{os.pathsep}{os.environ['PATH']}",
-                        FAKE_SYSTEMCTL_STATE=str(self.state))
+                        FAKE_SYSTEMCTL_STATE=str(self.state), FAKE_UNIT_ROOT=str(self.units))
 
     def tearDown(self):
         self.temp.cleanup()
