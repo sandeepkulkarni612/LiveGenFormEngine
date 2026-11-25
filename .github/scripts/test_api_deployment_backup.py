@@ -1,14 +1,13 @@
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
 
 
 SCRIPT = Path(__file__).with_name("api-deployment-backup.sh")
-SERVICES = ("livegen7301.service", "livegen-dnya-7301.service")
+SERVICES = ("livegen7301.service", "livegen-dnya-7301.service", "livegen7303.service")
 
 
 class ApiDeploymentBackupTests(unittest.TestCase):
@@ -30,10 +29,12 @@ class ApiDeploymentBackupTests(unittest.TestCase):
         (self.deploy / "App_Data").mkdir()
         (self.deploy / "App_Data" / "document").write_text("user data")
         (self.units / SERVICES[0]).write_text("old unit")
+        (self.units / SERVICES[2]).write_text("old extra unit")
         self.state = self.root / "state.json"
         self.write_state({
             SERVICES[0]: {"active": True, "enabled": True, "loaded": True},
             SERVICES[1]: {"active": False, "enabled": False, "loaded": False},
+            SERVICES[2]: {"active": True, "enabled": True, "loaded": True},
         })
         mock = self.bin / "systemctl"
         mock.write_text(
@@ -88,13 +89,16 @@ with open(path, "w") as f:
     def test_restores_files_units_and_service_states_without_touching_data(self):
         backup = self.run_script("backup")
         self.assertEqual(backup.returncode, 0, backup.stderr)
-        shutil.copyfile(self.publish / "app.dll", self.deploy / "app.dll")
-        shutil.copyfile(self.publish / "added.json", self.deploy / "added.json")
+        deployed = self.run_script("deploy")
+        self.assertEqual(deployed.returncode, 0, deployed.stderr)
+        self.assertEqual((self.deploy / "app.dll").read_text(), "new binary")
+        self.assertEqual((self.deploy / "added.json").read_text(), "new file")
         (self.units / SERVICES[0]).write_text("new unit")
         (self.units / SERVICES[1]).write_text("new legacy unit")
         self.write_state({
             SERVICES[0]: {"active": False, "enabled": False, "loaded": True},
             SERVICES[1]: {"active": True, "enabled": True, "loaded": True},
+            SERVICES[2]: {"active": False, "enabled": False, "loaded": True},
         })
 
         restored = self.run_script("restore")
@@ -109,6 +113,8 @@ with open(path, "w") as f:
         self.assertTrue(state[SERVICES[0]]["enabled"])
         self.assertFalse(state[SERVICES[1]]["active"])
         self.assertFalse(state[SERVICES[1]]["enabled"])
+        self.assertTrue(state[SERVICES[2]]["active"])
+        self.assertTrue(state[SERVICES[2]]["enabled"])
         cleanup = self.run_script("cleanup")
         self.assertEqual(cleanup.returncode, 0, cleanup.stderr)
         self.assertFalse(self.backup.exists())
@@ -121,6 +127,30 @@ with open(path, "w") as f:
         self.assertIn("changed after backup", restored.stdout)
         self.assertEqual((self.deploy / "app.dll").read_text(), "unexpected change")
         self.assertTrue((self.backup / "ready").exists())
+
+    def test_interrupted_file_copy_leaves_rollback_possible(self):
+        self.assertEqual(self.run_script("backup").returncode, 0)
+        mock_cp = self.bin / "cp"
+        mock_cp.write_text(
+            "#!/bin/sh\n"
+            "for last; do :; done\n"
+            "printf partial > \"$last\"\n"
+            "exit 1\n"
+        )
+        mock_cp.chmod(0o755)
+        deployed = self.run_script("deploy")
+        self.assertNotEqual(deployed.returncode, 0)
+        self.assertEqual((self.deploy / "app.dll").read_text(), "old binary")
+        self.assertEqual(list(self.deploy.glob(".livegen-api.*")), [])
+        mock_cp.unlink()
+        restored = self.run_script("restore")
+        self.assertEqual(restored.returncode, 0, restored.stderr)
+        self.assertEqual((self.deploy / "app.dll").read_text(), "old binary")
+
+    def test_deploy_requires_a_completed_backup(self):
+        deployed = self.run_script("deploy")
+        self.assertNotEqual(deployed.returncode, 0)
+        self.assertEqual((self.deploy / "app.dll").read_text(), "old binary")
 
     def test_rejects_a_published_path_that_escapes_via_symlink(self):
         (self.publish / "nested").mkdir()

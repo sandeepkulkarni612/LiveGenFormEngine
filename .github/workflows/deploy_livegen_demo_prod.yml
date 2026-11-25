@@ -126,10 +126,8 @@ jobs:
           sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH"
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
             backup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system $API_SERVICES
-          tar -czf "$RUNNER_TEMP/livegen-prd-api.tar.gz" -C "$publish_path" .
-          sudo_with_password /usr/bin/tar -xzf \
-            "$RUNNER_TEMP/livegen-prd-api.tar.gz" \
-            -C "$DEPLOY_PATH" --exclude=./wwwroot
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            deploy "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system $API_SERVICES
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
           sudo_with_password /usr/bin/chown -R "$(id -un)" "$DEPLOY_PATH/frontend"
         env:

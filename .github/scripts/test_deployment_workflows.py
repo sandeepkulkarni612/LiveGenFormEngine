@@ -87,6 +87,40 @@ class FrontendActivationTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.deploy / "wwwroot").is_symlink())
 
+    def test_client_nginx_recovery_keeps_backup_until_reload_succeeds(self):
+        config = self.root / "nginx.conf"
+        backup = self.root / "nginx.conf.livegen-backup.ABC123"
+        state = self.root / "livegen-client-nginx-dnya-123-1.state"
+        config.write_text("new configuration")
+        backup.write_text("previous configuration")
+        state.write_text(str(backup))
+        script = without_sudo(step_script(
+            "deploy_livegen_client_reusable.yml", "Restore Client Nginx on Failure"
+        ))
+        script = script.replace("/etc/nginx/nginx.conf", str(config))
+        script = script.replace(
+            "^/etc/nginx/nginx[.]conf[.]livegen-backup[.][a-zA-Z0-9]{6}$",
+            r"^.+[.]livegen-backup[.][a-zA-Z0-9]{6}$",
+        )
+        script = script.replace("/usr/sbin/nginx", "mock_nginx")
+        script = script.replace("/usr/bin/systemctl", "mock_systemctl")
+        script = 'mock_nginx() { return "${NGINX_RESULT:-0}"; }\nmock_systemctl() { return 0; }\n' + script
+        failed = subprocess.run(
+            ["bash", "-e", "-o", "pipefail", "-c", script],
+            env=dict(self.env, NGINX_RESULT="1"), text=True, capture_output=True,
+        )
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertTrue(backup.exists())
+        self.assertTrue(state.exists())
+        recovered = subprocess.run(
+            ["bash", "-e", "-o", "pipefail", "-c", script],
+            env=self.env, text=True, capture_output=True,
+        )
+        self.assertEqual(recovered.returncode, 0, recovered.stderr)
+        self.assertEqual(config.read_text(), "previous configuration")
+        self.assertFalse(backup.exists())
+        self.assertFalse(state.exists())
+
     def run_production(self, config, response="good", bad_candidate="0"):
         script = without_sudo(step_script("deploy_livegen_demo_prod.yml", "Update Production Nginx Upstream"))
         script = script.replace("nginx_config=/etc/nginx/nginx.conf", 'nginx_config="$TEST_CONFIG"')

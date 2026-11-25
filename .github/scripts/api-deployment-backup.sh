@@ -55,6 +55,17 @@ check_unit_target() {
   fi
 }
 
+temporary=''
+trap 'if [ -n "$temporary" ]; then rm -f -- "$temporary"; fi' EXIT
+atomic_copy() {
+  local source=$1 target=$2
+  mkdir -p -- "$(dirname -- "$target")"
+  temporary=$(mktemp "$(dirname -- "$target")/.livegen-api.XXXXXX")
+  cp -p -- "$source" "$temporary"
+  mv -fT -- "$temporary" "$target"
+  temporary=''
+}
+
 case "$action" in
   backup)
     if [ -e "$backup" ] || [ -L "$backup" ]; then
@@ -106,6 +117,16 @@ case "$action" in
     done
     touch "$backup/ready"
     ;;
+  deploy)
+    if [ ! -f "$backup/ready" ]; then
+      echo "A completed API backup is required before deployment."
+      exit 1
+    fi
+    while IFS= read -r -d '' relative; do
+      check_target "$relative"
+      atomic_copy "$publish/$relative" "$deploy/$relative"
+    done < "$backup/manifest"
+    ;;
   restore)
     if [ ! -f "$backup/ready" ]; then
       echo "No completed API backup exists; no API deployment was attempted."
@@ -140,7 +161,7 @@ case "$action" in
       fi
     done < "$backup/services"
     while IFS= read -r -d '' relative; do
-      cp -p -- "$backup/files/$relative" "$deploy/$relative"
+      atomic_copy "$backup/files/$relative" "$deploy/$relative"
     done < "$backup/present"
     while IFS= read -r -d '' relative; do
       if [ -f "$deploy/$relative" ]; then rm -f -- "$deploy/$relative"; fi
@@ -149,8 +170,7 @@ case "$action" in
       for relative in "$service" "$service.d/livegen-environment.conf"; do
         check_unit_target "$relative"
         if [ -f "$backup/units/$relative" ]; then
-          mkdir -p -- "$unit_root/$(dirname -- "$relative")"
-          cp -p -- "$backup/units/$relative" "$unit_root/$relative"
+          atomic_copy "$backup/units/$relative" "$unit_root/$relative"
         elif [ -f "$unit_root/$relative" ]; then
           rm -f -- "$unit_root/$relative"
         fi
