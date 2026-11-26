@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   deploy:
-    uses: ./.github/workflows/deploy_livegen_demo_dev.yml
+    uses: ./.github/workflows/deploy_livegen_demo_reusable.yml
     with:
       target: QA
     secrets: inherit
