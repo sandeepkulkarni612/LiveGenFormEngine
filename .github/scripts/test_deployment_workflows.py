@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -27,6 +28,43 @@ def without_sudo(script):
         """printf '%s\\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@" """.rstrip(),
         '"$@"',
     )
+
+
+class DemoServiceConfigurationTests(unittest.TestCase):
+    def test_environment_callers_use_reusable_workflow(self):
+        reusable = "./.github/workflows/deploy_livegen_demo_reusable.yml"
+        for name in ("dev", "qa", "uat"):
+            with self.subTest(environment=name):
+                caller = (WORKFLOWS / f"deploy_livegen_demo_{name}.yml").read_text()
+                self.assertIn(f"      - {name.upper()}\n", caller)
+                self.assertIn("  workflow_dispatch:\n", caller)
+                self.assertIn(f"    uses: {reusable}\n", caller)
+                self.assertIn(f"      target: {name.upper()}\n", caller)
+                self.assertIn("    secrets: inherit\n", caller)
+
+    def test_each_environment_runs_its_own_published_application(self):
+        script = step_script("deploy_livegen_demo_reusable.yml", "Deploy and Start API")
+        start = script.index('if [ "$TARGET" = DEV ]; then')
+        end = script.index('\nfi', start) + len('\nfi')
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash, "Bash is required for deployment workflow tests.")
+        with tempfile.TemporaryDirectory() as temp:
+            for name, port in (("dev", 7251), ("qa", 7253), ("uat", 7255)):
+                with self.subTest(environment=name):
+                    deploy = f"/var/www/livegen_demo_{name}"
+                    env = dict(os.environ, TARGET=name.upper(), ENV_SLUG=name, API_PORT=str(port),
+                               RUNNER_TEMP=Path(temp).as_posix(), deploy_path=deploy,
+                               env_file=f"/etc/livegen/{name}.env")
+                    result = subprocess.run([bash, "-e", "-c", script[start:end]],
+                                            env=env, text=True, capture_output=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    unit = (Path(temp) / f"livegen-{name}-environment.conf").read_text()
+                    self.assertIn(f"EnvironmentFile=/etc/livegen/{name}.env\n", unit)
+                    self.assertIn(f"ExecStart=/usr/bin/dotnet {deploy}/LiveGenFormEngineServer.dll "
+                                  f"--urls=http://127.0.0.1:{port}\n", unit)
+                    self.assertIn("ExecStart=\n", unit)
+                    if name != "dev":
+                        self.assertIn(f"WorkingDirectory={deploy}\n", unit)
 
 
 class FrontendActivationTests(unittest.TestCase):
