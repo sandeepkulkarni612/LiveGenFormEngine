@@ -101,7 +101,8 @@ jobs:
             printf '[Service]\nEnvironmentFile=%s\nExecStart=\nExecStart=/usr/bin/dotnet %s/LiveGenFormEngineServer.dll --urls=http://127.0.0.1:%s\n' \
               "$env_file" "$deploy_path" "$API_PORT" > "$RUNNER_TEMP/livegen-${ENV_SLUG}-environment.conf"
           else
-            printf '[Service]\nEnvironmentFile=%s\n' "$env_file" > "$RUNNER_TEMP/livegen-${ENV_SLUG}-environment.conf"
+            printf '[Service]\nWorkingDirectory=%s\nEnvironmentFile=%s\nExecStart=\nExecStart=/usr/bin/dotnet %s/LiveGenFormEngineServer.dll --urls=http://127.0.0.1:%s\n' \
+              "$deploy_path" "$env_file" "$deploy_path" "$API_PORT" > "$RUNNER_TEMP/livegen-${ENV_SLUG}-environment.conf"
           fi
           sudo_with_password /usr/bin/install -D -m 0644 \
             "$RUNNER_TEMP/livegen-${ENV_SLUG}-environment.conf" "$drop_in"
