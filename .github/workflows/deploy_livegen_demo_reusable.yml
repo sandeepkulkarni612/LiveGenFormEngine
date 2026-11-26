@@ -1,0 +1,237 @@
+name: Reusable LiveGen Demo Deployment
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: livegen-client-deployments
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.target }}
+    runs-on: [self-hosted, linux, x64]
+    environment:
+      name: LIVEGEN_DEMO_${{ inputs.target }}
+      url: https://${{ fromJSON('{"DEV":"dev","QA":"qa","UAT":"uat"}')[inputs.target] }}.livegentechnologies.com
+    env:
+      TARGET: ${{ inputs.target }}
+      ENV_SLUG: ${{ fromJSON('{"DEV":"dev","QA":"qa","UAT":"uat"}')[inputs.target] }}
+      API_PORT: ${{ fromJSON('{"DEV":"7251","QA":"7253","UAT":"7255"}')[inputs.target] }}
+
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ClientApplicationV3/.nvmrc
+          cache: npm
+          cache-dependency-path: ClientApplicationV3/package-lock.json
+
+      - name: Validate Build Tools
+        run: |
+          dotnet --version
+          node --version
+          npm --version
+
+      - name: Build and Publish
+        run: |
+          dotnet publish -c Release -o "$RUNNER_TEMP/livegen-${ENV_SLUG}-publish"
+
+      - name: Verify Publish Output
+        run: |
+          publish_path="$RUNNER_TEMP/livegen-${ENV_SLUG}-publish"
+          test -f "$publish_path/LiveGenFormEngineServer.dll"
+          test -f "$publish_path/appsettings.json"
+          test -f "$publish_path/wwwroot/index.html"
+          grep -q '<app-root' "$publish_path/wwwroot/index.html"
+
+      - name: Deploy and Start API
+        run: |
+          set -o pipefail
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment LIVEGEN_DEMO_$TARGET."
+            exit 1
+          fi
+          case "$TARGET:$ENV_SLUG:$API_PORT" in
+            DEV:dev:7251|QA:qa:7253|UAT:uat:7255) ;;
+            *) echo "Invalid deployment target."; exit 1 ;;
+          esac
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          deploy_path="/var/www/livegen_demo_${ENV_SLUG}"
+          env_file="/etc/livegen/${ENV_SLUG}.env"
+          service="livegen${API_PORT}.service"
+          if ! sudo_with_password /usr/bin/test -f "$env_file"; then
+            echo "Required environment file is missing: $env_file"
+            exit 1
+          fi
+          if ! sudo_with_password /usr/bin/grep -Eq '^[[:space:]]*ConnectionStrings__DefaultConnection=.+$' "$env_file"; then
+            echo "Cannot read ConnectionStrings__DefaultConnection from $env_file, or it is not set."
+            exit 1
+          fi
+          fragment=$(systemctl show --property=FragmentPath --value "$service")
+          if [ -z "$fragment" ]; then
+            echo "Required service $service is not installed."
+            exit 1
+          fi
+          tar -czf "$RUNNER_TEMP/livegen-${ENV_SLUG}-deploy.tar.gz" \
+            -C "$RUNNER_TEMP/livegen-${ENV_SLUG}-publish" .
+          sudo_with_password /usr/bin/mkdir -p "$deploy_path"
+          sudo_with_password /usr/bin/tar -xzf "$RUNNER_TEMP/livegen-${ENV_SLUG}-deploy.tar.gz" \
+            -C "$deploy_path"
+          sudo_with_password /usr/bin/chown -R www-data:www-data "$deploy_path"
+          drop_in="/etc/systemd/system/$service.d/livegen-environment.conf"
+          if [ "$TARGET" = DEV ]; then
+            printf '[Service]\nEnvironmentFile=%s\nExecStart=\nExecStart=/usr/bin/dotnet %s/LiveGenFormEngineServer.dll --urls=http://127.0.0.1:%s\n' \
+              "$env_file" "$deploy_path" "$API_PORT" > "$RUNNER_TEMP/livegen-${ENV_SLUG}-environment.conf"
+          else
+            printf '[Service]\nWorkingDirectory=%s\nEnvironmentFile=%s\nExecStart=\nExecStart=/usr/bin/dotnet %s/LiveGenFormEngineServer.dll --urls=http://127.0.0.1:%s\n' \
+              "$deploy_path" "$env_file" "$deploy_path" "$API_PORT" > "$RUNNER_TEMP/livegen-${ENV_SLUG}-environment.conf"
+          fi
+          sudo_with_password /usr/bin/install -D -m 0644 \
+            "$RUNNER_TEMP/livegen-${ENV_SLUG}-environment.conf" "$drop_in"
+          sudo_with_password /usr/bin/systemctl daemon-reload
+          sudo_with_password /usr/bin/systemctl enable "$service"
+          sudo_with_password /usr/bin/systemctl restart "$service"
+          healthy=false
+          for ((attempt = 0; attempt < 30; attempt++)); do
+            if systemctl is-active --quiet "$service" &&
+               /usr/bin/curl --noproxy '*' --fail --silent --show-error \
+                 --connect-timeout 2 --max-time 3 -H 'X-Forwarded-Proto: https' \
+                 "http://127.0.0.1:$API_PORT/health" |
+                 /usr/bin/grep -Eq '"[Ss]tatus"[[:space:]]*:[[:space:]]*"Healthy"'; then
+              healthy=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$healthy" != true ]; then
+            echo "$service did not become healthy on port $API_PORT. Check the service journal and database connection."
+            exit 1
+          fi
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Validate Nginx
+        run: |
+          set -o pipefail
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          hostname="${ENV_SLUG}.livegentechnologies.com"
+          nginx_config=/etc/nginx/nginx.conf
+          candidate=''
+          backup=''
+          source_file=''
+          inventory_file=''
+          restore_required=false
+          cleanup() {
+            if [ "$restore_required" = true ]; then
+              echo "Restoring the previous Nginx configuration."
+              if sudo_with_password /usr/bin/cp -p -- "$backup" "$nginx_config" &&
+                 sudo_with_password /usr/sbin/nginx -t &&
+                 sudo_with_password /usr/bin/systemctl reload nginx; then
+                restore_required=false
+              else
+                echo "Nginx rollback failed. Previous configuration retained at $backup."
+              fi
+            fi
+            for file in "$source_file" "$inventory_file"; do
+              if [ -n "$file" ]; then /usr/bin/rm -f -- "$file"; fi
+            done
+            if [ -n "$candidate" ]; then sudo_with_password /usr/bin/rm -f -- "$candidate"; fi
+            if [ -n "$backup" ] && [ "$restore_required" = false ]; then
+              sudo_with_password /usr/bin/rm -f -- "$backup"
+            fi
+          }
+          trap cleanup EXIT
+          if [ "$TARGET" = DEV ]; then
+            source_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-dev-nginx.XXXXXX")
+            inventory_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-dev-inventory.XXXXXX")
+            sudo_with_password /usr/sbin/nginx -T > "$inventory_file"
+            main_count=$(sudo_with_password /usr/bin/cat "$nginx_config" |
+              /usr/bin/awk -v host="$hostname" 'index($0, host) { count++ } END { print count+0 }')
+            all_count=$(/usr/bin/awk -v host="$hostname" 'index($0, host) { count++ } END { print count+0 }' "$inventory_file")
+            if [ "$main_count" -ne "$all_count" ] || [ "$main_count" -gt 2 ]; then
+              echo "DEV hostname has ambiguous Nginx configuration."
+              exit 1
+            fi
+            if ! sudo_with_password /usr/bin/cat "$nginx_config" |
+              /usr/bin/awk -v host="$hostname" '
+                /^    server[[:space:]]*\{[[:space:]]*$/ {
+                  in_server = 1; block = $0 ORS; changed = ""; matches = 0; roots = 0; next
+                }
+                in_server {
+                  if (index($0, "server_name " host ";")) matches = 1
+                  block = block $0 ORS
+                  line = $0
+                  if (line ~ /^[[:space:]]*root[[:space:]]+[^;]+;/) {
+                    line = "        root /var/www/livegen_demo_dev/wwwroot;"
+                    roots++
+                  }
+                  changed = changed line ORS
+                  if ($0 ~ /^    \}[[:space:]]*$/) {
+                    if (matches) {
+                      found++
+                      if (roots != 1) exit 2
+                      printf "    server {\n%s", changed
+                    } else printf "%s", block
+                    in_server = 0
+                  }
+                  next
+                }
+                { print }
+                END { if (found != 1 || in_server) exit 2 }
+              ' > "$source_file"; then
+              echo "Could not safely update the DEV Nginx root."
+              exit 1
+            fi
+            candidate=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-candidate.XXXXXX")
+            backup=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-backup.XXXXXX")
+            sudo_with_password /usr/bin/cp -- "$source_file" "$candidate"
+            sudo_with_password /usr/bin/chmod --reference="$nginx_config" "$candidate"
+            sudo_with_password /usr/bin/chown --reference="$nginx_config" "$candidate"
+            sudo_with_password /usr/sbin/nginx -t -c "$candidate"
+            sudo_with_password /usr/bin/cp -p -- "$nginx_config" "$backup"
+            sudo_with_password /usr/bin/mv -f -- "$candidate" "$nginx_config"
+            candidate=''
+            restore_required=true
+          fi
+          if ! sudo_with_password /usr/sbin/nginx -t; then
+            echo "The installed Nginx configuration is invalid."
+            exit 1
+          fi
+          sudo_with_password /usr/bin/systemctl reload nginx
+          if [ "$(/usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+            --connect-timeout 2 --max-time 3 --resolve "$hostname:443:127.0.0.1" \
+            "https://$hostname/api/status")" != 'App Started' ]; then
+            echo "$TARGET API did not respond through local Nginx."
+            exit 1
+          fi
+          if ! /usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+            --connect-timeout 2 --max-time 3 --resolve "$hostname:443:127.0.0.1" \
+            "https://$hostname/" | /usr/bin/grep '<app-root' > /dev/null; then
+            echo "$TARGET frontend was not served through local Nginx."
+            exit 1
+          fi
+          restore_required=false
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Deployment Summary
+        run: |
+          echo "$TARGET deployment completed."
+          echo "URL: https://${ENV_SLUG}.livegentechnologies.com"
+          echo "API service: livegen${API_PORT}.service"
