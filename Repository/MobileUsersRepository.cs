@@ -29,6 +29,8 @@ namespace LiveGenFormEngineServer.Repository
         Task<List<Dictionary<string, object>>> DeleteMobileUserByRecordIdRepository(string RecordId, string DeletingUser);
 
         Task<List<Dictionary<string, object>>> GetAllMobileJobRepository();
+        Task<List<Dictionary<string, object>>> GetMyAssignedMobileJobsRepository(string userEmail);
+        Task<bool> CompleteMyAssignedMobileJobRepository(Guid jobRecordId, string userEmail, CancellationToken cancellationToken);
         Task<List<Dictionary<string, object>>> GetMobileJobByRecordIdRepository(string RecordId);
         Task<List<Dictionary<string, object>>> GetListOfAllMobileJobsAssignedByUserRepository(string user);
         Task<List<Dictionary<string, object>>> InsertNewMobileJobRepository(CommonPayload userRegistration);
@@ -535,6 +537,46 @@ namespace LiveGenFormEngineServer.Repository
                 throw;
             }
 
+        }
+
+        public async Task<List<Dictionary<string, object>>> GetMyAssignedMobileJobsRepository(string userEmail)
+        {
+            const string sql = @"
+                SELECT *
+                FROM livegen.mobile_jobs
+                WHERE LOWER(BTRIM(job_assigned_user)) = LOWER(BTRIM(@useremail))
+                  AND is_active = true
+                  AND job_status = 'New'
+                ORDER BY id ASC;";
+
+            return await _pgSqlQueryExecutor.QueryListAsync(
+                sql,
+                new NpgsqlParameter("@useremail", NpgsqlDbType.Text) { Value = userEmail });
+        }
+
+        public async Task<bool> CompleteMyAssignedMobileJobRepository(
+            Guid jobRecordId,
+            string userEmail,
+            CancellationToken cancellationToken)
+        {
+            const string sql = @"
+                UPDATE livegen.mobile_jobs
+                SET job_status = 'Completed',
+                    job_submitted_date = CURRENT_TIMESTAMP,
+                    updated_by = @useremail,
+                    updated_date = CURRENT_TIMESTAMP
+                WHERE record_id = @recordId
+                  AND LOWER(BTRIM(job_assigned_user)) = LOWER(BTRIM(@useremail))
+                  AND is_active = true
+                  AND job_status IN ('New', 'Completed');";
+
+            await using var connection = new NpgsqlConnection(_connectionString);
+            await connection.OpenAsync(cancellationToken);
+            await using var command = new NpgsqlCommand(sql, connection);
+            command.Parameters.Add("@recordId", NpgsqlDbType.Uuid).Value = jobRecordId;
+            command.Parameters.Add("@useremail", NpgsqlDbType.Text).Value = userEmail;
+
+            return await command.ExecuteNonQueryAsync(cancellationToken) > 0;
         }
 
         public async Task<List<Dictionary<string, object>>> GetListOfAllMobileJobsAssignedByUserRepository(string user)
@@ -1373,7 +1415,7 @@ namespace LiveGenFormEngineServer.Repository
                                                 is_active ,
                                                 created_by 
                     FROM livegen.mobile_users 
-                    WHERE qr_secrate_key = @qrSecrateKey
+                    WHERE replace(qr_secrate_key, '-', '') = replace(@qrSecrateKey, '-', '')
                       AND is_active = true
                     LIMIT 1;
                 ";
