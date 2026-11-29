@@ -4,3 +4,69 @@ GET {{LiveGenFormEngineServer_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+@mobileApiBaseUrl = https://localhost:7257
+@mobileJwt = replace-with-a-valid-mobile-QR-JWT
+
+### Get jobs assigned to the verified mobile user
+GET {{mobileApiBaseUrl}}/api/MobileUsers/GetMyAssignedMobileJobs
+Authorization: Bearer {{mobileJwt}}
+Accept: application/json
+
+###
+
+@mobileJobRecordId = 00000000-0000-0000-0000-000000000001
+
+### Mark an assigned mobile job complete
+POST {{mobileApiBaseUrl}}/api/MobileUsers/CompleteMyAssignedMobileJob/{{mobileJobRecordId}}
+Authorization: Bearer {{mobileJwt}}
+Accept: application/json
+
+###
+
+@helpApiBaseUrl = https://localhost:7257
+@helpJwt = replace-with-a-valid-portal-JWT
+@helpFormCode = replace-with-a-form-code
+@helpStepId = 00000000-0000-0000-0000-000000000001
+
+### List help steps for one of the tenant's forms
+GET {{helpApiBaseUrl}}/api/FormHelpSteps?formCode={{helpFormCode}}
+Authorization: Bearer {{helpJwt}}
+Accept: application/json
+
+### Create a form help step
+POST {{helpApiBaseUrl}}/api/FormHelpSteps
+Authorization: Bearer {{helpJwt}}
+Content-Type: application/json
+
+{
+  "formCode": "{{helpFormCode}}",
+  "stepOrder": 1,
+  "title": "Open the form",
+  "contentHtml": "<p>Open the selected form and review the required fields.</p>",
+  "tips": "Check the required fields before continuing."
+}
+
+### Read a form help step
+GET {{helpApiBaseUrl}}/api/FormHelpSteps/{{helpStepId}}
+Authorization: Bearer {{helpJwt}}
+Accept: application/json
+
+### Update a form help step
+PUT {{helpApiBaseUrl}}/api/FormHelpSteps/{{helpStepId}}
+Authorization: Bearer {{helpJwt}}
+Content-Type: application/json
+
+{
+  "stepOrder": 1,
+  "title": "Review the form",
+  "contentHtml": "<p>Review required fields before completing the form.</p>",
+  "tips": "Save your changes after reviewing."
+}
+
+### Delete a form help step
+DELETE {{helpApiBaseUrl}}/api/FormHelpSteps/{{helpStepId}}
+Authorization: Bearer {{helpJwt}}
+Accept: application/json
+
+###
