@@ -3,9 +3,13 @@
   "scripts": {
     "start": "npm run start:fe",
     "build": "npm run build:fe",
+    "test:e2e": "playwright test",
     "fe:install": "npm --prefix ./ClientApplicationV3 install",
     "start:fe": "npm --prefix ./ClientApplicationV3 run start --",
     "build:fe": "npm --prefix ./ClientApplicationV3 run build --",
     "build:fe:dev": "npm --prefix ./ClientApplicationV3 run build -- --configuration development"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }
