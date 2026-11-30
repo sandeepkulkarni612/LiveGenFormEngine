@@ -88,4 +88,82 @@ describe('ApplicationHelpComponent', () => {
 
     fixture.destroy();
   });
+
+  it('sorts loaded steps and chooses the next available order', async () => {
+    const formHelpStepsService = {
+      getByForm: vi.fn().mockResolvedValue([
+        {
+          recordId: 'step-2',
+          formCode: 'FORM-1',
+          stepOrder: 2,
+          title: 'Second step',
+          contentHtml: '',
+          tips: '',
+          createdAt: '',
+          updatedAt: ''
+        },
+        {
+          recordId: 'step-1',
+          formCode: 'FORM-1',
+          stepOrder: 1,
+          title: 'First step',
+          contentHtml: '',
+          tips: '',
+          createdAt: '',
+          updatedAt: ''
+        }
+      ]),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn()
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [ApplicationHelpComponent],
+      providers: [
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
+        { provide: FormCSSService, useValue: { GetAllFormList: vi.fn().mockResolvedValue([]) } },
+        { provide: FormHelpStepsService, useValue: formHelpStepsService }
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ApplicationHelpComponent);
+    const component = fixture.componentInstance;
+    component.selectedFormCode = 'FORM-1';
+
+    await component.onSelectedFormChange();
+
+    expect(component.formHelpSteps.map(step => step.title)).toEqual(['First step', 'Second step']);
+    expect(component.stepOrder).toBe(3);
+    fixture.destroy();
+  });
+
+  it('shows a save error and clears the saving state when create fails', async () => {
+    const formHelpStepsService = {
+      getByForm: vi.fn(),
+      create: vi.fn().mockRejectedValue(new Error('Request failed')),
+      update: vi.fn(),
+      delete: vi.fn()
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [ApplicationHelpComponent],
+      providers: [
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
+        { provide: FormCSSService, useValue: { GetAllFormList: vi.fn().mockResolvedValue([]) } },
+        { provide: FormHelpStepsService, useValue: formHelpStepsService }
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ApplicationHelpComponent);
+    const component = fixture.componentInstance;
+    component.selectedFormCode = 'FORM-1';
+    component.stepTitle = 'Start here';
+
+    await component.saveStep();
+
+    expect(component.formHelpError).toBe('Could not save this step. Please try again.');
+    expect(component.isSavingStep).toBe(false);
+    fixture.destroy();
+  });
 });
