@@ -7,8 +7,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: livegen-production
+  group: livegen-client-deployments
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
@@ -23,7 +24,8 @@ jobs:
 
     env:
       DEPLOY_PATH: /var/www/livegen_demo_prod
-      API_SERVICES: "livegen7257.service livegen7252.service livegen7254.service livegen7256.service"
+      FRONTEND_ROOT: /var/www/livegen_demo_prod/frontend/current/browser
+      API_SERVICES: "livegen7257.service livegen7258.service"
       ENV_FILE: /etc/livegen/prod.env
 
     steps:
@@ -57,39 +59,83 @@ jobs:
           node --version
           npm --version
 
-      - name: Build and Publish Production
-        run: |
-          dotnet publish -c Release -o "$RUNNER_TEMP/livegen-prd-publish"
+      - name: Install Frontend Dependencies
+        working-directory: ClientApplicationV3
+        run: npm ci --legacy-peer-deps
 
-      - name: Verify Publish Output
+      - name: Publish API
         run: |
-          test -f "$RUNNER_TEMP/livegen-prd-publish/LiveGenFormEngineServer.dll"
-          test -f "$RUNNER_TEMP/livegen-prd-publish/appsettings.json"
-          test -f "$RUNNER_TEMP/livegen-prd-publish/wwwroot/index.html"
-          /usr/bin/grep -q '<app-root' "$RUNNER_TEMP/livegen-prd-publish/wwwroot/index.html"
+          dotnet publish -c Release -p:SkipAngularBuild=true \
+            -o "$RUNNER_TEMP/livegen-prd-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
 
-      - name: Deploy Production
+      - name: Verify Build Output
+        run: |
+          publish_path="$RUNNER_TEMP/livegen-prd-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          test -f "$publish_path/LiveGenFormEngineServer.dll"
+          test -f "$publish_path/appsettings.json"
+
+      - name: Prepare Production Frontend
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
             echo "Configure the RUNNER_SUDO_PASSWORD secret in the LIVEGEN_DEMO_PROD GitHub environment."
             exit 1
           fi
-          tar -czf "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
-            -C "$RUNNER_TEMP/livegen-prd-publish" .
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
+          sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH/frontend"
+          sudo_with_password /usr/bin/chown -R "$(id -un)" "$DEPLOY_PATH/frontend"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Build Production Frontend Release
+        working-directory: ClientApplicationV3
+        run: |
+          set -e
+          frontend_release="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          npm run build -- --configuration production --output-path "$frontend_release"
+          test -f "$frontend_release/browser/index.html"
+          grep -q '<app-root' "$frontend_release/browser/index.html"
+          chmod -R a+rX "$frontend_release"
+
+      - name: Deploy Production API
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure the RUNNER_SUDO_PASSWORD secret in the LIVEGEN_DEMO_PROD GitHub environment."
+            exit 1
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          if ! sudo_with_password /usr/bin/test -f "$ENV_FILE"; then
+            echo "Required environment file not found: $ENV_FILE"
+            exit 1
+          fi
+          for service in $API_SERVICES; do
+            if [ "$(systemctl show --property=WorkingDirectory --value "$service")" != "$DEPLOY_PATH" ] ||
+               ! systemctl show --property=ExecStart --value "$service" |
+                 /usr/bin/grep -Fq "$DEPLOY_PATH/LiveGenFormEngineServer.dll" ||
+               ! systemctl show --property=EnvironmentFiles --value "$service" |
+                 /usr/bin/grep -Fq "$ENV_FILE"; then
+              echo "$service is not configured for the production deployment."
+              exit 1
+            fi
+          done
+          publish_path="$RUNNER_TEMP/livegen-prd-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          backup_path="$RUNNER_TEMP/livegen-api-backup-prod-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH"
-          sudo_with_password /usr/bin/tar -xzf \
-            "$RUNNER_TEMP/livegen-prd-deploy.tar.gz" \
-            -C "$DEPLOY_PATH"
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            backup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system $API_SERVICES
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            deploy "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system $API_SERVICES
           sudo_with_password /usr/bin/chown -R www-data:www-data "$DEPLOY_PATH"
-          test -f "$DEPLOY_PATH/wwwroot/index.html"
+          sudo_with_password /usr/bin/chown -R "$(id -un)" "$DEPLOY_PATH/frontend"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Restart Production APIs
         run: |
+          set -o pipefail
           if [ -z "$SUDO_PASSWORD" ]; then
             echo "Configure the RUNNER_SUDO_PASSWORD secret in the LIVEGEN_DEMO_PROD GitHub environment."
             exit 1
@@ -109,16 +155,234 @@ jobs:
           done
           sudo_with_password /usr/bin/systemctl daemon-reload
           for service in $API_SERVICES; do
+            port="${service#livegen}"
+            port="${port%.service}"
+            case "$port" in
+              7257|7258) ;;
+              *) echo "Unexpected production API service: $service"; exit 1 ;;
+            esac
             sudo_with_password /usr/bin/systemctl restart "$service"
-            systemctl is-active "$service"
+            healthy=false
+            for ((attempt = 0; attempt < 30; attempt++)); do
+              if systemctl is-active --quiet "$service" &&
+                 /usr/bin/curl --noproxy '*' --fail --silent --show-error \
+                   --connect-timeout 2 --max-time 3 -H 'X-Forwarded-Proto: https' \
+                   "http://127.0.0.1:$port/health" |
+                   /usr/bin/grep -Eq '"[Ss]tatus"[[:space:]]*:[[:space:]]*"Healthy"'; then
+                healthy=true
+                break
+              fi
+              sleep 2
+            done
+            if [ "$healthy" != true ]; then
+              echo "$service did not become healthy on port $port."
+              exit 1
+            fi
           done
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
-      - name: Validate Nginx
+      - name: Update Production Nginx Upstream
         run: |
-          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/sbin/nginx -t
-          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl reload nginx
+          set -o pipefail
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          nginx_config=/etc/nginx/nginx.conf
+          source_file=''
+          rewritten_file=''
+          candidate=''
+          backup=''
+          frontend_link="$DEPLOY_PATH/frontend/current"
+          temporary_link="$DEPLOY_PATH/frontend/.current-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          frontend_release="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          previous_frontend=''
+          frontend_switched=false
+          temporary_created=false
+          restore_required=false
+          cleanup() {
+            if [ "$temporary_created" = true ]; then
+              sudo_with_password /usr/bin/rm -f -- "$temporary_link"
+            fi
+            if [ "$frontend_switched" = true ]; then
+              echo "Restoring the previous frontend link."
+              if [ -n "$previous_frontend" ]; then
+                if sudo_with_password /usr/bin/ln -s -- "$previous_frontend" "$temporary_link" &&
+                   sudo_with_password /usr/bin/mv -Tf -- "$temporary_link" "$frontend_link"; then
+                  frontend_switched=false
+                else
+                  echo "Frontend rollback failed; restore $frontend_link manually."
+                fi
+              elif sudo_with_password /usr/bin/rm -f -- "$frontend_link"; then
+                frontend_switched=false
+              else
+                echo "Frontend rollback failed; remove $frontend_link manually."
+              fi
+            fi
+            if [ "$restore_required" = true ]; then
+              echo "Restoring the previous Nginx configuration."
+              if sudo_with_password /usr/bin/cp -p -- "$backup" "$nginx_config" &&
+                 sudo_with_password /usr/sbin/nginx -t &&
+                 sudo_with_password /usr/bin/systemctl reload nginx; then
+                restore_required=false
+              else
+                echo "Nginx rollback failed. Previous configuration retained at $backup."
+              fi
+            fi
+            if [ -n "$source_file" ]; then /usr/bin/rm -f -- "$source_file"; fi
+            if [ -n "$rewritten_file" ]; then /usr/bin/rm -f -- "$rewritten_file"; fi
+            if [ -n "$candidate" ]; then sudo_with_password /usr/bin/rm -f -- "$candidate"; fi
+            if [ -n "$backup" ] && [ "$restore_required" = false ] && [ "$frontend_switched" = false ]; then
+              sudo_with_password /usr/bin/rm -f -- "$backup"
+            fi
+          }
+          trap cleanup EXIT
+          count_upstreams() {
+            /usr/bin/awk '/^[[:space:]]*upstream[[:space:]]+livegen_prd_api[[:space:]]*\{/ { count++ } END { print count+0 }'
+          }
+          main_count=$(sudo_with_password /usr/bin/cat "$nginx_config" | count_upstreams)
+          all_count=$(sudo_with_password /usr/sbin/nginx -T | count_upstreams)
+          if [ "$main_count" -ne 1 ] || [ "$all_count" -ne 1 ]; then
+            echo "Production Nginx upstream is missing or ambiguous."
+            exit 1
+          fi
+          source_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-prod-nginx.XXXXXX")
+          if ! sudo_with_password /usr/bin/cat "$nginx_config" |
+            /usr/bin/awk '
+              /^[[:space:]]*upstream[[:space:]]+livegen_prd_api[[:space:]]*\{/ {
+                found++
+                if (found > 1) exit 2
+                in_upstream = 1
+                print
+                print "        server 127.0.0.1:7257 max_fails=3 fail_timeout=30s;"
+                print "        server 127.0.0.1:7258 max_fails=3 fail_timeout=30s;"
+                next
+              }
+              in_upstream && /^[[:space:]]*server[[:space:]]+/ { next }
+              in_upstream && /^[[:space:]]*\}/ { in_upstream = 0 }
+              { print }
+              END { if (found != 1 || in_upstream) exit 2 }
+            ' > "$source_file"; then
+            echo "Could not safely update the production Nginx upstream."
+            exit 1
+          fi
+          rewritten_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-prod-root.XXXXXX")
+          if ! /usr/bin/awk -v new_root="$FRONTEND_ROOT" -v deploy_path="$DEPLOY_PATH" '
+            /^    server[[:space:]]*\{[[:space:]]*$/ {
+              in_server = 1; block = $0 ORS; changed = $0 ORS
+              matches = 0; https = 0; names = 0; roots = 0; invalid_root = 0; proxy = 0
+              next
+            }
+            in_server {
+              line = $0
+              if ($0 ~ /^[[:space:]]*server_name([[:space:]]|$)/) names = 1
+              if (names && $0 ~ /(^|[[:space:]])livegentechnologies[.]com([;[:space:]]|$)/) matches = 1
+              if (names && $0 ~ /;/) names = 0
+              if ($0 ~ /^[[:space:]]*listen[[:space:]]+443([[:space:];]|$)/) https = 1
+              if (index($0, "proxy_pass http://livegen_prd_api;")) proxy = 1
+              if ($0 ~ /^[[:space:]]*root[[:space:]]+[^;]+;/) {
+                roots++
+                if (index($0, "root " deploy_path "/wwwroot;") == 0 &&
+                    index($0, "root " deploy_path "/frontend/browser;") == 0 &&
+                    index($0, "root " new_root ";") == 0) invalid_root = 1
+                line = "        root " new_root ";"
+              }
+              block = block $0 ORS
+              changed = changed line ORS
+              if ($0 ~ /^    \}[[:space:]]*$/) {
+                if (matches && https) {
+                  found++
+                  if (found != 1 || roots != 1 || invalid_root || !proxy) exit 2
+                  printf "%s", changed
+                } else printf "%s", block
+                in_server = 0
+              }
+              next
+            }
+            { print }
+            END { if (found != 1 || in_server) exit 2 }
+          ' "$source_file" > "$rewritten_file"; then
+            echo "Could not safely update the production Nginx frontend root."
+            exit 1
+          fi
+          candidate=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-candidate.XXXXXX")
+          backup=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-backup.XXXXXX")
+          sudo_with_password /usr/bin/cp -- "$rewritten_file" "$candidate"
+          sudo_with_password /usr/bin/chmod --reference="$nginx_config" "$candidate"
+          sudo_with_password /usr/bin/chown --reference="$nginx_config" "$candidate"
+          sudo_with_password /usr/sbin/nginx -t -c "$candidate"
+          sudo_with_password /usr/bin/cp -p -- "$nginx_config" "$backup"
+          if sudo_with_password /usr/bin/test -L "$frontend_link"; then
+            previous_frontend=$(sudo_with_password /usr/bin/readlink "$frontend_link")
+          elif sudo_with_password /usr/bin/test -e "$frontend_link"; then
+            echo "$frontend_link is not a symlink; refusing to replace it."
+            exit 1
+          fi
+          sudo_with_password /usr/bin/ln -s -- "$frontend_release" "$temporary_link"
+          temporary_created=true
+          sudo_with_password /usr/bin/mv -Tf -- "$temporary_link" "$frontend_link"
+          temporary_created=false
+          frontend_switched=true
+          sudo_with_password /usr/bin/mv -f -- "$candidate" "$nginx_config"
+          candidate=''
+          restore_required=true
+          sudo_with_password /usr/sbin/nginx -t
+          sudo_with_password /usr/bin/systemctl reload nginx
+          if [ "$(/usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+            --connect-timeout 2 --max-time 3 --resolve "livegentechnologies.com:443:127.0.0.1" \
+            "https://livegentechnologies.com/api/status")" != 'App Started' ]; then
+            echo "Production API did not respond through Nginx."
+            exit 1
+          fi
+          response_file="$RUNNER_TEMP/livegen-prod-frontend.html"
+          frontend_verified=false
+          for ((attempt = 0; attempt < 10; attempt++)); do
+            if /usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+              --connect-timeout 2 --max-time 3 --resolve "livegentechnologies.com:443:127.0.0.1" \
+              "https://livegentechnologies.com/index.html" > "$response_file" &&
+              /usr/bin/cmp -s "$FRONTEND_ROOT/index.html" "$response_file"; then
+              frontend_verified=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$frontend_verified" != true ]; then
+            echo "Production frontend did not match the new release."
+            exit 1
+          fi
+          restore_required=false
+          frontend_switched=false
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Restore Production API on Failure
+        if: ${{ failure() || cancelled() }}
+        run: |
+          backup_path="$RUNNER_TEMP/livegen-api-backup-prod-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if [ ! -e "$backup_path" ]; then
+            echo "No API backup was created."
+            exit 0
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          publish_path="$RUNNER_TEMP/livegen-prd-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            restore "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system $API_SERVICES
+          if sudo_with_password /usr/bin/test -f "$backup_path/ready"; then
+            sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+              cleanup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system $API_SERVICES
+          fi
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Remove Production API Backup
+        run: |
+          publish_path="$RUNNER_TEMP/livegen-prd-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          backup_path="$RUNNER_TEMP/livegen-api-backup-prod-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            cleanup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system $API_SERVICES
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 

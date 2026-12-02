@@ -2,6 +2,7 @@
 
 @import "tailwindcss";
 @import "ngx-toastr/toastr";
+@import "./theme-dark.css";
 
 /* Global styles */
 * {

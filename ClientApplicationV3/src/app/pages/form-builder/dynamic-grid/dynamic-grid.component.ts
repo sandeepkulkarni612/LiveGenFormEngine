@@ -26,6 +26,7 @@ import { CommonDataUpdateService } from '../../../services/CommonDataUpdate.serv
 @Component({
   selector: 'app-dynamic-grid',
   standalone: true,
+  host: { class: 'theme-light' },
   imports: [CommonModule, FormsModule, ReactiveFormsModule, DynamicSectionComponent, DragDropModule, MatIconModule, AiGridAssistantComponent, RecordViewComponent],
   providers: [DatePipe],
   templateUrl: './dynamic-grid.component.html',

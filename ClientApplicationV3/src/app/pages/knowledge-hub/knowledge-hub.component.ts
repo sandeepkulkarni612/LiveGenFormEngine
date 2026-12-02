@@ -73,7 +73,7 @@ type BrowserSpeechRecognitionCtor = new () => BrowserSpeechRecognition;
     </div>
 
     <ng-template #articleManagerView>
-      <div class="h-[calc(90vh-25px)] overflow-auto rounded-xl border border-slate-200 bg-linear-to-br from-slate-50 via-white to-blue-50 p-4 shadow">
+      <div class="h-[calc(90vh-25px)] overflow-auto rounded-xl p-4 shadow">
         <div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
           <section class="xl:col-span-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="mb-4 flex items-start justify-between gap-3">

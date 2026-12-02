@@ -73,17 +73,47 @@ jobs:
           node --version
           npm --version
 
-      - name: Build and Publish
+      - name: Install Frontend Dependencies
+        working-directory: ClientApplicationV3
+        run: npm ci --legacy-peer-deps
+
+      - name: Publish API
         run: |
-          dotnet publish -c Release -o "$RUNNER_TEMP/livegen-${CLIENT_ID}-publish"
+          dotnet publish -c Release -p:SkipAngularBuild=true \
+            -o "$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
 
       - name: Verify Publish Output
         run: |
-          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-publish"
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           test -f "$publish_path/LiveGenFormEngineServer.dll"
           test -f "$publish_path/appsettings.json"
-          test -f "$publish_path/wwwroot/index.html"
-          grep -q '<app-root' "$publish_path/wwwroot/index.html"
+
+      - name: Check Client Service Ownership
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          for ((index = 0; index < 4; index++)); do
+            port=$((START_PORT + index))
+            for service in "livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service"; do
+              fragment=$(systemctl show --property=FragmentPath --value "$service")
+              if [ -n "$fragment" ]; then
+                if [ "$fragment" != "/etc/systemd/system/$service" ] ||
+                   ! sudo_with_password /usr/bin/grep -Fxq "WorkingDirectory=${DEPLOY_PATH}" "$fragment" ||
+                   ! sudo_with_password /usr/bin/grep -Fxq \
+                     "ExecStart=/usr/bin/dotnet ${DEPLOY_PATH}/LiveGenFormEngineServer.dll --urls=http://127.0.0.1:${port}" "$fragment"; then
+                  echo "Service $service is not owned by client $CLIENT_ID; refusing to change it."
+                  exit 1
+                fi
+              fi
+            done
+          done
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Deploy Client
         run: |
@@ -94,7 +124,7 @@ jobs:
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
-          if ! sudo_with_password /usr/bin/test -r "$ENV_FILE"; then
+          if ! sudo_with_password /usr/bin/test -f "$ENV_FILE"; then
             echo "Required client environment file is missing or unreadable: $ENV_FILE"
             exit 1
           fi
@@ -104,16 +134,35 @@ jobs:
             echo "Client environment file must define ConnectionStrings__DefaultConnection for the dedicated $DB_NAME database."
             exit 1
           fi
-          tar -czf "$RUNNER_TEMP/livegen-${CLIENT_ID}-deploy.tar.gz" \
-            -C "$RUNNER_TEMP/livegen-${CLIENT_ID}-publish" .
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          services=()
+          for ((index = 0; index < 4; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
           sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH" "$STORAGE_PATH"
-          sudo_with_password /usr/bin/tar -xzf \
-            "$RUNNER_TEMP/livegen-${CLIENT_ID}-deploy.tar.gz" \
-            -C "$DEPLOY_PATH"
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            backup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            deploy "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
           sudo_with_password /usr/bin/chown -R www-data:www-data \
             "$DEPLOY_PATH" "$STORAGE_PATH"
+          # The frontend is built in place under $DEPLOY_PATH/frontend; the runner needs write access.
+          sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH/frontend"
+          sudo_with_password /usr/bin/chown -R "$(id -un)" "$DEPLOY_PATH/frontend"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Build Frontend In Place
+        working-directory: ClientApplicationV3
+        run: |
+          set -e
+          frontend_root="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          npm run build -- --configuration production --output-path "$frontend_root"
+          test -f "$frontend_root/browser/index.html"
+          grep -q '<app-root' "$frontend_root/browser/index.html"
+          chmod -R a+rX "$frontend_root"
 
       - name: Configure and Restart Client APIs
         run: |
@@ -126,7 +175,7 @@ jobs:
           }
           for ((index = 0; index < INSTANCE_COUNT; index++)); do
             port=$((START_PORT + index))
-            service="livegen-${CLIENT_ID}-${port}.service"
+            service="livegen${port}.service"
             service_file="$RUNNER_TEMP/$service"
             cat > "$service_file" <<EOF
           [Unit]
@@ -157,9 +206,24 @@ jobs:
           sudo_with_password /usr/bin/systemctl daemon-reload
           for ((index = 0; index < INSTANCE_COUNT; index++)); do
             port=$((START_PORT + index))
-            service="livegen-${CLIENT_ID}-${port}.service"
-            sudo_with_password /usr/bin/systemctl enable "$service"
-            sudo_with_password /usr/bin/systemctl restart "$service"
+            service="livegen${port}.service"
+            legacy_service="livegen-${CLIENT_ID}-${port}.service"
+            legacy_active=false
+            legacy_enabled=false
+            if systemctl is-active --quiet "$legacy_service"; then
+              legacy_active=true
+            fi
+            if systemctl is-enabled --quiet "$legacy_service"; then
+              legacy_enabled=true
+            fi
+            if [ "$legacy_active" = true ] || [ "$legacy_enabled" = true ]; then
+              sudo_with_password /usr/bin/systemctl disable --now "$legacy_service"
+            fi
+            if ! sudo_with_password /usr/bin/systemctl enable "$service" ||
+               ! sudo_with_password /usr/bin/systemctl restart "$service"; then
+              echo "Failed to enable or restart $service."
+              exit 1
+            fi
             healthy=false
             for ((attempt = 0; attempt < 30; attempt++)); do
               if systemctl is-active --quiet "$service" &&
@@ -226,6 +290,7 @@ jobs:
           upstream_file=''
           server_file=''
           inventory_file=''
+          state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           restore_required=false
           cleanup() {
             for file in "$source_file" "$input_file" "$upstream_file" "$server_file" "$inventory_file"; do
@@ -239,7 +304,7 @@ jobs:
             if [ -n "$backup" ]; then
               if [ "$restore_required" = true ]; then
                 echo "Previous Nginx configuration retained at $backup for manual recovery."
-              else
+              elif [ ! -f "$state_file" ]; then
                 sudo_with_password /usr/bin/rm -f -- "$backup"
               fi
             fi
@@ -341,17 +406,20 @@ jobs:
           sudo_with_password /usr/bin/chown --reference="$nginx_config" "$candidate"
           sudo_with_password /usr/sbin/nginx -t -c "$candidate"
           sudo_with_password /usr/bin/cp -p -- "$nginx_config" "$backup"
+          printf '%s\n' "$backup" > "$state_file"
           sudo_with_password /usr/bin/mv -f -- "$candidate" "$nginx_config"
           candidate=''
           restore_required=true
 
           rollback_nginx() {
             echo "Restoring the previous Nginx configuration."
-            sudo_with_password /usr/bin/mv -f -- "$backup" "$nginx_config"
-            backup=''
-            restore_required=false
+            sudo_with_password /usr/bin/cp -p -- "$backup" "$nginx_config"
             sudo_with_password /usr/sbin/nginx -t
             sudo_with_password /usr/bin/systemctl reload nginx
+            sudo_with_password /usr/bin/rm -f -- "$backup"
+            /usr/bin/rm -f -- "$state_file"
+            backup=''
+            restore_required=false
           }
           if ! sudo_with_password /usr/sbin/nginx -t ||
              ! sudo_with_password /usr/bin/systemctl reload nginx; then
@@ -376,11 +444,148 @@ jobs:
           restore_required=false
           for ((index = INSTANCE_COUNT; index < 4; index++)); do
             port=$((START_PORT + index))
-            service="livegen-${CLIENT_ID}-${port}.service"
-            if sudo_with_password /usr/bin/test -f "/etc/systemd/system/$service"; then
-              sudo_with_password /usr/bin/systemctl disable --now "$service"
-            fi
+            for service in "livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service"; do
+              if sudo_with_password /usr/bin/test -f "/etc/systemd/system/$service"; then
+                sudo_with_password /usr/bin/systemctl disable --now "$service"
+              fi
+            done
           done
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Activate Frontend
+        run: |
+          set -o pipefail
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          frontend_root="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/browser"
+          link="$DEPLOY_PATH/wwwroot"
+          temporary_link="$DEPLOY_PATH/.wwwroot-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          previous_target=''
+          temporary_created=false
+          frontend_switched=false
+          cleanup() {
+            if [ "$temporary_created" = true ]; then
+              sudo_with_password /usr/bin/rm -f -- "$temporary_link"
+            fi
+            if [ "$frontend_switched" = true ]; then
+              echo "Restoring the previous frontend link."
+              if [ -n "$previous_target" ]; then
+                sudo_with_password /usr/bin/ln -s -- "$previous_target" "$temporary_link"
+                sudo_with_password /usr/bin/mv -Tf -- "$temporary_link" "$link"
+              else
+                sudo_with_password /usr/bin/rm -f -- "$link"
+              fi
+            fi
+          }
+          trap cleanup EXIT
+          if sudo_with_password /usr/bin/test -L "$link"; then
+            previous_target=$(sudo_with_password /usr/bin/readlink "$link")
+          elif sudo_with_password /usr/bin/test -e "$link"; then
+            echo "$link is not a symlink; refusing to replace it."
+            exit 1
+          fi
+          sudo_with_password /usr/bin/ln -s -- "$frontend_root" "$temporary_link"
+          temporary_created=true
+          sudo_with_password /usr/bin/mv -Tf -- "$temporary_link" "$link"
+          temporary_created=false
+          frontend_switched=true
+          response_file="$RUNNER_TEMP/livegen-${CLIENT_ID}-frontend.html"
+          frontend_verified=false
+          for ((attempt = 0; attempt < 10; attempt++)); do
+            if /usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+              --connect-timeout 2 --max-time 3 --resolve "$HOSTNAME:443:127.0.0.1" \
+              "https://$HOSTNAME/index.html" > "$response_file" &&
+              /usr/bin/cmp -s "$frontend_root/index.html" "$response_file"; then
+              frontend_verified=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$frontend_verified" != true ]; then
+            echo "Frontend verification failed."
+            exit 1
+          fi
+          frontend_switched=false
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Restore Client Nginx on Failure
+        if: ${{ failure() || cancelled() }}
+        run: |
+          state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          if [ ! -f "$state_file" ]; then
+            echo "No client Nginx backup was created."
+            exit 0
+          fi
+          backup=$(/usr/bin/cat "$state_file")
+          if ! [[ "$backup" =~ ^/etc/nginx/nginx[.]conf[.]livegen-backup[.][a-zA-Z0-9]{6}$ ]]; then
+            echo "Invalid client Nginx backup path."
+            exit 1
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          sudo_with_password /usr/bin/cp -p -- "$backup" /etc/nginx/nginx.conf
+          sudo_with_password /usr/sbin/nginx -t
+          sudo_with_password /usr/bin/systemctl reload nginx
+          sudo_with_password /usr/bin/rm -f -- "$backup"
+          /usr/bin/rm -f -- "$state_file"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Restore Client API on Failure
+        if: ${{ failure() || cancelled() }}
+        run: |
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          if [ ! -e "$backup_path" ]; then
+            echo "No API backup was created."
+            exit 0
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          services=()
+          for ((index = 0; index < 4; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            restore "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+          if sudo_with_password /usr/bin/test -f "$backup_path/ready"; then
+            sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+              cleanup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+          fi
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Remove Client Nginx Backup
+        run: |
+          state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          backup=$(/usr/bin/cat "$state_file")
+          if ! [[ "$backup" =~ ^/etc/nginx/nginx[.]conf[.]livegen-backup[.][a-zA-Z0-9]{6}$ ]]; then
+            echo "Invalid client Nginx backup path."
+            exit 1
+          fi
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/rm -f -- "$backup"
+          /usr/bin/rm -f -- "$state_file"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Remove Client API Backup
+        run: |
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          services=()
+          for ((index = 0; index < 4; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            cleanup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
