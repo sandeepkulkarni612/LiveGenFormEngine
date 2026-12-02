@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Models;
+using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Repository;
 
 
@@ -14,6 +14,8 @@ namespace LiveGenFormEngineServer.Services
         Task<List<Dictionary<string, object>>> DeleteMobileUserByRecordIdService(string RecordId, string DeletingUser);
 
         Task<List<Dictionary<string, object>>> GetAllMobileJobService();
+        Task<List<Dictionary<string, object>>> GetMyAssignedMobileJobsService(string userEmail);
+        Task<bool> CompleteMyAssignedMobileJobService(Guid jobRecordId, string userEmail, CancellationToken cancellationToken);
         Task<List<Dictionary<string, object>>> GetMobileJobByRecordIdService(string RecordId);
         Task<List<Dictionary<string, object>>> GetListOfAllMobileJobsAssignedByUserService(string user);
         Task<List<Dictionary<string, object>>> InsertNewMobileJobService(CommonPayload userRegistration);
@@ -70,6 +72,19 @@ namespace LiveGenFormEngineServer.Services
         public async Task<List<Dictionary<string, object>>> GetAllMobileJobService()
         {
             return await _repository.GetAllMobileJobRepository();
+        }
+
+        public async Task<List<Dictionary<string, object>>> GetMyAssignedMobileJobsService(string userEmail)
+        {
+            return await _repository.GetMyAssignedMobileJobsRepository(userEmail);
+        }
+
+        public async Task<bool> CompleteMyAssignedMobileJobService(
+            Guid jobRecordId,
+            string userEmail,
+            CancellationToken cancellationToken)
+        {
+            return await _repository.CompleteMyAssignedMobileJobRepository(jobRecordId, userEmail, cancellationToken);
         }
 
         public async Task<List<Dictionary<string, object>>> GetListOfAllMobileJobsAssignedByUserService(string user)

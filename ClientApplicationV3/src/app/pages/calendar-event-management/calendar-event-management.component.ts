@@ -37,7 +37,7 @@ interface CalendarDayCell {
   standalone: true,
   imports: [CommonModule, FormsModule, MatIconModule],
   template: `
-    <div class="h-[calc(90vh-25px)] overflow-hidden bg-linear-to-br from-slate-100 via-white to-sky-50 p-3 md:p-4 rounded-xl border border-slate-200 shadow">
+    <div class="h-[calc(90vh-25px)] overflow-hidden p-3 md:p-4 rounded-xl  shadow">
       <div class="h-full grid grid-cols-1 xl:grid-cols-12 gap-4">
         <section class="xl:col-span-9 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col min-h-0 overflow-hidden">
           <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-3">

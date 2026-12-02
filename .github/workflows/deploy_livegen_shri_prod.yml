@@ -1,0 +1,21 @@
+name: LIVEGEN_SHRI_PROD
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy_livegen_client_reusable.yml
+    with:
+      client_id: shri
+      hostname: shri.livegentechnologies.com
+      deploy_path: /var/www/livegen_shri_prod
+      db_name: livegen_shri_prod
+      env_file: /etc/livegen/shri.env
+      storage_path: /mnt/CloudStorage/DB_Files/shri
+      environment_name: LIVEGEN_SHRI_PROD
+      start_port: "7351"
+    secrets: inherit
