@@ -608,7 +608,7 @@ import { DynamicFieldComponent } from '../form-builder/dynamic-field/dynamic-fie
                 </div>
 
                 <!-- Document with Expiration (Photo with Doc Expiration) -->
-                <div *ngIf="field.type === 'documentwithexpiration' || field.type === 'photowithdocexpiration'" class="mt-1 space-y-2">
+                <div *ngIf="field.type === 'documentwithexpiration'" class="mt-1 space-y-2">
                   <label class="flex items-center gap-2 cursor-pointer border-2 border-dashed border-gray-300 rounded-lg p-3 hover:border-blue-400 transition">
                     <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
@@ -1959,7 +1959,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
   private async applyPendingFileMetadata(): Promise<void> {
     const fileFields = this.flatFields.filter(f =>
-      ['photowithcomment', 'webcamphoto', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote'].includes(String(f.type || '').toLowerCase())
+      ['photowithcomment', 'webcamphoto', 'documentwithexpiration', 'documentwithexpirationandremarknote'].includes(String(f.type || '').toLowerCase())
     );
 
     for (const field of fileFields) {
@@ -2041,7 +2041,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   }
 
   private async loadExistingFiles(): Promise<void> {
-    const fileFieldTypes = new Set(['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation']);
+    const fileFieldTypes = new Set(['file', 'fileupload', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation']);
     const fileFields = this.flatFields.filter(f => fileFieldTypes.has(this.fieldType(f)) && f.name);
     if (!fileFields.length) return;
 
@@ -2266,12 +2266,12 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       }
 
       // File-upload types: main control + sub-controls
-      if (['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(fieldType)) {
+      if (['file', 'fileupload', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(fieldType)) {
         group[field.name] = ['', validators]; // stores GUID after upload
         if (fieldType === 'photowithcomment') {
           group[field.name + '_comment'] = [''];
         }
-        if (fieldType === 'photowithdocexpiration' || fieldType === 'documentwithexpiration') {
+        if (fieldType === 'documentwithexpiration') {
           group[field.name + '_from_date'] = [''];
           group[field.name + '_to_date'] = [''];
         }
@@ -2380,7 +2380,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       if (fieldType === 'photowithcomment') {
         patch[field.name + '_comment'] = data[field.name + '_comment'] ?? '';
       }
-      if (fieldType === 'photowithdocexpiration' || fieldType === 'documentwithexpiration') {
+      if (fieldType === 'documentwithexpiration') {
         patch[field.name + '_from_date'] = data[field.name + '_from_date'] ?? '';
         patch[field.name + '_to_date'] = data[field.name + '_to_date'] ?? '';
       }
@@ -3169,7 +3169,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
   private isFileUploadType(type: string): boolean {
     const t = String(type || '').toLowerCase();
-    return ['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(t);
+    return ['file', 'fileupload', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(t);
   }
 
   isMobileCustomField(field: any): boolean {
@@ -3554,7 +3554,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       'repeater', 'repeatable-section',
       'text', 'email', 'password', 'url', 'tel', 'number', 'date', 'time', 'datetime', 'textarea',
       'select', 'checkbox', 'toggle', 'radio', 'range', 'multiselect',
-      'file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote',
+      'file', 'fileupload', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote',
       'colorpicker', 'currency', 'otp', 'duration', 'daterange', 'tags', 'rating', 'buttongroup', 'cardselect',
       'autocomplete', 'cascadeselect', 'formula', 'counter', 'qrcodedisplay', 'statusbadge', 'matrix', 'progressbar',
       'voiceinput', 'barcodescanner', 'signature', 'gps', 'webcamphoto', 'imageannotation'

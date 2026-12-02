@@ -33,7 +33,7 @@ interface MeetingItem {
   standalone: true,
   imports: [CommonModule, FormsModule, MatIconModule],
   template: `
-    <div class="h-[calc(90vh-25px)] overflow-auto rounded-xl border border-slate-200 bg-linear-to-br from-cyan-50 via-white to-emerald-50 p-4 shadow">
+    <div class="h-[calc(90vh-25px)] overflow-auto rounded-xl p-4 shadow">
       <div class="mx-auto max-w-6xl space-y-4">
         <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div class="flex flex-wrap items-start justify-between gap-3">

@@ -77,7 +77,7 @@ test('creates, edits, and deletes a form help step', async ({ page }) => {
   });
 
   await page.goto('/dashboard/application-help');
-  await expect(page.getByRole('heading', { name: 'Form Help Steps' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Form Coach' })).toBeVisible();
   await page.getByLabel('Select form').selectOption('FORM-1');
   await expect(page.getByText(/No steps yet/)).toBeVisible();
 
@@ -109,8 +109,16 @@ test('creates, edits, and deletes a form help step', async ({ page }) => {
     tips: 'Confirm the area is safe.'
   });
 
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Delete step' }).click();
+  const confirmation = page.getByRole('alertdialog');
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation).toContainText('Delete “Prepare for inspection”?');
+  await confirmation.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirmation).toBeHidden();
+  expect(steps).toHaveLength(1);
+
+  await page.getByRole('button', { name: 'Delete step' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete step' }).click();
   await expect(page.getByText(/No steps yet/)).toBeVisible();
   expect(steps).toHaveLength(0);
 });
