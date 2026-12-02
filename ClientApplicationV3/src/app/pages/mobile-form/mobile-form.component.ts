@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { EnvService } from '../../services/EnvService';
 import { UtilityHelperService } from '../../utils/UtilityHelper.service';
@@ -16,11 +16,19 @@ import { DynamicFieldComponent } from '../form-builder/dynamic-field/dynamic-fie
   template: `
     <div class="min-h-screen bg-gray-50 flex flex-col">
       <!-- Header -->
-      <div class="bg-blue-600 text-white px-4 py-3 flex items-center gap-3 shadow">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-        </svg>
-        <span class="font-semibold text-lg">{{ formTitle || 'Mobile Form' }}</span>
+      <div class="bg-blue-600 text-white px-4 py-3 flex items-center justify-between gap-3 shadow">
+        <div class="flex items-center gap-3 min-w-0">
+          <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          <span class="font-semibold text-lg truncate">{{ showMyJobList ? 'My Job List' : (formTitle || 'Mobile Form') }}</span>
+        </div>
+        <button *ngIf="licenseCodeVerified && !submitted && !showMyJobList"
+          type="button"
+          (click)="loadMyJobList()"
+          class="shrink-0 rounded-lg bg-white/15 hover:bg-white/25 px-3 py-2 text-sm font-semibold transition">
+          My Job List
+        </button>
       </div>
 
       <!-- Loading -->
@@ -49,8 +57,19 @@ import { DynamicFieldComponent } from '../form-builder/dynamic-field/dynamic-fie
           </svg>
           <p class="text-lg font-semibold mb-1">Form Submitted!</p>
           <p class="text-sm text-green-600">Your data has been saved successfully.</p>
-          <div class="mt-4 grid grid-cols-2 gap-3">
-            <button type="button"
+          <p *ngIf="submitErrorMessage" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            {{ submitErrorMessage }}
+          </p>
+          <div *ngIf="jobCompletionError" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+            {{ jobCompletionError }}
+            <button type="button" (click)="completeAssignedJob()"
+              [disabled]="isCompletingAssignedJob"
+              class="mt-2 w-full rounded-lg bg-amber-600 px-3 py-2 font-semibold text-white hover:bg-amber-700 disabled:opacity-50">
+              {{ isCompletingAssignedJob ? 'Updating job...' : 'Retry job completion' }}
+            </button>
+          </div>
+          <div class="mt-4 grid gap-3" [ngClass]="allAssignedJobsMode ? 'grid-cols-1' : 'grid-cols-2'">
+            <button *ngIf="!allAssignedJobsMode" type="button"
               (click)="startNewSubmission()"
               class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2.5 rounded-lg transition text-sm">
               Add New
@@ -59,6 +78,11 @@ import { DynamicFieldComponent } from '../form-builder/dynamic-field/dynamic-fie
               (click)="cancelAndCloseTab()"
               class="w-full bg-gray-600 hover:bg-gray-500 text-white font-semibold py-2.5 rounded-lg transition text-sm">
               Exit
+            </button>
+            <button type="button"
+              (click)="loadMyJobList()"
+              class="col-span-2 w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition text-sm">
+              My Job List
             </button>
           </div>
         </div>
@@ -77,12 +101,12 @@ import { DynamicFieldComponent } from '../form-builder/dynamic-field/dynamic-fie
           
           <div class="space-y-3">
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">QR Secret Key</label>
+              <!-- <label class="block text-sm font-medium text-gray-700 mb-1">QR Secret Key</label> -->
               <input type="text" 
                 [(ngModel)]="licenseCodeInput" 
-                placeholder="Enter your QR secret key"
+                inputmode="text" placeholder="1A2B3C4D"
                 (keyup.enter)="verifyLicenseCode()"
-                class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-center text-xl tracking-[0.4em] focus:border-indigo-500 focus:outline-none"
                 [disabled]="isVerifying" />
             </div>
             
@@ -101,8 +125,81 @@ import { DynamicFieldComponent } from '../form-builder/dynamic-field/dynamic-fie
         </div>
       </div>
 
+      <!-- Assigned mobile jobs -->
+      <section *ngIf="!isLoading && !errorMessage && !submitted && licenseCodeVerified && showMyJobList"
+        class="flex-1 p-4 max-w-lg mx-auto w-full">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold text-gray-800">Jobs assigned to you</h2>
+          <button type="button" (click)="loadMyJobList()" [disabled]="isLoadingMyJobs"
+            class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 disabled:opacity-50">
+            Refresh
+          </button>
+        </div>
+
+        <div class="mb-4 grid gap-3" [ngClass]="allAssignedJobsMode ? 'grid-cols-1' : 'grid-cols-2'">
+          <button *ngIf="!allAssignedJobsMode" type="button" (click)="startNewSubmission()"
+            class="rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700">
+            Add New
+          </button>
+          <button type="button" (click)="cancelAndCloseTab()"
+            class="rounded-lg bg-gray-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-gray-700">
+            Exit
+          </button>
+        </div>
+
+        <div *ngIf="isLoadingMyJobs" class="rounded-lg bg-white p-6 text-center text-sm text-gray-500 shadow">
+          Loading your jobs...
+        </div>
+        <div *ngIf="jobListError" class="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {{ jobListError }}
+        </div>
+        <div *ngIf="jobOpenError" class="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {{ jobOpenError }}
+        </div>
+        <div *ngIf="!isLoadingMyJobs && !jobListError && myJobs.length === 0"
+          class="rounded-lg border border-gray-200 bg-white p-6 text-center text-sm text-gray-500 shadow">
+          No active jobs are assigned to your account.
+        </div>
+
+        <div class="space-y-3">
+          <article *ngFor="let job of myJobs"
+            class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h3 class="font-semibold text-gray-800">{{ getMobileJobValue(job, 'FormName', 'formName') || 'Assigned job' }}</h3>
+                <p *ngIf="getMobileJobValue(job, 'ProjectName', 'projectName')" class="mt-1 text-sm text-gray-600">
+                  {{ getMobileJobValue(job, 'ProjectName', 'projectName') }}
+                </p>
+              </div>
+              <span class="shrink-0 rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
+                {{ getMobileJobValue(job, 'JobStatus', 'jobStatus') || 'New' }}
+              </span>
+            </div>
+            <p *ngIf="getMobileJobValue(job, 'JobInformation', 'jobInformation')" class="mt-3 whitespace-pre-wrap text-sm text-gray-600">
+              {{ getMobileJobValue(job, 'JobInformation', 'jobInformation') }}
+            </p>
+            <p *ngIf="getMobileJobValue(job, 'JobNote', 'jobNote')" class="mt-2 whitespace-pre-wrap text-sm text-gray-500">
+              {{ getMobileJobValue(job, 'JobNote', 'jobNote') }}
+            </p>
+            <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+              <span *ngIf="getMobileJobValue(job, 'JobSubmissionStartDate', 'jobSubmissionStartDate')">
+                Starts: {{ getMobileJobDate(job, 'JobSubmissionStartDate', 'jobSubmissionStartDate') }}
+              </span>
+              <span *ngIf="getMobileJobValue(job, 'JobSubmissionEndDate', 'jobSubmissionEndDate')">
+                Due: {{ getMobileJobDate(job, 'JobSubmissionEndDate', 'jobSubmissionEndDate') }}
+              </span>
+            </div>
+            <button type="button" (click)="openAssignedJob(job)"
+              [disabled]="isLoading || !getMobileJobValue(job, 'RecordId', 'recordId') || !getMobileJobValue(job, 'FormCode', 'formCode') || !getMobileJobValue(job, 'RecordIdForTableJoin', 'recordIdForTableJoin')"
+              class="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300">
+              Open Job Form
+            </button>
+          </article>
+        </div>
+      </section>
+
       <!-- Form -->
-      <div *ngIf="!isLoading && !errorMessage && !submitted && schema && form && licenseCodeVerified" class="flex-1 p-4 max-w-lg mx-auto w-full">
+      <div *ngIf="!isLoading && !errorMessage && !submitted && schema && form && licenseCodeVerified && !showMyJobList" class="flex-1 p-4 max-w-lg mx-auto w-full">
         <form [formGroup]="form" (ngSubmit)="submitForm()">  
           <input id="barcodeCaptureInput" type="file" accept="image/*" capture="environment" class="hidden"
             (change)="onBarcodeCaptureSelected($event)" />
@@ -511,7 +608,7 @@ import { DynamicFieldComponent } from '../form-builder/dynamic-field/dynamic-fie
                 </div>
 
                 <!-- Document with Expiration (Photo with Doc Expiration) -->
-                <div *ngIf="field.type === 'documentwithexpiration' || field.type === 'photowithdocexpiration'" class="mt-1 space-y-2">
+                <div *ngIf="field.type === 'documentwithexpiration'" class="mt-1 space-y-2">
                   <label class="flex items-center gap-2 cursor-pointer border-2 border-dashed border-gray-300 rounded-lg p-3 hover:border-blue-400 transition">
                     <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
@@ -1054,7 +1151,7 @@ import { DynamicFieldComponent } from '../form-builder/dynamic-field/dynamic-fie
           <div class="mt-6 mb-8">
             <div class="grid grid-cols-2 gap-3">
               <button type="button"
-                (click)="cancelAndCloseTab()"
+                (click)="cancelFormEntry()"
                 [disabled]="isSubmitting"
                 class="w-full bg-gray-100 hover:bg-gray-200 disabled:bg-gray-100 disabled:text-gray-400 text-gray-700 font-semibold py-3 rounded-lg transition text-sm">
                 Cancel
@@ -1097,8 +1194,17 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   licenseCode = '';
   secretToken = '';
   licenseCodeVerified = false;
+  allAssignedJobsMode = false;
   isVerifying = false;
   licenseCodeError = '';
+  showMyJobList = false;
+  isLoadingMyJobs = false;
+  myJobs: any[] = [];
+  jobListError = '';
+  jobOpenError = '';
+  jobCompletionError = '';
+  isCompletingAssignedJob = false;
+  currentMobileJobRecordId = '';
   
   // Mobile users for select options
   mobileUsersList: any[] = [];
@@ -1133,6 +1239,13 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     this.formCode = this.route.snapshot.queryParamMap.get('formCode') || '';
     this.recordId = this.route.snapshot.queryParamMap.get('recordId') || '';
+    this.allAssignedJobsMode = this.route.snapshot.queryParamMap.get('allJobs')?.toLowerCase() === 'true';
+    const qrSecretKeyFromFragment = new URLSearchParams(this.route.snapshot.fragment || '').get('qrSecrateKey');
+    this.licenseCodeInput = String(
+      qrSecretKeyFromFragment
+      || this.route.snapshot.queryParamMap.get('qrSecrateKey')
+      || ''
+    ).trim();
     this.qrCode = (
       this.route.snapshot.queryParamMap.get('qrCode')
       || this.route.snapshot.queryParamMap.get('QRCode')
@@ -1140,15 +1253,17 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       || ''
     ).trim();
 
-    if (!this.formCode) {
+    if (!this.formCode && !this.allAssignedJobsMode) {
       this.errorMessage = 'No form code provided in the link.';
       this.isLoading = false;
       return;
     }
 
     try {
-      await this.loadFormSchema();
-      await this.loadMobileUsers(); // Load users for select options
+      if (this.formCode) {
+        await this.loadFormSchema();
+        await this.loadMobileUsers(); // Load users for select options
+      }
     } catch (err) {
       console.error('Mobile form init error:', err);
       this.errorMessage = 'Failed to load the form. Please try again.';
@@ -1159,6 +1274,9 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
     this.isLoading = false;
     this.cdr.detectChanges();
+    if (this.allAssignedJobsMode && this.licenseCodeInput) {
+      await this.verifyLicenseCode();
+    }
   }
 
   ngOnDestroy(): void {
@@ -1191,15 +1309,18 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       const isValid = isValidRaw === true || String(isValidRaw).toLowerCase() === 'true';
       const secretToken = String(response?.SecretToken ?? response?.secretToken ?? '').trim();
       const verifiedEmail = String(response?.Email ?? response?.email ?? '').trim();
+      const verifiedQrSecretKey = String(
+        response?.QrSecrateKey ?? response?.qrSecrateKey ?? this.licenseCodeInput
+      ).trim();
 
       if (isValid && secretToken) {
-        this.licenseCode = this.licenseCodeInput.trim();
+        this.licenseCode = verifiedQrSecretKey;
         if (verifiedEmail) {
           this.userEmail = verifiedEmail;
         }
         this.secretToken = secretToken;
 
-        if (!this.schema || !this.form) {
+        if (this.formCode && (!this.schema || !this.form)) {
           await this.loadFormSchema();
         }
 
@@ -1220,6 +1341,8 @@ export class MobileFormComponent implements OnInit, OnDestroy {
           }
         }
 
+        this.showMyJobList = true;
+        await this.loadMyJobList();
         this.cdr.detectChanges();
       } else {
         this.licenseCodeError = response?.Message || response?.message || 'Invalid or inactive QR secret key';
@@ -1321,6 +1444,157 @@ export class MobileFormComponent implements OnInit, OnDestroy {
     this.syncAllFormulas();
   }
 
+  async loadMyJobList(): Promise<void> {
+    if (!this.licenseCodeVerified || !this.secretToken) {
+      this.licenseCodeError = 'Verify your QR secret key before loading assigned jobs.';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    this.submitted = false;
+    this.showMyJobList = true;
+    this.jobListError = '';
+    this.jobOpenError = '';
+    this.isLoadingMyJobs = true;
+    this.cdr.detectChanges();
+
+    try {
+      const url = `${this.envService.siteUrl}/api/MobileUsers/GetMyAssignedMobileJobs`;
+      const headers = new HttpHeaders({ Authorization: `Bearer ${this.secretToken}` });
+      const response: any = await firstValueFrom(this.http.get<any>(url, { headers }));
+      const assignedJobs = Array.isArray(response?.apiData) ? response.apiData : [];
+      if (this.allAssignedJobsMode) {
+        this.myJobs = assignedJobs;
+      } else {
+        const currentFormCode = this.formCode.trim().toLowerCase();
+        this.myJobs = assignedJobs.filter((job: any) =>
+          this.getMobileJobValue(job, 'FormCode', 'formCode').toLowerCase() === currentFormCode);
+      }
+    } catch (error) {
+      console.error('Failed to load assigned mobile jobs:', error);
+      this.jobListError = 'Could not load your jobs. Please try again.';
+    } finally {
+      this.isLoadingMyJobs = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  async openAssignedJob(job: any): Promise<void> {
+    if (this.form?.dirty && !window.confirm('Discard your unsaved form changes and open this job?')) {
+      return;
+    }
+
+    const jobRecordId = this.getMobileJobValue(job, 'RecordId', 'recordId');
+    const formCode = this.getMobileJobValue(job, 'FormCode', 'formCode');
+    const recordId = this.getMobileJobValue(job, 'RecordIdForTableJoin', 'recordIdForTableJoin');
+    if (!jobRecordId || !formCode || !recordId) {
+      this.jobOpenError = 'This job is missing its form or record reference.';
+      return;
+    }
+
+    const previousFormState = {
+      formCode: this.formCode,
+      recordId: this.recordId,
+      uploadJoinGuid: this.uploadJoinGuid,
+      schema: this.schema,
+      form: this.form,
+      flatFields: this.flatFields,
+      formTitle: this.formTitle,
+      dataSaveTableName: this.dataSaveTableName,
+      existingFiles: this.existingFiles,
+      pendingFiles: this.pendingFiles,
+      fileNames: this.fileNames,
+      fileUploadStatus: this.fileUploadStatus,
+      uploadedDocumentRecordIds: this.uploadedDocumentRecordIds,
+      imagePreviewUrls: this.imagePreviewUrls,
+      matrixData: this.matrixData,
+      matrixColHeadersData: this.matrixColHeadersData,
+      repeaterRows: this.repeaterRows,
+      repeaterTouchedCells: this.repeaterTouchedCells,
+      errorMessage: this.errorMessage,
+      submitErrorMessage: this.submitErrorMessage,
+      currentMobileJobRecordId: this.currentMobileJobRecordId,
+      submitted: this.submitted,
+      submitAttempted: this.submitAttempted
+    };
+
+    this.isLoading = true;
+    this.showMyJobList = false;
+    this.jobOpenError = '';
+    this.errorMessage = '';
+    this.submitErrorMessage = '';
+    this.submitted = false;
+    this.submitAttempted = false;
+    this.formCode = formCode;
+    this.recordId = recordId;
+    this.currentMobileJobRecordId = jobRecordId;
+    this.uploadJoinGuid = recordId;
+    this.schema = null;
+    this.existingFiles = {};
+    this.pendingFiles = {};
+    this.fileNames = {};
+    this.uploadedDocumentRecordIds = {};
+    this.imagePreviewUrls = {};
+    this.matrixData = {};
+    this.matrixColHeadersData = {};
+    this.repeaterRows = {};
+    this.repeaterTouchedCells = {};
+    this.cdr.detectChanges();
+
+    try {
+      await this.loadFormSchema();
+      await this.prefillRecord();
+      await this.loadExistingFiles();
+      Object.values(previousFormState.imagePreviewUrls).forEach(url => {
+        if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+    } catch (error) {
+      console.error('Failed to open assigned mobile job:', error);
+      this.jobOpenError = 'Could not open this job form. Please try another job or refresh the list.';
+      Object.values(this.imagePreviewUrls).forEach(url => {
+        if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+      });
+      this.formCode = previousFormState.formCode;
+      this.recordId = previousFormState.recordId;
+      this.uploadJoinGuid = previousFormState.uploadJoinGuid;
+      this.schema = previousFormState.schema;
+      this.form = previousFormState.form;
+      this.flatFields = previousFormState.flatFields;
+      this.formTitle = previousFormState.formTitle;
+      this.dataSaveTableName = previousFormState.dataSaveTableName;
+      this.existingFiles = previousFormState.existingFiles;
+      this.pendingFiles = previousFormState.pendingFiles;
+      this.fileNames = previousFormState.fileNames;
+      this.fileUploadStatus = previousFormState.fileUploadStatus;
+      this.uploadedDocumentRecordIds = previousFormState.uploadedDocumentRecordIds;
+      this.imagePreviewUrls = previousFormState.imagePreviewUrls;
+      this.matrixData = previousFormState.matrixData;
+      this.matrixColHeadersData = previousFormState.matrixColHeadersData;
+      this.repeaterRows = previousFormState.repeaterRows;
+      this.repeaterTouchedCells = previousFormState.repeaterTouchedCells;
+      this.errorMessage = previousFormState.errorMessage;
+      this.submitErrorMessage = previousFormState.submitErrorMessage;
+      this.currentMobileJobRecordId = previousFormState.currentMobileJobRecordId;
+      this.submitted = previousFormState.submitted;
+      this.submitAttempted = previousFormState.submitAttempted;
+      this.showMyJobList = true;
+    } finally {
+      this.isLoading = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  getMobileJobValue(job: any, upperKey: string, lowerKey: string): string {
+    return String(job?.[upperKey] ?? job?.[lowerKey] ?? '').trim();
+  }
+
+  getMobileJobDate(job: any, upperKey: string, lowerKey: string): string {
+    const value = this.getMobileJobValue(job, upperKey, lowerKey);
+    if (!value) return '';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
+  }
+
   private async prefillRecord(): Promise<void> {
     const payload = {
       TableName: this.dataSaveTableName || this.formCode,
@@ -1392,17 +1666,12 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       }
 
       // Collect form values; resolve multiselect into comma-separated strings
-      const rawValues = this.form.value;
+      const rawValues = this.form.getRawValue();
       const resolved: any = {};
 
       this.flatFields.forEach(field => {
         const fieldType = this.fieldType(field);
         if (this.isRepeaterType(fieldType)) {
-          if (this.hasRepeaterParent(field)) return;
-          const repeaterFieldName = String(field?.name || '').trim();
-          if (repeaterFieldName) {
-            resolved[repeaterFieldName] = JSON.stringify(this.buildRepeaterRowsForSave(field));
-          }
           return;
         }
 
@@ -1464,8 +1733,22 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       });
 
       const action = this.recordId ? 'UPDATE' : 'INSERT';
-      const insertJson = Object.keys(resolved).map(key => ({ key, value: resolved[key] }));
-      const fullJsonData = this.buildFullJsonDataForSave(resolved);
+      const multiselectValues = this.buildWorkflowMultiselectValues(rawValues);
+      const fullJsonData = this.buildFullJsonDataForSave(rawValues);
+      const databaseValues = { ...resolved };
+      Object.keys(multiselectValues).forEach(fieldName => delete databaseValues[fieldName]);
+      this.collectRepeaterDatabaseValues(this.schema, fullJsonData, databaseValues);
+      const repeaterFieldNames = this.flatFields
+        .filter(field => this.isRepeaterType(this.fieldType(field)))
+        .map(field => String(field?.name || '').trim())
+        .filter(Boolean);
+      repeaterFieldNames.forEach(fieldName => delete databaseValues[fieldName]);
+      const insertJson = Object.keys(databaseValues)
+        .filter(key => {
+          const value = databaseValues[key];
+          return value === null || value === undefined || typeof value !== 'object';
+        })
+        .map(key => ({ key, value: databaseValues[key] }));
 
       const payload = {
         TableName: this.dataSaveTableName,
@@ -1473,6 +1756,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
         RecordId: this.recordId || null,
         JsonData: JSON.stringify(insertJson),
         FullJsonData: JSON.stringify(fullJsonData),
+        WorkflowMultiselectValues: multiselectValues,
         ClientCode: null,
         FormCode: this.formCode,
         UserEmail: this.userEmail || '',
@@ -1495,7 +1779,12 @@ export class MobileFormComponent implements OnInit, OnDestroy {
           this.recordId = String(resultGuid);
           this.uploadJoinGuid = this.recordId;
         }
+        this.form.markAsPristine();
         this.submitted = true;
+        if (this.recordId && Object.keys(multiselectValues).length) {
+          await this.saveMobileMultiselectValues(this.recordId, multiselectValues);
+        }
+        await this.completeAssignedJob();
       } else {
         const resultMessage = String(data?.[0]?.apiData?.ResultMessage || '').trim();
         this.submitErrorMessage = resultMessage || 'Submission failed. Please try again.';
@@ -1511,6 +1800,9 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
   startNewSubmission(): void {
     this.submitted = false;
+    this.showMyJobList = false;
+    this.currentMobileJobRecordId = '';
+    this.jobCompletionError = '';
     this.submitErrorMessage = '';
     this.submitAttempted = false;
     this.recordId = '';
@@ -1527,6 +1819,44 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
     this.form = this.buildGroup(this.flatFields);
     this.syncAllFormulas();
+    this.cdr.detectChanges();
+  }
+
+  async completeAssignedJob(): Promise<void> {
+    if (!this.currentMobileJobRecordId || !this.secretToken || this.isCompletingAssignedJob) return;
+
+    this.isCompletingAssignedJob = true;
+    this.jobCompletionError = '';
+    this.cdr.detectChanges();
+
+    try {
+      const url = `${this.envService.siteUrl}/api/MobileUsers/CompleteMyAssignedMobileJob/${encodeURIComponent(this.currentMobileJobRecordId)}`;
+      const headers = new HttpHeaders({ Authorization: `Bearer ${this.secretToken}` });
+      await firstValueFrom(this.http.post<void>(url, {}, { headers }));
+
+      const completedJobRecordId = this.currentMobileJobRecordId;
+      this.myJobs = this.myJobs.filter(job =>
+        this.getMobileJobValue(job, 'RecordId', 'recordId') !== completedJobRecordId);
+      this.currentMobileJobRecordId = '';
+    } catch (error) {
+      console.error('Failed to mark assigned mobile job as completed:', error);
+      this.jobCompletionError = 'Your form was submitted, but the job could not be marked complete. Retry to remove it from your job list.';
+    } finally {
+      this.isCompletingAssignedJob = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  cancelFormEntry(): void {
+    if (this.isSubmitting) return;
+
+    this.form?.markAsPristine();
+    this.form?.markAsUntouched();
+    this.submitAttempted = false;
+    this.submitErrorMessage = '';
+    this.jobOpenError = '';
+    this.submitted = false;
+    this.showMyJobList = true;
     this.cdr.detectChanges();
   }
 
@@ -1629,7 +1959,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
   private async applyPendingFileMetadata(): Promise<void> {
     const fileFields = this.flatFields.filter(f =>
-      ['photowithcomment', 'webcamphoto', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote'].includes(String(f.type || '').toLowerCase())
+      ['photowithcomment', 'webcamphoto', 'documentwithexpiration', 'documentwithexpirationandremarknote'].includes(String(f.type || '').toLowerCase())
     );
 
     for (const field of fileFields) {
@@ -1711,7 +2041,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
   }
 
   private async loadExistingFiles(): Promise<void> {
-    const fileFieldTypes = new Set(['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation']);
+    const fileFieldTypes = new Set(['file', 'fileupload', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation']);
     const fileFields = this.flatFields.filter(f => fileFieldTypes.has(this.fieldType(f)) && f.name);
     if (!fileFields.length) return;
 
@@ -1936,12 +2266,12 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       }
 
       // File-upload types: main control + sub-controls
-      if (['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(fieldType)) {
+      if (['file', 'fileupload', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(fieldType)) {
         group[field.name] = ['', validators]; // stores GUID after upload
         if (fieldType === 'photowithcomment') {
           group[field.name + '_comment'] = [''];
         }
-        if (fieldType === 'photowithdocexpiration' || fieldType === 'documentwithexpiration') {
+        if (fieldType === 'documentwithexpiration') {
           group[field.name + '_from_date'] = [''];
           group[field.name + '_to_date'] = [''];
         }
@@ -2050,7 +2380,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       if (fieldType === 'photowithcomment') {
         patch[field.name + '_comment'] = data[field.name + '_comment'] ?? '';
       }
-      if (fieldType === 'photowithdocexpiration' || fieldType === 'documentwithexpiration') {
+      if (fieldType === 'documentwithexpiration') {
         patch[field.name + '_from_date'] = data[field.name + '_from_date'] ?? '';
         patch[field.name + '_to_date'] = data[field.name + '_to_date'] ?? '';
       }
@@ -2580,21 +2910,243 @@ export class MobileFormComponent implements OnInit, OnDestroy {
     return row;
   }
 
-  private buildFullJsonDataForSave(flatResolved: Record<string, any>): Record<string, any> {
-    const payload: Record<string, any> = { ...flatResolved };
+  private buildFullJsonDataForSave(rawValues: Record<string, any>): Record<string, any> {
+    return this.buildSchemaFormData(this.schema, rawValues);
+  }
 
-    this.flatFields.forEach((field: any) => {
-      const fieldType = this.fieldType(field);
-      if (!this.isRepeaterType(fieldType)) return;
-      if (this.hasRepeaterParent(field)) return;
+  private buildSchemaFormData(
+    section: any,
+    rawValues: Record<string, any>,
+    containerPath = ''
+  ): Record<string, any> {
+    const result: Record<string, any> = {};
+    const fields = Array.isArray(section?.fields) ? section.fields : [];
 
-      const repeaterFieldName = String(field?.name || '').trim();
-      if (!repeaterFieldName) return;
+    fields.forEach((field: any) => {
+      const type = this.fieldType(field).replace(/\s+/g, '');
+      const name = String(field?.name || field?.id || '').trim();
+      if (!name) return;
 
-      payload[repeaterFieldName] = this.buildRepeaterRowsForSave(field);
+      if (this.isContainerType(type)) {
+        const identity = this.getSchemaContainerIdentity(field);
+        const fieldContainerPath = containerPath ? `${containerPath}>${identity}` : identity;
+
+        if (this.isRepeaterType(type)) {
+          const repeater = this.flatFields.find((flatField: any) =>
+            this.isRepeaterType(this.fieldType(flatField))
+            && String(flatField?.__containerKey || '') === fieldContainerPath
+          );
+          result[name] = repeater ? this.buildRepeaterRowsForSave(repeater) : [];
+        } else {
+          result[name] = this.buildSchemaFormData(field, rawValues, fieldContainerPath);
+        }
+        return;
+      }
+
+      if (type === 'multiselect') {
+        result[name] = this.getSelectedMultiselectValues(field, rawValues);
+        return;
+      }
+
+      this.copyRawFieldValues(result, field, rawValues);
     });
 
-    return payload;
+    (section?.children || []).forEach((child: any) => {
+      const childName = String(child?.id || child?.name || '').trim();
+      if (!childName) return;
+      result[childName] = this.buildSchemaFormData(child, rawValues, containerPath);
+    });
+
+    return result;
+  }
+
+  private getSchemaContainerIdentity(field: any): string {
+    const id = String(field?.id || field?.name || field?.title || field?.label || '')
+      .trim()
+      .toLowerCase();
+    return `${this.fieldType(field)}::${id || 'container'}`;
+  }
+
+  private copyRawFieldValues(
+    target: Record<string, any>,
+    field: any,
+    rawValues: Record<string, any>
+  ): void {
+    const name = String(field?.name || field?.id || '').trim();
+    if (!name) return;
+
+    const helperSuffixes = [
+      '', '_comment', '_from_date', '_to_date', '_remark', '_from', '_to',
+      '_h', '_m', '_s', '_tag_input', '_parent', '_initial_price', '_profit_percent', '_selling_price',
+      '_gst_percent', '_total', '_discount_percent'
+    ];
+    helperSuffixes.forEach(suffix => {
+      const key = name + suffix;
+      if (Object.prototype.hasOwnProperty.call(rawValues, key) && !key.endsWith('_guid')) {
+        target[key] = rawValues[key];
+      }
+    });
+    if (this.fieldType(field) === 'otp') {
+      const length = this.getOtpLength(field);
+      for (let index = 0; index < length; index++) {
+        const key = `${name}_otp_${index}`;
+        if (Object.prototype.hasOwnProperty.call(rawValues, key)) {
+          target[key] = rawValues[key];
+        }
+      }
+    }
+  }
+
+  private getMobileMultiselectFields(section: any): any[] {
+    const fields: any[] = [];
+    (section?.fields || []).forEach((field: any) => {
+      const type = this.fieldType(field).replace(/\s+/g, '');
+      if (type === 'multiselect') {
+        fields.push(field);
+      } else if (this.isContainerType(type) && Array.isArray(field?.fields)) {
+        fields.push(...this.getMobileMultiselectFields(field));
+      }
+    });
+    (section?.children || []).forEach((child: any) => {
+      fields.push(...this.getMobileMultiselectFields(child));
+    });
+    return fields;
+  }
+
+  private getSelectedMultiselectValues(field: any, rawValues: Record<string, any>): string[] {
+    const name = String(field?.name || field?.id || '').trim();
+    return (field?.optionItems || [])
+      .filter((option: any) => rawValues[`${name}_${String(option?.value).replace(/\s+/g, '_')}`])
+      .map((option: any) => String(option.value));
+  }
+
+  private buildWorkflowMultiselectValues(rawValues: Record<string, any>): Record<string, string[]> {
+    const values: Record<string, string[]> = {};
+    this.getMobileMultiselectFields(this.schema).forEach((field: any) => {
+      const name = String(field?.name || field?.id || '').trim();
+      if (name) values[name] = this.getSelectedMultiselectValues(field, rawValues);
+    });
+    return values;
+  }
+
+  private collectRepeaterDatabaseValues(
+    section: any,
+    source: Record<string, any>,
+    output: Record<string, any>
+  ): void {
+    if (!section || !source || typeof source !== 'object') return;
+
+    (section.fields || []).forEach((field: any) => {
+      const type = this.fieldType(field);
+      const fieldName = String(field?.name || field?.id || '').trim();
+      if (!fieldName) return;
+
+      if (type === 'section') {
+        const nestedSource = source[fieldName] && typeof source[fieldName] === 'object'
+          ? source[fieldName]
+          : source;
+        this.collectRepeaterDatabaseValues(field, nestedSource, output);
+        return;
+      }
+
+      if (this.isRepeaterType(type) && Array.isArray(field?.fields)) {
+        const rows = Array.isArray(source[fieldName]) ? source[fieldName] : [];
+        if (!rows.length) return;
+
+        field.fields.forEach((childField: any) => {
+          const childName = String(childField?.name || childField?.id || '').trim();
+          if (!childName) return;
+
+          if (this.isContainerType(this.fieldType(childField))) {
+            rows.forEach((row: any) => {
+              if (row && typeof row === 'object') {
+                this.collectRepeaterDatabaseValues({ fields: [childField] }, row, output);
+              }
+            });
+            return;
+          }
+
+          const values = rows
+            .map((row: any) => row && typeof row === 'object' ? row[childName] : undefined)
+            .filter((value: any) => value !== undefined);
+          output[childName] = this.getTypedRepeaterValue(childField, values);
+        });
+      }
+    });
+
+    (section.children || []).forEach((child: any) => {
+      const childSource = child?.id && source[child.id] && typeof source[child.id] === 'object'
+        ? source[child.id]
+        : source;
+      this.collectRepeaterDatabaseValues(child, childSource, output);
+    });
+  }
+
+  private getTypedRepeaterValue(field: any, values: any[]): any {
+    const scalarValues = values.filter(value =>
+      value !== null && value !== undefined && typeof value !== 'object'
+    );
+    if (!scalarValues.length) return null;
+
+    const type = this.fieldType(field).replace(/\s+/g, '');
+    if (['number', 'currency', 'range', 'slider'].includes(type)) {
+      const numbers = scalarValues.map(Number).filter(Number.isFinite);
+      return numbers.length ? Math.max(...numbers) : null;
+    }
+
+    if (type === 'date' || type === 'datetime') {
+      const timestamps = scalarValues.map(value => new Date(value).getTime()).filter(Number.isFinite);
+      if (!timestamps.length) return null;
+      const latest = new Date(Math.max(...timestamps));
+      const localDate = [
+        latest.getFullYear(),
+        String(latest.getMonth() + 1).padStart(2, '0'),
+        String(latest.getDate()).padStart(2, '0')
+      ].join('-');
+      if (type === 'date') return localDate;
+      const localTime = [
+        String(latest.getHours()).padStart(2, '0'),
+        String(latest.getMinutes()).padStart(2, '0'),
+        String(latest.getSeconds()).padStart(2, '0')
+      ].join(':');
+      return `${localDate} ${localTime}`;
+    }
+
+    if (type === 'checkbox' || type === 'toggle') {
+      return scalarValues.some(value =>
+        value === true || value === 1 || ['true', 'yes', '1', 'on'].includes(String(value).trim().toLowerCase())
+      );
+    }
+
+    const cleaned = scalarValues
+      .map(value => String(value).trim())
+      .filter(value => value && value.toLowerCase() !== 'null' && value.toLowerCase() !== 'undefined');
+    return cleaned.length ? Array.from(new Set(cleaned)).join(', ') : null;
+  }
+
+  private async saveMobileMultiselectValues(
+    recordId: string,
+    multiselectValues: Record<string, string[]>
+  ): Promise<void> {
+    const headers = new HttpHeaders({ Authorization: `Bearer ${this.secretToken}` });
+    const url = `${this.envService.siteUrl}/api/CheckBoxList/InsertCheckBoxList`;
+
+    for (const [fieldName, selectedValues] of Object.entries(multiselectValues)) {
+      const payload = {
+        RecordId: recordId,
+        FormCode: this.formCode,
+        LoginEmail: this.userEmail || '',
+        CheckBoxListColumnName: fieldName,
+        selectedItemList: selectedValues.join(',')
+      };
+
+      try {
+        await firstValueFrom(this.http.post<any>(url, payload, { headers }));
+      } catch (error) {
+        console.error(`Could not save mobile multiselect values for "${fieldName}":`, error);
+        this.submitErrorMessage = 'Form saved, but some selected options could not be saved.';
+      }
+    }
   }
 
   private buildRepeaterRowsForSave(repeaterField: any, parentContextKey = ''): Array<Record<string, any>> {
@@ -2617,7 +3169,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
 
   private isFileUploadType(type: string): boolean {
     const t = String(type || '').toLowerCase();
-    return ['file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(t);
+    return ['file', 'fileupload', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'].includes(t);
   }
 
   isMobileCustomField(field: any): boolean {
@@ -3002,7 +3554,7 @@ export class MobileFormComponent implements OnInit, OnDestroy {
       'repeater', 'repeatable-section',
       'text', 'email', 'password', 'url', 'tel', 'number', 'date', 'time', 'datetime', 'textarea',
       'select', 'checkbox', 'toggle', 'radio', 'range', 'multiselect',
-      'file', 'fileupload', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote',
+      'file', 'fileupload', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote',
       'colorpicker', 'currency', 'otp', 'duration', 'daterange', 'tags', 'rating', 'buttongroup', 'cardselect',
       'autocomplete', 'cascadeselect', 'formula', 'counter', 'qrcodedisplay', 'statusbadge', 'matrix', 'progressbar',
       'voiceinput', 'barcodescanner', 'signature', 'gps', 'webcamphoto', 'imageannotation'

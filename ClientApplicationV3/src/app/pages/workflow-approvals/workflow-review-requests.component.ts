@@ -25,7 +25,7 @@ import { WorkflowApproval } from './workflow-approvals.models';
       <p *ngIf="errorMessage" class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ errorMessage }}</p>
       <p *ngIf="successMessage" class="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-700">{{ successMessage }}</p>
 
-      <section class="rounded-lg border bg-white p-5 shadow-sm">
+      <section class="rounded-lg p-5 shadow-sm">
         <div class="mb-4 flex items-center justify-between">
           <div>
             <h2 class="text-lg font-semibold text-slate-800">Requests waiting for you</h2>
