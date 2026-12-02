@@ -23,7 +23,7 @@ import { WorkflowFieldTrigger, WorkflowStage, WorkflowUser } from './workflow-ap
       </header> -->
 
       <p *ngIf="errorMessage" class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ errorMessage }}</p>
-      <section class="rounded-lg border bg-white p-5 shadow-sm">
+      <section class="rounded-lg p-5 shadow-sm">
         <!-- <h2 class="text-lg font-semibold text-slate-800">Approval set up in four steps</h2> -->
         <ol class="my-4 grid gap-2 text-sm text-slate-600 md:grid-cols-4">
           <li class="rounded bg-slate-50 p-3"><strong>1.</strong> Choose a form.</li>

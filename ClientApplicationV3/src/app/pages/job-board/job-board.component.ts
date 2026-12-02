@@ -15,6 +15,7 @@ import { CommonDataUpdateService } from '../../services/CommonDataUpdate.service
 import { FormFieldSettingService } from '../../services/FormFieldSetting.service';
 import { MobileUsersService } from '../../services/MobileUsers.service';
 import { AddSpaceAfterCapitalPipe } from '../../pipe/add-space-after-capital.pipe';
+import QRCode from 'qrcode';
 
 interface Job {
   id: string;
@@ -108,6 +109,12 @@ interface Job {
           <span class="text-xs text-gray-500 bg-gray-200 px-2 py-0.5 rounded-full">
             {{ getUserWiseJobsList(user).length }} jobs
           </span>
+          <button type="button" (click)="showUserJobsQr(user)"
+            [disabled]="isGeneratingUserQr === user"
+            class="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50">
+            <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">qr_code_2</mat-icon>
+            {{ isGeneratingUserQr === user ? 'Creating...' : 'Show QR' }}
+          </button>
         </div>
         <span class="text-xs flex items-center gap-1" [ngClass]="getUserStatus(user) ? 'text-green-600' : 'text-red-600'">
           <span class="w-2 h-2 rounded-full" [ngClass]="getUserStatus(user) ? 'bg-green-600' : 'bg-red-600'"></span>
@@ -246,6 +253,32 @@ interface Job {
     </div>
   </div>
 </div>
+
+<div *ngIf="showUserQrPopup" class="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4"
+  role="dialog" aria-modal="true" aria-labelledby="user-jobs-qr-title" (click)="closeUserQrPopup()">
+  <div class="w-full max-w-sm rounded-xl bg-white p-5 shadow-2xl" (click)="$event.stopPropagation()">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h3 id="user-jobs-qr-title" class="text-base font-semibold text-slate-800">Mobile Job List QR</h3>
+        <p class="mt-1 text-sm text-slate-600">{{ userQrDisplayName }}</p>
+      </div>
+      <button type="button" (click)="closeUserQrPopup()"
+        class="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Close QR code">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+
+    <div class="mt-5 flex min-h-60 items-center justify-center rounded-lg border border-slate-200 bg-white p-3">
+      <div *ngIf="isGeneratingUserQr" class="text-sm text-slate-500">Creating QR code...</div>
+      <img *ngIf="userQrImageUrl" [src]="userQrImageUrl" alt="QR code to open this user's assigned jobs"
+        class="h-56 w-56" />
+      <p *ngIf="userQrError" class="text-center text-sm text-red-600">{{ userQrError }}</p>
+    </div>
+    <p class="mt-4 text-center text-sm text-slate-600">
+      Scan this QR code to open the assigned user's complete job list.
+    </p>
+  </div>
+</div>
   </div>
   `,
   styles: [`
@@ -301,6 +334,11 @@ export class JobBoardComponent implements OnInit {
   selectedUserStatusFilter = 'ALL';
   showEditFormPopup = false;
   editFormPopupUrl: SafeResourceUrl | null = null;
+  showUserQrPopup = false;
+  isGeneratingUserQr = '';
+  userQrImageUrl = '';
+  userQrDisplayName = '';
+  userQrError = '';
 
   @Input() selectedComponent: any;
   @Input() loggedInUser: any;
@@ -405,6 +443,48 @@ export class JobBoardComponent implements OnInit {
   getUserName(userEmail: string): string {
     const user = this.userEmailsList.find((u: any) => u.Email === userEmail);
     return user ? user.FirstName + ' ' + user.LastName : 'Unknown User';
+  }
+
+  async showUserJobsQr(userEmail: string): Promise<void> {
+    const user = this.userEmailsList.find((item: any) =>
+      String(item?.Email ?? item?.email ?? '').trim().toLowerCase() === userEmail.trim().toLowerCase()
+    );
+    const qrSecretKey = String(user?.QrSecrateKey ?? user?.qrSecrateKey ?? '').trim();
+    if (!qrSecretKey) {
+      this.toastrNotificationService.showError('This mobile user does not have a QR secret key.');
+      return;
+    }
+
+    this.showUserQrPopup = true;
+    this.isGeneratingUserQr = userEmail;
+    this.userQrImageUrl = '';
+    this.userQrError = '';
+    this.userQrDisplayName = this.getUserName(userEmail);
+    this.cdr.detectChanges();
+
+    try {
+      const mobileFormUrl = new URL('mobile-form', document.baseURI);
+      mobileFormUrl.searchParams.set('allJobs', 'true');
+      mobileFormUrl.hash = new URLSearchParams({ qrSecrateKey: qrSecretKey }).toString();
+      this.userQrImageUrl = await QRCode.toDataURL(mobileFormUrl.toString(), {
+        errorCorrectionLevel: 'M',
+        margin: 2,
+        width: 280
+      });
+    } catch (error) {
+      console.error('Could not generate mobile job list QR code:', error);
+      this.userQrError = 'Could not create the QR code. Please try again.';
+      this.toastrNotificationService.showError(this.userQrError);
+    } finally {
+      this.isGeneratingUserQr = '';
+      this.cdr.detectChanges();
+    }
+  }
+
+  closeUserQrPopup(): void {
+    this.showUserQrPopup = false;
+    this.userQrImageUrl = '';
+    this.userQrError = '';
   }
 
   getUserStatus(userEmail: string): boolean {
