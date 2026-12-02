@@ -76,7 +76,7 @@ export const STATIC_FORMS: FormAccessItem[] = [
   { formCode: 'JOB-BOARD-001', clientFormName: 'Job Board', formIcon: 'work', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false },
   { formCode: 'STICKY-NOTES-001', clientFormName: 'Sticky Notes', formIcon: 'sticky_note_2', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
   { formCode: 'LIVE-MEETINGS-001', clientFormName: 'Live Meetings', formIcon: 'video_call', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
-  { formCode: 'APPLICATION-HELP-001', clientFormName: 'Application Help', formIcon: 'help_center', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
+  { formCode: 'APPLICATION-HELP-001', clientFormName: 'Form Coach', formIcon: 'help_center', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
   { formCode: 'KNOWLEDGE-HUB-001', clientFormName: 'Knowledge Hub', formIcon: 'article', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
   { formCode: 'CALENDAR-EVENT-001', clientFormName: 'Schedule Manager', formIcon: 'event', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },
   { formCode: 'AI-FORM-BUILDER-001', clientFormName: 'AI Form Builder', formIcon: 'auto_awesome', selected: false, canInsert: false, canUpdate: false, canDelete: false, canShowActionMenu: false, showCrudPermissions: false },

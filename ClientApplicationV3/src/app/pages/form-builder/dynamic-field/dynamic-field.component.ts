@@ -16,6 +16,7 @@ import { DragDropModule } from '@angular/cdk/drag-drop';
 @Component({
   selector: 'app-dynamic-field',
   standalone: true,
+  host: { class: 'theme-light' },
   imports: [CommonModule, ReactiveFormsModule, FormsModule, MatIconModule, DragDropModule],
   templateUrl: './dynamic-field.component.html'
 })
@@ -76,6 +77,10 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
 
   //     CascadeSelect                                           
   cascadeChildOptions: { [fieldName: string]: any[] } = {};
+  private cascadeParentOptionsCache = new WeakMap<object, {
+    items: any[];
+    options: { value: string; text: string }[];
+  }>();
 
   //     Matrix                                                  
   matrixData: { [fieldName: string]: string[][] } = {};
@@ -135,7 +140,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.initializeUploads();
 
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const fileTypes = ['file', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'];
+    const fileTypes = ['file', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'];
 
     // Load files if record is being edited (not 'New')
     if (this.operationRecordId && this.operationRecordId !== 'New' && this.formCode) {
@@ -191,7 +196,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
    * Called when opening a record in edit mode so uploaded files resolve correctly.
    */
   private populateGuidControls(recordId: string): void {
-    const fileTypes = ['file', 'photowithcomment', 'photowithdocexpiration', 'documentwithexpiration', 'documentwithexpirationandremarknote'];
+    const fileTypes = ['file', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote'];
     if (!this.field || !fileTypes.includes(this.field.type)) return;
 
     const fieldName = this.field.name;
@@ -229,21 +234,14 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       this.initializeCurrencyPricing(fieldName);
     }
 
-    // Initialize sub-controls for dateTime field
-    if (fieldType === 'dateTime') {
+    // Initialize sub-controls for datetime field
+    if (fieldType === 'datetime') {
       this.ensureControl(fieldName + '_time');
     }
 
     // Initialize sub-controls for photowithcomment field
     if (fieldType === 'photowithcomment') {
       this.ensureControl(fieldName + '_comment');
-      this.ensureControl(fieldName + '_guid');
-    }
-
-    // Initialize sub-controls for photowithdocexpiration field
-    if (fieldType === 'photowithdocexpiration') {
-      this.ensureControl(fieldName + '_from_date');
-      this.ensureControl(fieldName + '_to_date');
       this.ensureControl(fieldName + '_guid');
     }
 
@@ -1530,47 +1528,44 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   /**
    * Download file
    */
-  downloadFile(file: any, i: number, columnName: string) {    return new Promise((response, error) => {
+  downloadFile(file: any, i: number, columnName: string): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
       const headers = this.authService.getJwtToken();
       const url = `${this.envService.siteUrl}/api/FileUpload/DownloadFile/${this.formCode}/${file.recordId}`;
       this.http.get<any[]>(url, { headers, responseType: 'blob' as 'json' }).subscribe({
-        next: (data: any) => {          console.log('All table column names loaded successfully');
-          console.log(data);
+        next: (data: any) => {
           const blob = new Blob([data], { type: file.FileType || 'application/octet-stream' }); // Use correct MIME type
-          const url = window.URL.createObjectURL(blob);
+          const blobUrl = window.URL.createObjectURL(blob);
           const a = document.createElement('a');
 
-          a.href = url;
+          a.href = blobUrl;
           a.download = file.originalFileName || 'downloaded-file'; // Ensure a fallback filename
 
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
-          window.URL.revokeObjectURL(url);
-
-          //response(data);
+          window.URL.revokeObjectURL(blobUrl);
+          resolve();
         },
-        error: (error) => {
-          console.error('Error fetching record data', error);
-
-          error(error);
+        error: (err) => {
+          console.error('Error downloading file', err);
+          this.toastrNotificationService.showError('Failed to download file');
+          reject(err);
         }
       });
-    });
+    }).catch(() => undefined);
   }
 
   /**
-   * Remove file - supports two overloads
-   * Case 1: removeFile(fieldName: string, index: number, columnName?: string) - Remove from uploadedFiles array (pending upload)
-   * Case 2: removeFile(file: any, columnName: string) - Delete from server and refresh UI
+   * Remove file
+   * - removeFile(fieldName: string, index: number, columnName?: string): remove a pending upload
+   * - removeFile(file: any, index: number, columnName: string): delete an uploaded file from the server
    */
-  async removeFile(file: any, i: number, columnName?: string) {    if (typeof i === 'number') {
-      // Case 1: Remove from pending uploads array
-      const fieldName = columnName as string;
-      const index = i as number;
-
+  async removeFile(file: any, i: number, columnName?: string) {
+    if (typeof file === 'string') {
+      const fieldName = columnName || file;
       if (this.uploadedFiles[fieldName]) {
-        this.uploadedFiles[fieldName].splice(index, 1);
+        this.uploadedFiles[fieldName].splice(i, 1);
         const control = this.group.get(fieldName);
         if (control) {
           if (this.uploadedFiles[fieldName].length > 0) {
@@ -1581,16 +1576,12 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
           }
         }
       }
-    } else {
-      // Case 2: Delete file from server
-      const fieldName = columnName as string;
-      const index = i as number;
+      return;
+    }
 
-      if (!file?.recordId) {
-        this.toastrNotificationService.showError('Invalid file record ID');
-        return;
-      }
-      
+    if (!file?.recordId) {
+      this.toastrNotificationService.showError('Invalid file record ID');
+      return;
     }
 
     await this.deleteFileFromServer(file, columnName as string);
@@ -1606,7 +1597,8 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       const url = `${this.envService.siteUrl}/api/FileUpload/DeleteDataByRecordId/${file.recordId}/${this.formCode}`;
 
       this.http.get<any>(url, { headers }).subscribe({
-        next: async (data: any) => { data = data[0];
+        next: (response: any) => {
+          const data = Array.isArray(response) ? response[0] : response;
           try {
             // Remove from local UI list
             if (this.filteredFileList[columnName]) {
@@ -1615,26 +1607,14 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
                 this.filteredFileList[columnName].splice(index, 1);
               }
             }
-            debugger;
             // Show success message based on API response
             if (data?.resultStatus?.toString().toLowerCase().includes('success')) {
               this.toastrNotificationService.showSuccess(data.resultMessage || 'File deleted successfully');
             } else {
               this.toastrNotificationService.showSuccess('File deleted successfully');
             }
-             this.cdr.detectChanges();
-            // Refresh file list if record has a GUID (existing record)
-            if (file.RecordGuid && file.RecordGuid !== 'New') {
-              const fileTypes = ['file', 'photoWithComment', 'documentWithExpiration', 'documentWithExpirationAndRemarkNote'];
-              const field = this.formJsonSchema?.find((f: any) =>
-                f.formFieldUniqueName === columnName && fileTypes.includes(f.controlType)
-              );
-
-              if (field) {
-                 
-                await this.getFileData(this.operationRecordId);
-              }
-            }
+            this.cdr.detectChanges();
+            this.refreshFileList();
           } catch (localError) {
             console.error('[DynamicField] Error processing file deletion response:', localError);
             this.toastrNotificationService.showWarning('File deleted but failed to refresh list');
@@ -2002,10 +1982,19 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   // Cascade Select Control
   //                                                               
 
+  private readonly noCascadeItems: any[] = [];
+
   getCascadeParentOptions(field: any): { value: string; text: string }[] {
+    if (!field || typeof field !== 'object') return this.noCascadeItems;
+    const items = Array.isArray(field.cascadeItems) ? field.cascadeItems : this.noCascadeItems;
+    const cached = this.cascadeParentOptionsCache.get(field);
+    if (cached && cached.items === items) return cached.options;
+
     const parents = new Map<string, string>();
-    (field.cascadeItems || []).forEach((item: any) => parents.set(String(item.parent), String(item.parent)));
-    return Array.from(parents.entries()).map(([v]) => ({ value: v, text: v }));
+    items.forEach((item: any) => parents.set(String(item.parent), String(item.parent)));
+    const options = Array.from(parents.entries()).map(([v]) => ({ value: v, text: v }));
+    this.cascadeParentOptionsCache.set(field, { items, options });
+    return options;
   }
 
   onCascadeParentChange(field: any): void {
@@ -2026,15 +2015,64 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
       let expr = String(field.formulaExpression);
       (field.formulaFields || []).forEach((f: string) => {
         const val = Number(this.group.get(f)?.value) || 0;
-        expr = expr.replace(new RegExp(f, 'g'), String(val));
+        const escapedName = String(f).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        expr = expr.replace(new RegExp(`(?<![\\w$])${escapedName}(?![\\w$])`, 'g'), `(${val})`);
       });
-      // Safe evaluation using Function constructor with no external scope access
-      const result = new Function('"use strict"; return (' + expr + ')')();
-      this.group.get(field.name)?.setValue(String(result), { emitEvent: false });
-      return String(result);
+      const numericResult = this.evaluateArithmetic(expr);
+      if (numericResult === null) return '-';
+      const result = String(numericResult);
+      const control = this.group.get(field.name);
+      if (control && control.value !== result) {
+        control.setValue(result, { emitEvent: false });
+      }
+      return result;
     } catch {
       return '-';
     }
+  }
+
+  // Evaluates +, -, *, /, %, parentheses and unary signs without executing arbitrary code.
+  private evaluateArithmetic(expression: string): number | null {
+    const tokens = expression.match(/\d+(?:\.\d+)?|\.\d+|[()+\-*/%]|\S/g) || [];
+    let position = 0;
+
+    const parseExpression = (): number => {
+      let value = parseTerm();
+      while (tokens[position] === '+' || tokens[position] === '-') {
+        const operator = tokens[position++];
+        const right = parseTerm();
+        value = operator === '+' ? value + right : value - right;
+      }
+      return value;
+    };
+
+    const parseTerm = (): number => {
+      let value = parseFactor();
+      while (tokens[position] === '*' || tokens[position] === '/' || tokens[position] === '%') {
+        const operator = tokens[position++];
+        const right = parseFactor();
+        value = operator === '*' ? value * right : operator === '/' ? value / right : value % right;
+      }
+      return value;
+    };
+
+    const parseFactor = (): number => {
+      const token = tokens[position++];
+      if (token === '+') return parseFactor();
+      if (token === '-') return -parseFactor();
+      if (token === '(') {
+        const value = parseExpression();
+        if (tokens[position++] !== ')') throw new Error('Missing closing parenthesis');
+        return value;
+      }
+      const number = Number(token);
+      if (token === undefined || !Number.isFinite(number)) throw new Error('Invalid formula token');
+      return number;
+    };
+
+    const result = parseExpression();
+    if (position !== tokens.length || !Number.isFinite(result)) return null;
+    return Math.round((result + Number.EPSILON) * 1e10) / 1e10;
   }
 
   //                                                               

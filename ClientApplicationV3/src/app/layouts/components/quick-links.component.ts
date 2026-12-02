@@ -240,7 +240,7 @@ export class QuickLinksComponent {
           route: '/dashboard/knowledge-hub'
         },
         {
-          label: 'Application Help',
+          label: 'Form Coach',
           description: 'Read support docs',
           icon: 'help_center',
           route: '/dashboard/application-help'

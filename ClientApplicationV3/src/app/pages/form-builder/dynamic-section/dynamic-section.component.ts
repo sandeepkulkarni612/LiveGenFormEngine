@@ -8,6 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 @Component({
   selector: 'app-dynamic-section',
   standalone: true,
+  host: { class: 'theme-light' },
   imports: [
     CommonModule,MatIconModule,
     ReactiveFormsModule,

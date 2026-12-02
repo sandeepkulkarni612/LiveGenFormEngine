@@ -30,7 +30,7 @@ interface BrainstormIdea {
   standalone: true,
   imports: [CommonModule, FormsModule, DragDropModule, MatIconModule],
   template: `
-    <div class="h-[calc(90vh-25px)] overflow-auto p-4 rounded-lg border border-slate-200 shadow bg-linear-to-br from-amber-50 via-lime-50 to-cyan-50">
+    <div class="h-[calc(90vh-25px)] overflow-auto p-4 rounded-lg shadow">
       <div class="flex flex-col lg:flex-row gap-4 min-h-full">
         <section class="lg:w-1/3 bg-white/90 border border-slate-200 rounded-xl p-4 shadow-sm">
           <div class="flex items-center justify-between mb-3">
