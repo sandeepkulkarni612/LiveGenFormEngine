@@ -39,7 +39,7 @@
     <Folder Include="wwwroot\" />
   </ItemGroup>
 
-  <Target Name="PublishAngularFrontend" BeforeTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Release'">
+  <Target Name="PublishAngularFrontend" BeforeTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Release' and '$(SkipAngularBuild)' != 'true'">
     <PropertyGroup>
       <NodeSymlinkPath Condition="'$(NVM_SYMLINK)' != ''">$(NVM_SYMLINK)</NodeSymlinkPath>
       <NodeSymlinkPath Condition="'$(NodeSymlinkPath)' == '' and Exists('C:\nvm4w\nodejs')">C:\nvm4w\nodejs</NodeSymlinkPath>

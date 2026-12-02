@@ -1,0 +1,42 @@
+name: Frontend automated tests
+
+on:
+  pull_request:
+  push:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.15.0
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix ClientApplicationV3
+
+      - name: Install Playwright dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run frontend unit tests
+        run: npm --prefix ClientApplicationV3 test -- --watch=false
+
+      - name: Build frontend
+        run: npm --prefix ClientApplicationV3 run build
+
+      - name: Run browser tests
+        run: npm run test:e2e

@@ -11,6 +11,7 @@ import { SidebarStateService } from '../../services/SidebarState.service';
 import { MatIconModule } from '@angular/material/icon';
 import { FormCSSService } from '../../services/FormCSS.service';
 import { SessionStateService } from '../../services/SessionState.service';
+import { ThemeService } from '../../services/Theme.service';
 
 @Component({
   selector: 'app-top-navbar',
@@ -65,6 +66,17 @@ import { SessionStateService } from '../../services/SessionState.service';
             class="px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 text-blue-700 text-sm font-semibold hover:bg-blue-100 transition"
             title="Extend Session">
             Extend Session
+          </button>
+
+          <!-- Light / dark mode -->
+          <button
+            type="button"
+            (click)="toggleTheme()"
+            class="p-1.5 rounded-lg hover:bg-gray-100 transition text-gray-500 hover:text-gray-800 shrink-0"
+            [title]="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+            [attr.aria-label]="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+            [attr.aria-pressed]="isDarkMode">
+            <mat-icon aria-hidden="true" style="font-size:22px;width:22px;height:22px;line-height:22px;">{{ isDarkMode ? 'light_mode' : 'dark_mode' }}</mat-icon>
           </button>
 
           <!-- Notifications Menu Component -->
@@ -140,6 +152,7 @@ export class TopNavbarComponent implements OnInit, OnDestroy {
   showSessionExtendPopup = false;
   formTitle$: Observable<string>;
   sidebarCollapsed = false;
+  isDarkMode = false;
   private timeSubscription: Subscription | null = null;
   private destroy$ = new Subject<void>();
   private sessionDurationSeconds = 0;
@@ -152,12 +165,20 @@ export class TopNavbarComponent implements OnInit, OnDestroy {
     private pageTitleService: PageTitleService,
     private sidebarState: SidebarStateService,
     private formCSSService: FormCSSService,
-    private sessionState: SessionStateService
+    private sessionState: SessionStateService,
+    private themeService: ThemeService
   ) {
     this.formTitle$ = this.pageTitleService.title;
   }
 
   ngOnInit() {
+    this.themeService.mode$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(mode => {
+        this.isDarkMode = mode === 'dark';
+        this.cdr.markForCheck();
+      });
+
     this.sidebarState.isCollapsed$
       .pipe(takeUntil(this.destroy$))
       .subscribe(collapsed => {
@@ -230,6 +251,10 @@ export class TopNavbarComponent implements OnInit, OnDestroy {
 
   toggleSidebar() {
     this.sidebarState.toggle();
+  }
+
+  toggleTheme() {
+    this.themeService.toggle();
   }
 
   applyLeave(): void {

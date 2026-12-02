@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Drawing;
+using DocumentFormat.OpenXml.Drawing;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.Utilities;
@@ -186,6 +186,59 @@ namespace LiveGenFormEngineServer.Controllers
                 return StatusCode(500, $"Internal server error: {ex.Message}");
             }
 
+        }
+
+        [Authorize]
+        [Route("GetMyAssignedMobileJobs")]
+        [HttpGet]
+        public async Task<ActionResult<List<Dictionary<string, object>>>> GetMyAssignedMobileJobs()
+        {
+            var userEmail = User.FindFirst("UserEmail")?.Value;
+            if (string.IsNullOrWhiteSpace(userEmail))
+            {
+                return Unauthorized();
+            }
+
+            try
+            {
+                var result = await _mobileUsersOperationService.GetMyAssignedMobileJobsService(userEmail);
+                string[] selectedKeys =
+                {
+                    "RecordId", "FormName", "FormCode", "RecordIdForTableJoin",
+                    "ProjectName", "JobAssignedUser", "JobInformation",
+                    "JobSubmissionStartDate", "JobSubmissionEndDate", "JobStatus",
+                    "JobSubmittedDate", "JobNote", "JobLink"
+                };
+                var updatedList = StringUtilityService.FilterJsonFields(result, selectedKeys);
+                return Ok(new { apiData = updatedList });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal server error: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Marks an active job assigned to the authenticated mobile user as completed.
+        /// </summary>
+        [Authorize]
+        [HttpPost("CompleteMyAssignedMobileJob/{recordId:guid}")]
+        public async Task<IActionResult> CompleteMyAssignedMobileJob(
+            Guid recordId,
+            CancellationToken cancellationToken)
+        {
+            var userEmail = User.FindFirst("UserEmail")?.Value;
+            if (string.IsNullOrWhiteSpace(userEmail))
+            {
+                return Unauthorized();
+            }
+
+            var completed = await _mobileUsersOperationService.CompleteMyAssignedMobileJobService(
+                recordId,
+                userEmail,
+                cancellationToken);
+
+            return completed ? NoContent() : NotFound();
         }
 
         //[Authorize]
@@ -483,13 +536,16 @@ namespace LiveGenFormEngineServer.Controllers
                     ? result["CreatedBy"]?.ToString() ?? string.Empty
                     : result.ContainsKey("created_by") ? result["created_by"]?.ToString() ?? string.Empty : string.Empty;
 
-                string token = _jwtTokenGenerationService.GenerateTokenForMobileQrSecrateKey(qrSecrateKey, userEmail, createdBy);
+                string canonicalQrSecrateKey = result.ContainsKey("QrSecrateKey")
+                    ? result["QrSecrateKey"]?.ToString() ?? qrSecrateKey.Trim()
+                    : qrSecrateKey.Trim();
+                string token = _jwtTokenGenerationService.GenerateTokenForMobileQrSecrateKey(canonicalQrSecrateKey, userEmail, createdBy);
 
                 return Ok(new Dictionary<string, object>
                 {
                     { "IsValid", true },
                     { "Email", userEmail },
-                    { "QrSecrateKey", qrSecrateKey },
+                    { "QrSecrateKey", canonicalQrSecrateKey },
                     { "SecretToken", token }
                 });
             }
