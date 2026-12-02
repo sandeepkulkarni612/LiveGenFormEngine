@@ -166,4 +166,60 @@ describe('ApplicationHelpComponent', () => {
     expect(component.isSavingStep).toBe(false);
     fixture.destroy();
   });
+
+  it('asks for confirmation before deleting a help step', async () => {
+    const step = {
+      recordId: 'step-1',
+      formCode: 'FORM-1',
+      stepOrder: 1,
+      title: 'Start here',
+      contentHtml: '',
+      tips: '',
+      createdAt: '',
+      updatedAt: ''
+    };
+    const formHelpStepsService = {
+      getByForm: vi.fn().mockResolvedValue([step]),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn().mockResolvedValue(undefined)
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [ApplicationHelpComponent],
+      providers: [
+        { provide: PageTitleService, useValue: { setTitle: vi.fn() } },
+        { provide: FormCSSService, useValue: { GetAllFormList: vi.fn().mockResolvedValue([]) } },
+        { provide: FormHelpStepsService, useValue: formHelpStepsService }
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(ApplicationHelpComponent);
+    const component = fixture.componentInstance;
+    component.selectedFormCode = 'FORM-1';
+    component.formHelpSteps = [step];
+
+    component.requestDeleteStep(step);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role="alertdialog"]')?.textContent).toContain('Delete “Start here”?');
+    expect(formHelpStepsService.delete).not.toHaveBeenCalled();
+
+    component.cancelDeleteStep();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(component.pendingDeleteStep).toBeNull();
+    expect(fixture.nativeElement.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(formHelpStepsService.delete).not.toHaveBeenCalled();
+
+    component.requestDeleteStep(step);
+    await component.confirmDeleteStep();
+
+    expect(formHelpStepsService.delete).toHaveBeenCalledWith('step-1');
+    expect(component.pendingDeleteStep).toBeNull();
+    expect(component.isDeletingStep).toBe(false);
+    fixture.destroy();
+  });
 });

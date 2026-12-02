@@ -41,7 +41,7 @@ interface StickyNoteTableFileRow {
     StickyNotesFileListPopupComponent
   ],
   template: `
-    <div class="min-h-[calc(90vh-25px)] w-full bg-linear-to-br from-amber-50 via-lime-50 to-cyan-50 p-4 sm:p-3 md:p-4 rounded-lg border border-slate-200 shadow">
+    <div class="min-h-[calc(89vh-25px)] w-full p-2 sm:p-3 md:p-2 rounded-lg border border-slate-200 shadow">
       <div class="w-full">
         <section
           *ngIf="showNoteEditor"

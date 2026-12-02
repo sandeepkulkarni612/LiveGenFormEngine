@@ -22,13 +22,13 @@ interface HelpGuide {
   standalone: true,
   imports: [CommonModule, FormsModule, MatIconModule],
   template: `
-    <div class="h-[calc(89vh-30px)] overflow-auto rounded-xl border border-slate-200 bg-linear-to-br from-slate-50 via-white to-teal-50 px-2 shadow">
+    <div class="h-[calc(89vh-30px)] overflow-auto rounded-xl px-2 shadow">
       <!-- <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
            <div>
             <div class="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-teal-700">
               <mat-icon style="font-size:14px;width:14px;height:14px;line-height:14px;">help_center</mat-icon>
-              Application Help
+              Form Coach
             </div>
             <h1 class="mt-1 text-2xl font-bold text-slate-900">How-To Guides and SOPs</h1>
             <p class="mt-1 text-sm text-slate-600">Step-by-step platform usage instructions for teams and admins.</p>
@@ -53,8 +53,8 @@ interface HelpGuide {
       <section class="mt-4 rounded-2xl border border-teal-200 bg-white p-5 shadow-sm">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 class="text-lg font-semibold text-slate-900">Form Help Steps</h2>
-            <p class="mt-1 text-sm text-slate-600">Create and maintain a step-by-step guide for each form.</p>
+            <h2 class="text-lg font-semibold text-slate-900">Form Coach</h2>
+            <p class="mt-1 text-sm text-slate-600">Create and maintain step-by-step coaching guides for each form.</p>
           </div>
           <label class="block w-full sm:max-w-sm">
             <span class="mb-1 block text-xs font-medium text-slate-600">Select form</span>
@@ -111,7 +111,7 @@ interface HelpGuide {
                     class="rounded p-1.5 text-blue-700 hover:bg-blue-50" title="Edit step" aria-label="Edit step">
                     <mat-icon class="!h-5 !w-5 !text-xl">edit</mat-icon>
                   </button>
-                  <button type="button" (click)="deleteStep(step)" [disabled]="isSavingStep"
+                  <button type="button" (click)="requestDeleteStep(step)" [disabled]="isSavingStep || isDeletingStep"
                     class="rounded p-1.5 text-red-600 hover:bg-red-50" title="Delete step" aria-label="Delete step">
                     <mat-icon class="!h-5 !w-5 !text-xl">delete</mat-icon>
                   </button>
@@ -207,6 +207,26 @@ interface HelpGuide {
         </div>
       </section>
 
+      <div *ngIf="pendingDeleteStep" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+        (click)="cancelDeleteStep()">
+        <section role="alertdialog" aria-modal="true" aria-labelledby="deleteHelpStepTitle"
+          class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl"
+          (click)="$event.stopPropagation()">
+          <h2 id="deleteHelpStepTitle" class="text-lg font-semibold text-slate-900">Delete help step?</h2>
+          <p class="mt-2 text-sm text-slate-600">Delete “{{ pendingDeleteStep.title }}”? This action cannot be undone.</p>
+          <div class="mt-6 flex justify-end gap-3">
+            <button type="button" (click)="cancelDeleteStep()" [disabled]="isDeletingStep"
+              class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+              Cancel
+            </button>
+            <button type="button" (click)="confirmDeleteStep()" [disabled]="isDeletingStep"
+              class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+              {{ isDeletingStep ? 'Deleting...' : 'Delete step' }}
+            </button>
+          </div>
+        </section>
+      </div>
+
       <section data-testid="legacy-help-cards" [style.display]="'none'" class="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <article *ngFor="let guide of filteredGuides" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div class="flex items-start gap-3">
@@ -266,6 +286,8 @@ export class ApplicationHelpComponent implements OnInit {
   isLoadingForms = false;
   isLoadingSteps = false;
   isSavingStep = false;
+  isDeletingStep = false;
+  pendingDeleteStep: FormHelpStep | null = null;
   formHelpError = '';
   editorError = '';
 
@@ -351,7 +373,7 @@ export class ApplicationHelpComponent implements OnInit {
   ) {}
 
   async ngOnInit(): Promise<void> {
-    this.pageTitleService.setTitle('Application Help');
+    this.pageTitleService.setTitle('Form Coach');
     this.isLoadingForms = true;
     try {
       const response: any = await this.formCSSService.GetAllFormList();
@@ -367,7 +389,7 @@ export class ApplicationHelpComponent implements OnInit {
         .sort((left: { formCode: string; formName: string }, right: { formCode: string; formName: string }) =>
           left.formName.localeCompare(right.formName));
     } catch (error) {
-      console.error('Could not load forms for Application Help:', error);
+      console.error('Could not load forms for Form Coach:', error);
       this.formHelpError = 'Could not load the form list. Please refresh and try again.';
     } finally {
       this.isLoadingForms = false;
@@ -498,17 +520,31 @@ export class ApplicationHelpComponent implements OnInit {
     }
   }
 
-  async deleteStep(step: FormHelpStep): Promise<void> {
-    if (!window.confirm(`Delete the help step "${step.title}"?`)) return;
+  requestDeleteStep(step: FormHelpStep): void {
+    this.pendingDeleteStep = step;
+  }
 
+  cancelDeleteStep(): void {
+    if (this.isDeletingStep) return;
+    this.pendingDeleteStep = null;
+  }
+
+  async confirmDeleteStep(): Promise<void> {
+    const step = this.pendingDeleteStep;
+    if (!step || this.isDeletingStep) return;
     this.formHelpError = '';
+    this.isDeletingStep = true;
     try {
       await this.formHelpStepsService.delete(step.recordId);
       if (this.editingStepId === step.recordId) this.startNewStep();
+      this.pendingDeleteStep = null;
       await this.onSelectedFormChange();
     } catch (error) {
       console.error('Could not delete form help step:', error);
       this.formHelpError = 'Could not delete this step. Please try again.';
+    } finally {
+      this.isDeletingStep = false;
+      this.cdr.detectChanges();
     }
   }
 

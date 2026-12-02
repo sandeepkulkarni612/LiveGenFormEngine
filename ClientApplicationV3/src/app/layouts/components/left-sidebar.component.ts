@@ -428,7 +428,7 @@ private defaultForms: FormItem[] = [
   },
   {
     recordId: '108',
-    name: 'Application Help',
+    name: 'Form Coach',
     code: 'APPLICATION-HELP-001',
     icon: 'help_center',
     iconColor: 'text-cyan-300',
@@ -644,7 +644,7 @@ private defaultForms: FormItem[] = [
       // Whiteboard
       matchedFormId = '119';
     } else if (urlSegments.includes('application-help')) {
-      // Application Help
+      // Form Coach
       matchedFormId = '108';
     } else if (urlSegments.includes('knowledge-hub')) {
       // Backward compatibility: old Knowledge Hub route
