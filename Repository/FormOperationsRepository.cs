@@ -862,6 +862,7 @@ namespace LiveGenFormEngineServer.Repository
                                 throw;
                             }
 
+                            cmd.Parameters.Clear();
 
                             foreach (var item in getFileControlList)
                             {
