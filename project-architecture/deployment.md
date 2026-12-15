@@ -74,26 +74,27 @@ The reusable workflow:
 
 1. Uses a self-hosted Linux x64 runner, selects Node using
    `ClientApplicationV3/.nvmrc`, and validates dotnet/node/npm.
-2. Runs Release `dotnet publish` (the project target builds and embeds Angular).
-3. Checks the API DLL/settings and Angular `wwwroot/index.html`.
-4. Requires an environment file under `/etc/livegen/` containing
-   `ConnectionStrings__DefaultConnection`, deploys to an environment-specific
-   `/var/www/livegen_demo_*` path, configures/restarts the matching systemd
-   service, and health-checks `/health`.
-5. Validates/reloads Nginx and probes `/api/status` and the frontend locally
-   with the target hostname.
+2. Publishes the API with the embedded frontend build skipped and builds a
+   versioned Angular release separately.
+3. Requires the environment's `/etc/livegen/*.env` file to specify its
+   dedicated database using `ConnectionStrings__DefaultConnection`.
+4. Backs up the API and service configuration, deploys to
+   `/var/www/livegen_demo_*`, configures two systemd instances, and checks
+   `/health`.
+5. Validates and reloads Nginx, switches the frontend release symlink, and
+   checks `/api/status` and the frontend for the target hostname.
 
-Configured ports in the reusable workflow are DEV `7251`, QA `7253`, UAT
-`7255`.
+The configured API ports are DEV `7261`-`7262`, QA `7271`-`7272`, and UAT
+`7281`-`7282`. Manual runs must use the corresponding branch.
 
 ### Demo production
 
 [`deploy_livegen_demo_prod.yml`](../.github/workflows/deploy_livegen_demo_prod.yml)
-is manually dispatched and only deploys `main`. It publishes the API with
-`SkipAngularBuild=true`, builds a versioned frontend release separately, deploys
-to `/var/www/livegen_demo_prod`, and manages `livegen7257.service` and
-`livegen7258.service`. It creates/updates `frontend/current` and the Nginx
-upstream with validation/backup logic, restarts services and checks health.
+is manually dispatched and only deploys `main` through the same reusable
+workflow. It deploys to `/var/www/livegen_demo_prod`, manages
+`livegen7291.service` and `livegen7292.service`, updates the existing
+`livegen_prd_api` Nginx upstream, and switches `frontend/current` to the new
+release after API health checks.
 
 ### Client production
 
