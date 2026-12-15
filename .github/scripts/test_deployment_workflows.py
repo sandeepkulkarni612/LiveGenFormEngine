@@ -1,6 +1,5 @@
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -33,38 +32,29 @@ def without_sudo(script):
 class DemoServiceConfigurationTests(unittest.TestCase):
     def test_environment_callers_use_reusable_workflow(self):
         reusable = "./.github/workflows/deploy_livegen_demo_reusable.yml"
-        for name in ("dev", "qa", "uat"):
+        for name, port in (("dev", 7261), ("qa", 7271), ("uat", 7281), ("prod", 7291)):
             with self.subTest(environment=name):
                 caller = (WORKFLOWS / f"deploy_livegen_demo_{name}.yml").read_text()
-                self.assertIn(f"      - {name.upper()}\n", caller)
+                if name != "prod":
+                    self.assertIn(f"      - {name.upper()}\n", caller)
                 self.assertIn("  workflow_dispatch:\n", caller)
                 self.assertIn(f"    uses: {reusable}\n", caller)
-                self.assertIn(f"      target: {name.upper()}\n", caller)
+                self.assertIn(f"      client_id: {name}\n", caller)
+                self.assertIn(f'      start_port: "{port}"\n', caller)
                 self.assertIn("    secrets: inherit\n", caller)
 
-    def test_each_environment_runs_its_own_published_application(self):
-        script = step_script("deploy_livegen_demo_reusable.yml", "Deploy and Start API")
-        start = script.index('if [ "$TARGET" = DEV ]; then')
-        end = script.index('\nfi', start) + len('\nfi')
-        bash = shutil.which("bash")
-        self.assertIsNotNone(bash, "Bash is required for deployment workflow tests.")
-        with tempfile.TemporaryDirectory() as temp:
-            for name, port in (("dev", 7251), ("qa", 7253), ("uat", 7255)):
-                with self.subTest(environment=name):
-                    deploy = f"/var/www/livegen_demo_{name}"
-                    env = dict(os.environ, TARGET=name.upper(), ENV_SLUG=name, API_PORT=str(port),
-                               RUNNER_TEMP=Path(temp).as_posix(), deploy_path=deploy,
-                               env_file=f"/etc/livegen/{name}.env")
-                    result = subprocess.run([bash, "-e", "-c", script[start:end]],
-                                            env=env, text=True, capture_output=True, timeout=30)
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    unit = (Path(temp) / f"livegen-{name}-environment.conf").read_text()
-                    self.assertIn(f"EnvironmentFile=/etc/livegen/{name}.env\n", unit)
-                    self.assertIn(f"ExecStart=/usr/bin/dotnet {deploy}/LiveGenFormEngineServer.dll "
-                                  f"--urls=http://127.0.0.1:{port}\n", unit)
-                    self.assertIn("ExecStart=\n", unit)
-                    if name != "dev":
-                        self.assertIn(f"WorkingDirectory={deploy}\n", unit)
+    def test_demo_workflow_matches_each_environment_to_its_branch(self):
+        workflow = (WORKFLOWS / "deploy_livegen_demo_reusable.yml").read_text()
+        for name, branch in (("dev", "DEV"), ("qa", "QA"), ("uat", "UAT"), ("prod", "main")):
+            with self.subTest(environment=name):
+                self.assertIn(
+                    f"inputs.client_id == '{name}' && github.ref == 'refs/heads/{branch}'",
+                    workflow,
+                )
+        script = step_script("deploy_livegen_demo_reusable.yml", "Configure and Restart Client APIs")
+        self.assertIn("WorkingDirectory=${DEPLOY_PATH}", script)
+        self.assertIn("EnvironmentFile=${ENV_FILE}", script)
+        self.assertIn("ExecStart=/usr/bin/dotnet ${DEPLOY_PATH}/LiveGenFormEngineServer.dll", script)
 
 
 class FrontendActivationTests(unittest.TestCase):
@@ -220,105 +210,80 @@ mock_true() { return 0; }
                 self.assertIn(f"127.0.0.1:{port}", upstream)
                 self.assertIn(f"127.0.0.1:{port + 1}", upstream)
 
-    def run_production(self, config, response="good", bad_candidate="0"):
-        script = without_sudo(step_script("deploy_livegen_demo_prod.yml", "Update Production Nginx Upstream"))
+    def run_demo_nginx(self, config, client, hostname, deploy, port):
+        script = without_sudo(step_script(
+            "deploy_livegen_demo_reusable.yml", "Validate and Reload Nginx"
+        ))
         script = script.replace("nginx_config=/etc/nginx/nginx.conf", 'nginx_config="$TEST_CONFIG"')
         script = script.replace("/usr/sbin/nginx", "mock_nginx")
         script = script.replace("/usr/bin/systemctl", "mock_systemctl")
         script = script.replace("/usr/bin/curl", "mock_curl")
         script = script.replace("/usr/bin/chmod", "mock_true")
         script = script.replace("/usr/bin/chown", "mock_true")
+        script = script.replace('"/etc/systemd/system/$service"', '"$TEST_UNIT_DIR/$service"')
         script = """mock_nginx() {
-  if [ "$1" = -T ]; then cat "$nginx_config"
-  elif [ "${MOCK_BAD_CANDIDATE:-0}" = 1 ] && [ "$#" -gt 1 ]; then return 1
-  fi
+  if [ "$1" = -T ]; then cat "$TEST_CONFIG"; fi
 }
 mock_systemctl() { return 0; }
-mock_curl() {
-  for arg in "$@"; do case "$arg" in */api/status) printf 'App Started'; return;; esac; done
-  if [ "$MOCK_RESPONSE" = good ]; then cat "$frontend_release/browser/index.html"
-  elif [ "$MOCK_RESPONSE" = transient ]; then
-    if [ -f "$RUNNER_TEMP/production-retry" ]; then cat "$frontend_release/browser/index.html"
-    else touch "$RUNNER_TEMP/production-retry"; printf 'stale response'; fi
-  else printf 'wrong response'; fi
-}
+mock_curl() { printf 'App Started'; }
 mock_true() { return 0; }
-sleep() { :; }
 """ + script
-        env = dict(self.env, TEST_CONFIG=str(config), MOCK_RESPONSE=response,
-                   MOCK_BAD_CANDIDATE=bad_candidate,
-                   FRONTEND_ROOT=str(self.deploy / "frontend" / "current" / "browser"))
-        return subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script],
-                              env=env, text=True, capture_output=True)
-
-    def production_config(self, root):
-        config = (ROOT / "nginx.conf").read_text()
-        return config.replace("/var/www/livegen_demo_prod", str(self.deploy)).replace(
-            str(self.deploy / "frontend" / "current" / "browser"), str(root)
+        env = dict(
+            self.env, CLIENT_ID=client, HOSTNAME=hostname, DEPLOY_PATH=deploy,
+            START_PORT=str(port), INSTANCE_COUNT="2", GITHUB_WORKSPACE=str(ROOT),
+            TEST_CONFIG=str(config), TEST_UNIT_DIR=str(self.root / "units"),
         )
+        return subprocess.run(["bash", "-e", "-o", "pipefail", "-s"],
+                              input=script, env=env, text=True, capture_output=True)
 
-    def test_production_migrates_root_and_uses_only_two_ports(self):
-        config = self.root / "nginx.conf"
-        old_root = self.deploy / "frontend" / "browser"
-        config.write_text(self.production_config(old_root))
-        result = self.run_production(config)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        current = self.deploy / "frontend" / "current"
-        self.assertEqual(current.resolve(), self.release.parent)
-        text = config.read_text()
-        upstream = text.split("upstream livegen_prd_api {", 1)[1].split("}", 1)[0]
-        self.assertIn("127.0.0.1:7257", upstream)
-        self.assertIn("127.0.0.1:7258", upstream)
-        self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
-        self.assertIn(f"root {current / 'browser'};", text)
-        repeated = self.run_production(config)
-        self.assertEqual(repeated.returncode, 0, repeated.stderr)
-        self.assertEqual(config.read_text(), text)
+    def test_demo_nginx_updates_existing_environment_upstreams(self):
+        initial = (ROOT / "nginx.conf").read_text()
+        targets = (
+            ("dev", "dev.livegentechnologies.com", "/var/www/livegen_demo_dev", 7261, "dev"),
+            ("qa", "qa.livegentechnologies.com", "/var/www/livegen_demo_qa", 7271, "qa"),
+            ("uat", "uat.livegentechnologies.com", "/var/www/livegen_demo_uat", 7281, "uat"),
+            ("prod", "livegentechnologies.com", "/var/www/livegen_demo_prod", 7291, "prd"),
+        )
+        for client, hostname, deploy, port, upstream_name in targets:
+            with self.subTest(client=client):
+                config = self.root / f"{client}-nginx.conf"
+                config.write_text(initial)
+                result = self.run_demo_nginx(config, client, hostname, deploy, port)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                upstream = config.read_text().split(
+                    f"upstream livegen_{upstream_name}_api {{", 1
+                )[1].split("}", 1)[0]
+                self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
+                self.assertIn(f"127.0.0.1:{port}", upstream)
+                self.assertIn(f"127.0.0.1:{port + 1}", upstream)
 
-    def test_production_frontend_failure_restores_config_and_link(self):
-        current = self.deploy / "frontend" / "current"
-        current.symlink_to(self.old.parent, target_is_directory=True)
+    def test_demo_nginx_rejects_duplicate_upstream_without_changing_config(self):
         config = self.root / "nginx.conf"
-        initial = self.production_config(current / "browser")
-        config.write_text(initial)
-        result = self.run_production(config, response="bad")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(config.read_text(), initial)
-        self.assertEqual(current.resolve(), self.old.parent)
-
-    def test_production_retries_a_transient_stale_response(self):
-        config = self.root / "nginx.conf"
-        config.write_text(self.production_config(self.deploy / "frontend" / "browser"))
-        result = self.run_production(config, response="transient")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((self.root / "production-retry").exists())
-        self.assertEqual((self.deploy / "frontend" / "current").resolve(), self.release.parent)
-
-    def test_production_rejects_duplicate_upstream_without_changing_config(self):
-        config = self.root / "nginx.conf"
-        initial = self.production_config(self.deploy / "frontend" / "browser")
+        initial = (ROOT / "nginx.conf").read_text()
         initial += "\nupstream livegen_prd_api {\n}\n"
         config.write_text(initial)
-        result = self.run_production(config)
+        result = self.run_demo_nginx(
+            config, "prod", "livegentechnologies.com", "/var/www/livegen_demo_prod", 7291
+        )
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(config.read_text(), initial)
-        self.assertFalse((self.deploy / "frontend" / "current").exists())
 
-    def test_existing_server_config_can_be_safely_migrated(self):
-        source = os.environ.get("TEST_LIVE_NGINX_CONFIG")
-        if not source:
-            self.skipTest("Live Nginx configuration was not supplied.")
-        config = self.root / "nginx.conf"
-        initial = Path(source).read_text().replace(
-            "/var/www/livegen_demo_prod", str(self.deploy)
+    def test_demo_production_frontend_link_targets_release_directory(self):
+        script = step_script("deploy_livegen_demo_reusable.yml", "Activate Frontend")
+        self.assertIn('link="$DEPLOY_PATH/frontend/current"', script)
+        self.assertIn('link_target="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"', script)
+
+    @unittest.skipIf(os.name == "nt", "Native symlink creation requires Windows privileges.")
+    def test_demo_production_frontend_uses_current_release_link(self):
+        script = without_sudo(step_script("deploy_livegen_demo_reusable.yml", "Activate Frontend"))
+        script = script.replace("/usr/bin/curl", "mock_curl")
+        script = 'mock_curl() { cat "$MOCK_RESPONSE_FILE"; }\n' + script
+        result = subprocess.run(
+            ["bash", "-e", "-o", "pipefail", "-s"],
+            input=script, env=dict(self.env, CLIENT_ID="prod"), text=True, capture_output=True,
         )
-        config.write_text(initial)
-        result = self.run_production(config)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        upstream = config.read_text().split("upstream livegen_prd_api {", 1)[1].split("}", 1)[0]
-        self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
-        self.assertIn("127.0.0.1:7257", upstream)
-        self.assertIn("127.0.0.1:7258", upstream)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.deploy / "frontend" / "current").resolve(), self.release.parent)
 
 
 if __name__ == "__main__":

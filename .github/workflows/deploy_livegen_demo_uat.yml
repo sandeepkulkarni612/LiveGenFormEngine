@@ -13,5 +13,12 @@ jobs:
   deploy:
     uses: ./.github/workflows/deploy_livegen_demo_reusable.yml
     with:
-      target: UAT
+      client_id: uat
+      hostname: uat.livegentechnologies.com
+      deploy_path: /var/www/livegen_demo_uat
+      db_name: livegen_demo_uat
+      env_file: /etc/livegen/uat.env
+      storage_path: /mnt/CloudStorage/DB_Files/uat
+      environment_name: LIVEGEN_DEMO_UAT
+      start_port: "7281"
     secrets: inherit
