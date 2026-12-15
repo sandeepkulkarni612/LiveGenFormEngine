@@ -64,34 +64,14 @@ jobs:
       - name: Checkout Source
         uses: actions/checkout@v4
 
-      - name: Inspect Existing Frontend
+      - name: Test Frontend Migration
         run: |
-          sudo_with_password() {
-            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
-          }
-          link="$DEPLOY_PATH/wwwroot"
-          if [ "$CLIENT_ID" = prod ]; then
-            link="$DEPLOY_PATH/frontend/current"
-          fi
-          if ! sudo_with_password /usr/bin/test -L "$link" &&
-             sudo_with_password /usr/bin/test -d "$link"; then
-            echo "Existing frontend directory: $link"
-            if /usr/bin/mountpoint -q "$link"; then echo "Directory is a mount point."; fi
-            if sudo_with_password /usr/bin/grep -q '<app-root' "$link/index.html" 2>/dev/null; then
-              echo "Root index.html contains an Angular app root."
-            else
-              echo "Root index.html does not contain an Angular app root."
-            fi
-            sudo_with_password /usr/bin/find "$link" -mindepth 1 -printf '%y\n' |
-              /usr/bin/awk '{ count[$0]++ } END {
-                printf "Entries: files=%d directories=%d symlinks=%d other=%d\n",
-                  count["f"], count["d"], count["l"], NR-count["f"]-count["d"]-count["l"]
-              }'
-            echo "Existing directory requires migration before deployment."
-            exit 1
-          fi
-        env:
-          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+          python3 .github/scripts/test_deployment_workflows.py \
+            FrontendActivationTests.test_demo_migrates_legacy_frontend \
+            FrontendActivationTests.test_demo_restores_legacy_frontend_on_failure \
+            FrontendActivationTests.test_demo_refuses_legacy_directory_containing_symlinks \
+            FrontendActivationTests.test_demo_preserves_previous_release_files \
+            FrontendActivationTests.test_demo_production_frontend_uses_current_release_link
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -521,6 +501,8 @@ jobs:
           previous_target=''
           temporary_created=false
           frontend_switched=false
+          legacy_moved=false
+          legacy_backup=''
           cleanup() {
             if [ "$temporary_created" = true ]; then
               sudo_with_password /usr/bin/rm -f -- "$temporary_link"
@@ -534,13 +516,63 @@ jobs:
                 sudo_with_password /usr/bin/rm -f -- "$link"
               fi
             fi
+            if [ "$legacy_moved" = true ]; then
+              if ! sudo_with_password /usr/bin/mv -T -- "$legacy_backup" "$link"; then
+                echo "Could not restore the previous frontend directory; retained at $legacy_backup." >&2
+                return 1
+              fi
+            fi
           }
           trap cleanup EXIT
           if sudo_with_password /usr/bin/test -L "$link"; then
             previous_target=$(sudo_with_password /usr/bin/readlink "$link")
+            previous_root="$link"
+            if [ "$CLIENT_ID" = prod ]; then
+              previous_root="$link/browser"
+            fi
+            if ! sudo_with_password /usr/bin/test -d "$previous_root"; then
+              echo "Previous frontend link does not point to a readable release directory."
+              exit 1
+            fi
           elif sudo_with_password /usr/bin/test -e "$link"; then
-            echo "$link is not a symlink; refusing to replace it."
-            exit 1
+            if ! sudo_with_password /usr/bin/test -d "$link" || /usr/bin/mountpoint -q "$link"; then
+              echo "$link is not a migratable frontend directory."
+              exit 1
+            fi
+            previous_root="$link"
+            if [ "$CLIENT_ID" = prod ]; then
+              previous_root="$link/browser"
+            fi
+            if ! sudo_with_password /usr/bin/test -d "$previous_root"; then
+              echo "Existing frontend directory does not contain a browser directory."
+              exit 1
+            fi
+            if ! sudo_with_password /usr/bin/grep -q '<app-root' "$previous_root/index.html"; then
+              echo "Existing frontend directory does not contain an Angular index."
+              exit 1
+            fi
+            unusual=$(sudo_with_password /usr/bin/find "$link" -xdev ! -type f ! -type d -print -quit)
+            nested_mount=$(sudo_with_password /usr/bin/find "$link" -xdev -mindepth 1 -type d \
+              -exec /usr/bin/mountpoint -q '{}' \; -print -quit)
+            if [ -n "$unusual" ] || [ -n "$nested_mount" ] ||
+               [ "$(sudo_with_password /usr/bin/stat -c %d "$link")" != \
+                 "$(sudo_with_password /usr/bin/stat -c %d "$DEPLOY_PATH/frontend")" ]; then
+              echo "Existing frontend contains links, special files, or mount points; manual inspection required."
+              exit 1
+            fi
+          else
+            previous_root=''
+          fi
+          if [ -n "$previous_root" ]; then
+            sudo_with_password /usr/bin/cp -an -- "$previous_root/." "$frontend_root/"
+          fi
+          if [ -n "$previous_root" ] && [ -z "$previous_target" ]; then
+            legacy_parent=$(sudo_with_password /usr/bin/mktemp -d \
+              "$DEPLOY_PATH/frontend/legacy-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.XXXXXX")
+            legacy_backup="$legacy_parent/frontend"
+            sudo_with_password /usr/bin/mv -T -- "$link" "$legacy_backup"
+            legacy_moved=true
+            echo "Previous frontend directory preserved at $legacy_backup."
           fi
           sudo_with_password /usr/bin/ln -s -- "$link_target" "$temporary_link"
           temporary_created=true
@@ -564,6 +596,7 @@ jobs:
             exit 1
           fi
           frontend_switched=false
+          legacy_moved=false
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 

@@ -273,6 +273,66 @@ mock_true() { return 0; }
         self.assertIn('link="$DEPLOY_PATH/frontend/current"', script)
         self.assertIn('link_target="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"', script)
 
+    def run_demo_frontend(self):
+        script = without_sudo(step_script("deploy_livegen_demo_reusable.yml", "Activate Frontend"))
+        script = script.replace("/usr/bin/curl", "mock_curl")
+        script = 'sleep() { :; }\nmock_curl() { cat "$MOCK_RESPONSE_FILE"; }\n' + script
+        return subprocess.run(
+            ["bash", "-e", "-o", "pipefail", "-s"], input=script,
+            env=dict(self.env, CLIENT_ID="dev"), text=True, capture_output=True,
+        )
+
+    @unittest.skipIf(os.name == "nt", "Native symlink creation requires Windows privileges.")
+    def test_demo_migrates_legacy_frontend(self):
+        legacy = self.deploy / "wwwroot"
+        legacy.mkdir()
+        (legacy / "index.html").write_text("<app-root>old</app-root>")
+        (legacy / "custom.txt").write_text("preserved")
+        result = self.run_demo_frontend()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(legacy.is_symlink())
+        self.assertEqual((legacy / "index.html").read_text(), "<app-root>new</app-root>")
+        self.assertEqual((legacy / "custom.txt").read_text(), "preserved")
+        backups = list((self.deploy / "frontend").glob("legacy-dev-123-1.*/frontend"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / "index.html").read_text(), "<app-root>old</app-root>")
+        self.assertEqual((backups[0] / "custom.txt").read_text(), "preserved")
+
+    @unittest.skipIf(os.name == "nt", "Native symlink creation requires Windows privileges.")
+    def test_demo_restores_legacy_frontend_on_failure(self):
+        legacy = self.deploy / "wwwroot"
+        legacy.mkdir()
+        (legacy / "index.html").write_text("<app-root>old</app-root>")
+        (legacy / "custom.txt").write_text("preserved")
+        self.response.write_text("wrong response")
+        result = self.run_demo_frontend()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(legacy.is_symlink())
+        self.assertEqual((legacy / "index.html").read_text(), "<app-root>old</app-root>")
+        self.assertEqual((legacy / "custom.txt").read_text(), "preserved")
+
+    @unittest.skipIf(os.name == "nt", "Native symlink creation requires Windows privileges.")
+    def test_demo_refuses_legacy_directory_containing_symlinks(self):
+        legacy = self.deploy / "wwwroot"
+        legacy.mkdir()
+        (legacy / "index.html").write_text("<app-root>old</app-root>")
+        (legacy / "external").symlink_to(self.old, target_is_directory=True)
+        result = self.run_demo_frontend()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(legacy.is_symlink())
+        self.assertTrue((legacy / "external").is_symlink())
+        self.assertEqual((legacy / "index.html").read_text(), "<app-root>old</app-root>")
+
+    @unittest.skipIf(os.name == "nt", "Native symlink creation requires Windows privileges.")
+    def test_demo_preserves_previous_release_files(self):
+        link = self.deploy / "wwwroot"
+        link.symlink_to(self.old, target_is_directory=True)
+        (self.old / "custom.txt").write_text("preserved")
+        result = self.run_demo_frontend()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(link.resolve(), self.release)
+        self.assertEqual((link / "custom.txt").read_text(), "preserved")
+
     @unittest.skipIf(os.name == "nt", "Native symlink creation requires Windows privileges.")
     def test_demo_production_frontend_uses_current_release_link(self):
         script = without_sudo(step_script("deploy_livegen_demo_reusable.yml", "Activate Frontend"))
