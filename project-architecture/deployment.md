@@ -84,6 +84,13 @@ The reusable workflow:
 5. Validates and reloads Nginx, switches the frontend release symlink, and
    checks `/api/status` and the frontend for the target hostname.
 
+For an existing Angular frontend directory, activation retains its contents in
+the new release without overwriting newly built files and moves the original
+directory to a uniquely named backup under `frontend/`. It restores the
+directory if activation fails. Directories with symlinks, special files, or
+mount points require manual inspection; previous release files are also retained
+in subsequent releases.
+
 The configured API ports are DEV `7261`-`7262`, QA `7271`-`7272`, and UAT
 `7281`-`7282`. Manual runs must use the corresponding branch.
 
