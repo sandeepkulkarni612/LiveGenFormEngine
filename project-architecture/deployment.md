@@ -84,6 +84,12 @@ The reusable workflow:
 5. Validates and reloads Nginx, switches the frontend release symlink, and
    checks `/api/status` and the frontend for the target hostname.
 
+Client and demo API instances use systemd units named
+`livegen-<client-code>-<port>.service` (for example,
+`livegen-dnya-7301.service` or `livegen-dev-7261.service`). Deployments check
+ownership and back up these units alongside legacy `livegen<port>.service`
+units so they can migrate and roll back existing deployments safely.
+
 For an existing Angular frontend directory, activation retains its contents in
 the new release without overwriting newly built files and moves the original
 directory to a uniquely named backup under `frontend/`. It restores the
@@ -99,7 +105,7 @@ The configured API ports are DEV `7261`-`7262`, QA `7271`-`7272`, and UAT
 [`deploy_livegen_demo_prod.yml`](../.github/workflows/deploy_livegen_demo_prod.yml)
 is manually dispatched and only deploys `main` through the same reusable
 workflow. It deploys to `/var/www/livegen_demo_prod`, manages
-`livegen7291.service` and `livegen7292.service`, updates the existing
+`livegen-prod-7291.service` and `livegen-prod-7292.service`, updates the existing
 `livegen_prd_api` Nginx upstream, and switches `frontend/current` to the new
 release after API health checks.
 

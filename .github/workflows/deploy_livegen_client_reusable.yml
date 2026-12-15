@@ -175,7 +175,7 @@ jobs:
           }
           for ((index = 0; index < INSTANCE_COUNT; index++)); do
             port=$((START_PORT + index))
-            service="livegen${port}.service"
+            service="livegen-${CLIENT_ID}-${port}.service"
             service_file="$RUNNER_TEMP/$service"
             cat > "$service_file" <<EOF
           [Unit]
@@ -202,12 +202,14 @@ jobs:
           EOF
             sudo_with_password /usr/bin/install -m 0644 "$service_file" \
               "/etc/systemd/system/$service"
+            sudo_with_password /usr/bin/rm -f -- \
+              "/etc/systemd/system/$service.d/livegen-environment.conf"
           done
           sudo_with_password /usr/bin/systemctl daemon-reload
           for ((index = 0; index < INSTANCE_COUNT; index++)); do
             port=$((START_PORT + index))
-            service="livegen${port}.service"
-            legacy_service="livegen-${CLIENT_ID}-${port}.service"
+            service="livegen-${CLIENT_ID}-${port}.service"
+            legacy_service="livegen${port}.service"
             legacy_active=false
             legacy_enabled=false
             if systemctl is-active --quiet "$legacy_service"; then

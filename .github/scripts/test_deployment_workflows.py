@@ -55,6 +55,51 @@ class DemoServiceConfigurationTests(unittest.TestCase):
         self.assertIn("WorkingDirectory=${DEPLOY_PATH}", script)
         self.assertIn("EnvironmentFile=${ENV_FILE}", script)
         self.assertIn("ExecStart=/usr/bin/dotnet ${DEPLOY_PATH}/LiveGenFormEngineServer.dll", script)
+        self.assertIn('service="livegen-${CLIENT_ID}-${port}.service"', script)
+        self.assertIn('legacy_service="livegen${port}.service"', script)
+        self.assertIn('/etc/systemd/system/$service.d/livegen-environment.conf', script)
+
+
+class ClientServiceNamingTests(unittest.TestCase):
+    def test_client_uses_client_and_port_service_names_and_preserves_legacy_lookup(self):
+        workflow = (WORKFLOWS / "deploy_livegen_client_reusable.yml").read_text()
+        self.assertIn('service="livegen-${CLIENT_ID}-${port}.service"', workflow)
+        self.assertIn('legacy_service="livegen${port}.service"', workflow)
+        self.assertIn('"livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service"', workflow)
+        self.assertIn('/etc/systemd/system/$service.d/livegen-environment.conf', workflow)
+
+    def test_both_workflows_install_and_start_named_units(self):
+        for filename, client, port in (
+            ("deploy_livegen_client_reusable.yml", "shri", 7351),
+            ("deploy_livegen_demo_reusable.yml", "dev", 7261),
+        ):
+            with self.subTest(workflow=filename), tempfile.TemporaryDirectory() as temp:
+                script = without_sudo(step_script(filename, "Configure and Restart Client APIs"))
+                for command in ("install", "rm", "systemctl", "curl"):
+                    script = script.replace(f"/usr/bin/{command}", f"mock_{command}")
+                script = """mock_install() { printf 'install %s\\n' "$4" >> "$TEST_LOG"; }
+mock_rm() { printf 'remove %s\\n' "$3" >> "$TEST_LOG"; }
+mock_systemctl() { printf 'systemctl %s\\n' "$*" >> "$TEST_LOG"; }
+systemctl() { return 0; }
+mock_curl() { printf '{"Status":"Healthy"}'; }
+""" + script
+                log = Path(temp) / "commands"
+                env = dict(os.environ, CLIENT_ID=client, START_PORT=str(port),
+                           INSTANCE_COUNT="2", RUNNER_TEMP=temp, TEST_LOG=str(log),
+                           SUDO_PASSWORD="unused", DEPLOY_PATH="/tmp/livegen-test",
+                           ENV_FILE="/tmp/livegen-test.env", STORAGE_PATH="/tmp/livegen-storage")
+                result = subprocess.run(
+                    ["bash", "-e", "-o", "pipefail", "-s"], input=script,
+                    env=env, text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                commands = log.read_text()
+                for current in (port, port + 1):
+                    named = f"livegen-{client}-{current}.service"
+                    self.assertIn(f"install /etc/systemd/system/{named}\n", commands)
+                    self.assertIn(f"systemctl restart {named}\n", commands)
+                    self.assertIn(f"systemctl disable --now livegen{current}.service\n", commands)
+                    self.assertIn(f"remove /etc/systemd/system/{named}.d/livegen-environment.conf\n", commands)
 
 
 class FrontendActivationTests(unittest.TestCase):

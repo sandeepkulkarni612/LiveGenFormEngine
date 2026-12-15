@@ -37,3 +37,13 @@ cd /mnt/RunInstanceServiceScript/actions-runner
 sudo ./svc.sh status
 
 sudo ./svc.sh start
+
+-------------------------------------------------------
+
+Check the status of all running services on the server using below command
+
+sudo systemctl list-units --type=service --state=running
+
+find the service and check if it is running using below command
+
+sudo ss -tulnp | grep service_name
