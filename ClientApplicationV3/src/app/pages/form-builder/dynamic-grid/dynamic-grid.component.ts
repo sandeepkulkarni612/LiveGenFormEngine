@@ -2898,6 +2898,36 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return this.isEmptyGridValue(repeaterValue) ? '-' : this.formatValueUsingGridPipe(repeaterValue, columnName);
   }
 
+  getGridCellTooltip(row: any, columnName: string): string {
+    if (this.isFileUploadColumn(columnName)) return 'Show uploaded documents';
+    if (this.isMultiselectColumn(columnName)) return 'Select / unselect options';
+    if (this.isTagsColumn(columnName)) return 'Edit tags';
+    if (this.isMatrixColumn(columnName)) return 'View / edit matrix';
+
+    const rawValue = row?.[columnName];
+    if (this.isBase64TooltipValue(rawValue)) return '';
+    return this.isEmptyGridValue(rawValue)
+      ? this.getGridCellValueTooltip(row, columnName)
+      : String(rawValue);
+  }
+
+  getGridCellValueTooltip(row: any, columnName: string): string {
+    const value = this.getGridDefaultCellDisplayValue(row, columnName);
+    return this.isBase64TooltipValue(value) ? '' : value;
+  }
+
+  private isBase64TooltipValue(value: any): boolean {
+    if (typeof value !== 'string') return false;
+
+    const text = value.trim();
+    if (/^data:[^,]*;base64,/i.test(text)) return true;
+
+    const compact = text.replace(/\s/g, '');
+    return compact.length >= 128
+      && compact.length % 4 !== 1
+      && /^[A-Za-z0-9+/]*={0,2}$/.test(compact);
+  }
+
   async openRepeaterDataFromGrid(row: any, columnName: string, event?: MouseEvent): Promise<void> {
     event?.stopPropagation();
 

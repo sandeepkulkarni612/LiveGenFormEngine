@@ -52,6 +52,7 @@ interface FormField {
   min?: number
   max?: number
   multiple?: boolean
+  accept?: string
   dataType?: string
 
   // Input controls
@@ -78,6 +79,9 @@ interface FormField {
   progressLabel?: string
   currentField?: string
   totalField?: string
+  controlNo?: number
+  recordGuid?: string
+  formFieldUniqueName?: string
 }
 
 
@@ -186,13 +190,18 @@ onDocumentClick(): void {
     return `${normalized}_${this.nextFieldNameTimestamp()}`;
   }
 
-  private normalizeOptionItems(optionItems: any): { text: string; value: any }[] {
+  private normalizeOptionItems(optionItems: any): { text: string; value: any; icon?: string }[] {
     if (!Array.isArray(optionItems)) return [];
 
-    return optionItems.map((option: any) => ({
-      text: String(option?.text ?? '').toLowerCase(),
-      value: typeof option?.value === 'string' ? option.value.toLowerCase() : option?.value ?? ''
-    }));
+    return optionItems.map((option: any) => {
+      const normalized = {
+        text: String(option?.text ?? '').toLowerCase(),
+        value: typeof option?.value === 'string' ? option.value.toLowerCase() : option?.value ?? ''
+      };
+      return typeof option?.icon === 'string' && option.icon
+        ? { ...normalized, icon: option.icon }
+        : normalized;
+    });
   }
 
   private normalizeField(field: FormField): FormField {
@@ -288,11 +297,11 @@ onDocumentClick(): void {
       try {
         const parsed = JSON.parse(aiSchema);
         sessionStorage.removeItem('ai_generated_schema');
-        if (parsed.formTitle) this.formConfig.title = parsed.formTitle;
+        if (parsed.title || parsed.formTitle) this.formConfig.title = parsed.title || parsed.formTitle;
         if (parsed.description) this.formConfig.description = parsed.description;
-        const rawFields: any[] = Array.isArray(parsed.sections)
-          ? parsed.sections.flatMap((s: any) => s.fields ?? [])
-          : (Array.isArray(parsed.fields) ? parsed.fields : []);
+        const rawFields: any[] = Array.isArray(parsed.fields)
+          ? parsed.fields
+          : (Array.isArray(parsed.sections) ? parsed.sections : []);
         if (rawFields.length) {
           this.shouldTimestampAiImportedNames = true;
           try {
@@ -827,7 +836,7 @@ onDocumentClick(): void {
       return;
     }
 
-    this.formConfig.title = form?.clientFormName || parsed.title || form?.formName || this.formConfig.title;
+    this.formConfig.title = form?.clientFormName || parsed.title || parsed.formTitle || form?.formName || this.formConfig.title;
     this.formConfig.description = parsed.description || '';
     this.formConfig.layout = parsed.layout || 'vertical';
     // Merge top-level fields and children sections so children are visible in the designer
@@ -894,8 +903,27 @@ onDocumentClick(): void {
       min: field?.min,
       max: field?.max,
       multiple: field?.multiple,
+      accept: field?.accept,
       dataType: field?.dataType || this.defaultDataType(type)
     };
+    mapped.otpLength = field?.otpLength;
+    mapped.parentLabel = field?.parentLabel;
+    mapped.childLabel = field?.childLabel;
+    mapped.cascadeItems = Array.isArray(field?.cascadeItems) ? field.cascadeItems : undefined;
+    mapped.counterPrefix = field?.counterPrefix;
+    mapped.formulaExpression = field?.formulaExpression;
+    mapped.formulaFields = Array.isArray(field?.formulaFields) ? field.formulaFields : undefined;
+    mapped.sourceField = field?.sourceField;
+    mapped.matrixRows = field?.matrixRows;
+    mapped.matrixCols = field?.matrixCols;
+    mapped.matrixRowHeaders = Array.isArray(field?.matrixRowHeaders) ? field.matrixRowHeaders : undefined;
+    mapped.matrixColHeaders = Array.isArray(field?.matrixColHeaders) ? field.matrixColHeaders : undefined;
+    mapped.progressLabel = field?.progressLabel;
+    mapped.currentField = field?.currentField;
+    mapped.totalField = field?.totalField;
+    mapped.controlNo = field?.controlNo;
+    mapped.recordGuid = field?.recordGuid;
+    mapped.formFieldUniqueName = field?.formFieldUniqueName;
 
     if (type === 'section' || type === 'repeater') {
       // Merge direct fields and children sections so designer shows the full structure
@@ -1377,10 +1405,11 @@ onDocumentClick(): void {
   buildJSON() {
 
     const convert = (f: any) => {
+      const type = this.normalizeControlType(f.type);
 
       const obj: any = {
 
-        type: this.normalizeControlType(f.type),
+        type,
         label: f.label,
         name: this.normalizeFieldName(f.name, f.type),
 
@@ -1398,9 +1427,53 @@ onDocumentClick(): void {
       if (f.value !== undefined && f.value !== '') obj.value = f.value
       if (f.errorMessage) obj.errorMessage = f.errorMessage
       if (f.dataType) obj.dataType = f.dataType
-      if (this.normalizeControlType(f.type) === 'currency') {
+      if (type === 'currency') {
         obj.currencyType = f.currencyType || 'INR'
         obj.currencySymbol = f.currencySymbol || ''
+      }
+      if (type === 'range') {
+        if (f.min !== undefined) obj.min = f.min
+        if (f.max !== undefined) obj.max = f.max
+      }
+      if (type === 'file') {
+        if (f.multiple !== undefined) obj.multiple = f.multiple
+        if (f.accept) obj.accept = f.accept
+        if (f.controlNo !== undefined) obj.controlNo = f.controlNo
+        if (f.recordGuid) obj.recordGuid = f.recordGuid
+        if (f.formFieldUniqueName) obj.formFieldUniqueName = f.formFieldUniqueName
+      }
+      if (type === 'photowithcomment' ||
+          type === 'documentwithexpiration' ||
+          type === 'documentwithexpirationandremarknote' ||
+          type === 'webcamphoto' ||
+          type === 'imageannotation') {
+        if (f.controlNo !== undefined) obj.controlNo = f.controlNo
+        if (f.recordGuid) obj.recordGuid = f.recordGuid
+        if (f.formFieldUniqueName) obj.formFieldUniqueName = f.formFieldUniqueName
+      }
+      if (type === 'otp' && f.otpLength !== undefined) obj.otpLength = f.otpLength
+      if (type === 'cascadeselect') {
+        if (f.parentLabel) obj.parentLabel = f.parentLabel
+        if (f.childLabel) obj.childLabel = f.childLabel
+        if (f.cascadeItems?.length) obj.cascadeItems = f.cascadeItems
+      }
+      if (type === 'counter' && f.counterPrefix) obj.counterPrefix = f.counterPrefix
+      if (type === 'formula') {
+        if (f.formulaExpression) obj.formulaExpression = f.formulaExpression
+        if (f.formulaFields?.length) obj.formulaFields = f.formulaFields
+      }
+      if (type === 'qrcodedisplay' && f.sourceField) obj.sourceField = f.sourceField
+      if (type === 'matrix') {
+        if (f.matrixRows !== undefined) obj.matrixRows = f.matrixRows
+        if (f.matrixCols !== undefined) obj.matrixCols = f.matrixCols
+        if (f.matrixRowHeaders?.length) obj.matrixRowHeaders = f.matrixRowHeaders
+        if (f.matrixColHeaders?.length) obj.matrixColHeaders = f.matrixColHeaders
+      }
+      if (type === 'progressbar') {
+        if (f.progressLabel) obj.progressLabel = f.progressLabel
+        if (f.currentField) obj.currentField = f.currentField
+        if (f.totalField) obj.totalField = f.totalField
+        if (f.max !== undefined) obj.max = f.max
       }
       if (f.optionItems?.length) obj.optionItems = this.normalizeOptionItems(f.optionItems)
       if (f.optionSource === 'api') {

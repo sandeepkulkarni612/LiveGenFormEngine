@@ -1,7 +1,10 @@
 {
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
-  "cli": { "packageManager": "npm" },
+  "cli": {
+    "packageManager": "npm",
+    "analytics": "b27b2ee5-5847-4ac8-9402-f5c77a36cfbf"
+  },
   "newProjectRoot": "projects",
   "projects": {
     "DynamicFormEngineProject": {

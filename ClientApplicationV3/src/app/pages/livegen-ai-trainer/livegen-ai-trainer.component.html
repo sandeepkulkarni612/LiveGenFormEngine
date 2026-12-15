@@ -1,0 +1,138 @@
+<main class="min-h-screen bg-slate-50 p-2 lg:p-3">
+  <div class="mx-auto max-w-[1600px] space-y-3">
+    <!-- <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"> -->
+      <!-- <div>
+        <div class="flex items-center gap-3">
+          <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-100 text-violet-700">
+            <mat-icon>model_training</mat-icon>
+          </span>
+          <div>
+            <h1 class="text-2xl font-bold text-slate-900">Livegen AI Trainer</h1>
+            <p class="text-sm text-slate-500">Review generated forms and save only the examples you approve.</p>
+          </div>
+        </div>
+      </div> -->
+     
+    <!-- </header> -->
+
+    <div *ngIf="errorMessage" role="alert"
+      class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+      {{ errorMessage }}
+    </div>
+
+    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm lg:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wide text-violet-700">Prompt review</p>
+          <h2 class="mt-1 text-lg font-semibold text-slate-900">
+            Prompt {{ currentPrompt ? currentIndex + 1 : 0 }} of {{ prompts.length || 100 }}
+          </h2>
+        </div>
+         <div class="flex flex-wrap items-center gap-2">
+        <span class="rounded-full bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800">
+          {{ reviewedCount }} / {{ prompts.length || 100 }} approved
+        </span>
+        <button type="button" (click)="downloadReviewedPairs()" [disabled]="!reviewedPairs.length"
+          class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
+          <mat-icon class="!h-5 !w-5 !text-xl">download</mat-icon>
+          Export reviewed JSONL
+        </button>
+      </div>
+      </div>
+      <p *ngIf="isLoadingState" class="mt-3 text-xs text-slate-500">
+        Loading your saved progress from the database…
+      </p>
+      <div *ngIf="isLoadingPrompts" class="mt-5 animate-pulse rounded-lg bg-slate-100 p-5 text-sm text-slate-500">
+        Loading the 100 prompts…
+      </div>
+
+      <ng-container *ngIf="!isLoadingPrompts && currentPrompt as prompt">
+        <p class="mt-4 whitespace-pre-wrap rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-800">
+          {{ prompt.prompt }}
+        </p>
+        <div class="mt-4 grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
+          <button type="button" (click)="generate()" [disabled]="isGenerating || isLoadingState || isSavingReview"
+            class="inline-flex items-center gap-2 justify-self-start rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-50">
+            <mat-icon class="!h-5 !w-5 !text-xl">{{ isGenerating ? 'hourglass_top' : 'auto_awesome' }}</mat-icon>
+            {{ isGenerating ? 'Generating…' : (generatedPromptId === prompt.id ? 'Regenerate form' : 'Generate form') }}
+          </button>
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" (click)="previousPrompt()"
+              [disabled]="isLoadingPrompts || isLoadingState || isSavingProgress || isSavingReview || isGenerating || currentIndex === 0"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-40">
+              Previous
+            </button>
+            <div *ngIf="isGenerating"
+              class="inline-flex items-center gap-2 rounded-full bg-violet-50 px-3 py-1.5 text-sm font-semibold tabular-nums text-violet-700">
+              <span class="h-2 w-2 animate-pulse rounded-full bg-violet-600"></span>
+              <span role="timer" aria-label="AI response time" aria-live="off">
+                Response time {{ formatResponseTime(responseElapsedSeconds) }}
+              </span>
+            </div>
+            <span *ngIf="isSavingReview" role="status" aria-live="polite"
+              class="inline-flex items-center gap-2 text-sm font-medium text-violet-700">
+              <mat-icon class="!h-5 !w-5 !text-xl animate-spin">autorenew</mat-icon>
+              Saving to database…
+            </span>
+            <button type="button" (click)="nextPrompt()"
+              [disabled]="isLoadingPrompts || isLoadingState || isSavingProgress || isSavingReview || isGenerating || currentIndex >= prompts.length - 1"
+              class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-40">
+              Skip / Next
+            </button>
+          </div>
+          <button type="button" (click)="saveAsCorrect()"
+            [disabled]="!generatedSchema || generatedPromptId !== prompt.id || isGenerating || isLoadingState || isSavingReview"
+            class="inline-flex items-center gap-2 justify-self-end rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
+            <mat-icon class="!h-5 !w-5 !text-xl">
+              {{ currentPairSaved ? 'update' : 'check_circle' }}
+            </mat-icon>
+            {{ currentPairSaved
+              ? (currentIndex < prompts.length - 1 ? 'Update & next' : 'Update approved example')
+              : (currentIndex < prompts.length - 1 ? 'Save correct & next' : 'Save as correct')
+            }}
+          </button>
+        </div>
+        <span *ngIf="currentPairSaved" class="mt-2 block text-sm font-medium text-emerald-700">
+          This prompt has a saved reviewed schema.
+        </span>
+      </ng-container>
+    </section>
+
+    <section *ngIf="generatedSchema && generatedPromptId === currentPrompt?.id"
+      class="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-2">
+      <article class="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <header class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+          <div>
+            <h2 class="font-semibold text-slate-900">Generated JSON</h2>
+            <p class="text-xs text-slate-500">
+              {{ totalFields }} rendered field(s)
+              <span *ngIf="responseDurationSeconds !== null" class="ml-1 font-medium text-violet-700">
+                · AI response {{ formatResponseTime(responseDurationSeconds) }}
+              </span>
+            </p>
+          </div>
+          <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">Read-only</span>
+        </header>
+        <pre class="max-h-[70vh] overflow-auto bg-slate-950 p-4 text-xs leading-5 text-emerald-300"><code>{{ generatedSchema | json }}</code></pre>
+      </article>
+
+      <article class="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <header class="border-b border-slate-200 px-4 py-3">
+          <h2 class="font-semibold text-slate-900">Rendered form preview</h2>
+          <p class="text-xs text-slate-500">Uses the same dynamic section and field renderer as the form builder.</p>
+        </header>
+        <form [formGroup]="previewForm" class="max-h-[70vh] space-y-4 overflow-auto p-4">
+          <app-dynamic-section *ngFor="let section of previewSections" [section]="section" [group]="previewForm"
+            formCode="AI-TRAINER-PREVIEW">
+          </app-dynamic-section>
+        </form>
+      </article>
+    </section>
+
+    <p class="text-xs leading-5 text-slate-500">
+      Approved examples and your current prompt position are saved in the database for the signed-in user and tenant.
+      Export the JSONL when finished, then use it as the reviewed-pairs input to the training pipeline. Saving examples
+      does not train or switch the model automatically.
+    </p>
+  </div>
+</main>

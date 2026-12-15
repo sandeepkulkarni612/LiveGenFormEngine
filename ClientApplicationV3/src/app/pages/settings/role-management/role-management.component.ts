@@ -1,4 +1,4 @@
-﻿import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -80,20 +80,23 @@ import { PageTitleService } from '../../../services/PageTitle.service';
               </span>
             </td>
             <td class="px-4 py-2 border-b border-gray-300">
-              <button *ngIf="canManageFormAccess" (click)="openFormAccess(role)"
-                class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-full" title="Manage Forms">
-                Manage Forms
+              <button *ngIf="canManageFormAccess" type="button" (click)="openFormAccess(role)"
+                [attr.aria-label]="'Manage form access for ' + role.name" [title]="'Manage forms for ' + role.name"
+                class="rounded-lg p-1.5 text-blue-600 hover:bg-blue-50">
+                <mat-icon aria-hidden="true">assignment</mat-icon>
               </button>
             </td>
             <td class="px-4 py-2 border-b border-gray-300">
               <div class="flex items-center gap-2">
-                <button *ngIf="canUpdateRole" (click)="openRoleForm('Edit', role)"
-                  class="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-full" title="Edit">
-                  Edit
+                <button *ngIf="canUpdateRole" type="button" (click)="openRoleForm('Edit', role)"
+                  [attr.aria-label]="'Edit role ' + role.name" [title]="'Edit ' + role.name"
+                  class="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50">
+                  <mat-icon aria-hidden="true">edit</mat-icon>
                 </button>
-                <button *ngIf="canDeleteRole" (click)="deleteRole(role)"
-                  class="bg-red-500 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-full" title="Delete">
-                  Delete
+                <button *ngIf="canDeleteRole" type="button" (click)="deleteRole(role)"
+                  [attr.aria-label]="'Delete role ' + role.name" [title]="'Delete ' + role.name"
+                  class="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50">
+                  <mat-icon aria-hidden="true">delete</mat-icon>
                 </button>
               </div>
             </td>
@@ -232,7 +235,7 @@ import { PageTitleService } from '../../../services/PageTitle.service';
               </div>
             </div>
 
-          <div class="border border-indigo-200 rounded-xl overflow-hidden">
+          <div class="border border-indigo-200 rounded-xl overflow-hidden mt-3">
             <div class="flex items-center justify-between px-4 py-3 bg-indigo-50 border-b border-indigo-200">
               <div class="flex items-center gap-2">
                 <mat-icon class="text-indigo-600" style="font-size:18px;width:18px;height:18px;line-height:18px;">dynamic_form</mat-icon>

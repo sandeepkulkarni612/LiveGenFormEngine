@@ -2255,7 +2255,9 @@ namespace LiveGenFormEngineServer.Repository
             string sql = @"
                 SELECT control_type, control_value
                 FROM livegen.form_controls
-                WHERE control_value IS NOT NULL AND BTRIM(control_value) <> ''
+                WHERE web = TRUE
+                  AND control_value IS NOT NULL
+                  AND BTRIM(control_value) <> ''
                 ORDER BY id ASC";
 
             return await _pgSqlQueryExecutor.QueryListAsync(sql);

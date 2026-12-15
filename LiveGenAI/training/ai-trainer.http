@@ -1,0 +1,32 @@
+@baseUrl = https://localhost:5001
+@token = replace-with-a-development-jwt
+@promptId = form-prompt-001
+
+### Load the signed-in user's saved trainer progress and examples
+GET {{baseUrl}}/api/AIFormTrainer/state
+Authorization: Bearer {{token}}
+
+### Save the current zero-based prompt index (0 through 99)
+PUT {{baseUrl}}/api/AIFormTrainer/progress
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "currentIndex": 0
+}
+
+### Save or update an approved prompt/schema pair and current progress
+PUT {{baseUrl}}/api/AIFormTrainer/reviewed-pairs/{{promptId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "prompt": "Create a contact form.",
+  "schema": {
+    "title": "Contact Form",
+    "fields": [
+      { "type": "text", "name": "fullName", "label": "Full name" }
+    ]
+  },
+  "currentIndex": 0
+}

@@ -1,10 +1,164 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace LiveGenFormEngineServer.Services;
 
 public static class AIFormSchemaValidator
 {
+    private static readonly HashSet<string> RendererControlTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "text", "email", "password", "url", "number", "tel", "date", "time", "textarea",
+        "select", "radio", "checkbox", "toggle", "multiselect", "range", "datetime", "file",
+        "photowithcomment", "documentwithexpiration", "documentwithexpirationandremarknote",
+        "gps", "webcamphoto", "imageannotation", "hidden", "colorpicker", "currency", "otp",
+        "duration", "daterange", "tags", "rating", "buttongroup", "cardselect", "autocomplete",
+        "cascadeselect", "formula", "counter", "qrcodedisplay", "heading", "statusbadge", "matrix",
+        "progressbar", "voiceinput", "barcodescanner", "signature", "section", "repeater",
+        "repeatable-section"
+    };
+
+    private static readonly HashSet<string> RootProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "id", "title", "formTitle", "description", "type", "layout", "fields", "sections"
+    };
+
+    private static readonly HashSet<string> CommonFieldProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "id", "type", "name", "label", "title", "placeholder", "value",
+        "isRequired", "isEnable", "isVisible", "fieldLock", "readonly",
+        "regexPattern", "controlCss", "errorMessage", "dataType", "validations"
+    };
+
+    private static readonly HashSet<string> ContainerTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "section", "repeater", "repeatable-section"
+    };
+
+    private static readonly HashSet<string> OptionRequiredTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "select", "radio", "multiselect", "autocomplete", "buttongroup", "cardselect"
+    };
+
+    private static readonly IReadOnlyDictionary<string, HashSet<string>> ControlSpecificProperties =
+        new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["section"] = Set("fields", "children"),
+            ["repeater"] = Set("fields", "children"),
+            ["repeatable-section"] = Set("fields", "children"),
+            ["select"] = Set("optionItems"),
+            ["radio"] = Set("optionItems"),
+            ["multiselect"] = Set("optionItems"),
+            ["buttongroup"] = Set("optionItems"),
+            ["cardselect"] = Set("optionItems"),
+            ["autocomplete"] = Set("optionItems"),
+            ["statusbadge"] = Set("optionItems"),
+            ["range"] = Set("min", "max"),
+            ["progressbar"] = Set("progressLabel", "currentField", "totalField", "max"),
+            ["file"] = Set("multiple", "accept", "controlNo", "recordGuid", "formFieldUniqueName"),
+            ["photowithcomment"] = Set("controlNo", "recordGuid", "formFieldUniqueName"),
+            ["documentwithexpiration"] = Set("controlNo", "recordGuid", "formFieldUniqueName"),
+            ["documentwithexpirationandremarknote"] = Set("controlNo", "recordGuid", "formFieldUniqueName"),
+            ["webcamphoto"] = Set("controlNo", "recordGuid", "formFieldUniqueName"),
+            ["imageannotation"] = Set("controlNo", "recordGuid", "formFieldUniqueName"),
+            ["currency"] = Set("currencyType", "currencySymbol"),
+            ["otp"] = Set("otpLength"),
+            ["cascadeselect"] = Set("parentLabel", "childLabel", "cascadeItems"),
+            ["counter"] = Set("counterPrefix"),
+            ["formula"] = Set("formulaExpression", "formulaFields"),
+            ["qrcodedisplay"] = Set("sourceField"),
+            ["matrix"] = Set("matrixRows", "matrixCols", "matrixRowHeaders", "matrixColHeaders")
+        };
+
+    private static readonly IReadOnlyDictionary<string, string> ControlDescriptions =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["text"] = "short, single-line free text",
+            ["email"] = "an email address with email-format validation",
+            ["password"] = "a masked password value",
+            ["url"] = "a website URL",
+            ["number"] = "a numeric value",
+            ["tel"] = "a telephone number",
+            ["date"] = "a calendar date",
+            ["time"] = "a time of day",
+            ["textarea"] = "long or multi-line free text",
+            ["select"] = "one choice from a dropdown; requires optionItems",
+            ["radio"] = "one choice from visible radio options; requires optionItems",
+            ["checkbox"] = "one boolean checkbox",
+            ["toggle"] = "one boolean on/off switch",
+            ["multiselect"] = "zero or more choices from checkboxes; requires optionItems",
+            ["range"] = "a numeric slider, optionally bounded by min and max",
+            ["datetime"] = "a date and time",
+            ["file"] = "one or more uploaded files",
+            ["photowithcomment"] = "photo uploads with a related comment",
+            ["documentwithexpiration"] = "a document upload with from/to expiry dates",
+            ["documentwithexpirationandremarknote"] = "a document upload with expiry dates and a remark",
+            ["gps"] = "browser geolocation capture/display of latitude and longitude; never substitute a text field",
+            ["webcamphoto"] = "a photo captured from the webcam or uploaded as an image",
+            ["imageannotation"] = "an image upload with drawing/annotation",
+            ["hidden"] = "a non-visible value carried with the form",
+            ["colorpicker"] = "a color value selected with a color picker",
+            ["currency"] = "an amount with LiveGen's pricing/tax/discount controls",
+            ["otp"] = "a one-time-password digit input",
+            ["duration"] = "a start/stop/reset elapsed-time control",
+            ["daterange"] = "a paired start and end date range",
+            ["tags"] = "a free-form list of user-entered tags; not ordinary text",
+            ["rating"] = "a five-star rating",
+            ["buttongroup"] = "one choice from segmented buttons; requires optionItems",
+            ["cardselect"] = "one choice from selectable cards; requires optionItems",
+            ["autocomplete"] = "a searchable choice from optionItems",
+            ["cascadeselect"] = "a parent/child choice pair using cascadeItems",
+            ["formula"] = "a read-only value computed from formulaExpression and formulaFields",
+            ["counter"] = "a read-only prefixed sequence value",
+            ["qrcodedisplay"] = "a QR code displayed from sourceField",
+            ["heading"] = "a visual heading/divider, not an input",
+            ["statusbadge"] = "a status choice displayed as selectable badges",
+            ["matrix"] = "an editable matrix/table of rows and columns",
+            ["progressbar"] = "a visual percentage derived from currentField and totalField",
+            ["voiceinput"] = "speech-to-text entry with a microphone control",
+            ["barcodescanner"] = "manual barcode entry with camera/image scanning",
+            ["signature"] = "a drawn mouse/touch signature; never substitute a text field",
+            ["section"] = "a nested group of fields using fields",
+            ["repeater"] = "a repeatable list of row groups using fields",
+            ["repeatable-section"] = "legacy alias of repeater, using fields"
+        };
+
+    private static readonly IReadOnlyDictionary<string, string[]> ControlRequestAliases =
+        new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["gps"] = ["gps", "geolocation"],
+            ["signature"] = ["signature", "sign here", "draw signature"],
+            ["tags"] = ["tags", "tag input", "tag field"],
+            ["webcamphoto"] = ["webcam photo", "camera photo"],
+            ["imageannotation"] = ["image annotation", "annotate image"],
+            ["barcodescanner"] = ["barcode scanner", "barcode reader"],
+            ["qrcodedisplay"] = ["qr code display", "show qr code"],
+            ["daterange"] = ["date range"],
+            ["datetime"] = ["date and time", "date with time"],
+            ["multiselect"] = ["multi select", "multiple choice"],
+            ["buttongroup"] = ["button group", "segmented buttons"],
+            ["cardselect"] = ["card select", "selectable cards"],
+            ["select"] = ["dropdown", "drop down", "dropdown select"],
+            ["autocomplete"] = ["searchable dropdown"],
+            ["textarea"] = ["text area", "multi-line text"],
+            ["repeater"] = ["repeatable list", "repeating list", "repeatable section", "repeating section"]
+        };
+
+    private static readonly HashSet<string> OptionItemProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "text", "value", "icon"
+    };
+
+    private static readonly HashSet<string> ValidationProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "required", "email", "minLength", "maxLength", "min", "max", "pattern"
+    };
+
+    private static readonly HashSet<string> CascadeItemProperties = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "parent", "text", "value"
+    };
+
     public static string DescribeSampleStructure(
         IEnumerable<string> sampleSchemas,
         IEnumerable<string>? exampleContainerTypes = null)
@@ -64,18 +218,135 @@ public static class AIFormSchemaValidator
         return string.Join(Environment.NewLine, structureDescription);
     }
 
+    public static string DescribeSupportedProperties()
+    {
+        return string.Join(
+            Environment.NewLine,
+            new[]
+            {
+                "Supported LiveGen JSON properties (use only these exact names):",
+                $"- Root: {FormatValues(RootProperties)}",
+                $"- Common field: {FormatValues(CommonFieldProperties)}",
+                $"- Type-specific field properties: {string.Join("; ", ControlSpecificProperties.Select(item => $"{item.Key}: {FormatValues(item.Value)}"))}",
+                "- optionItems entry: text and scalar value; cardselect may also use icon",
+                $"- validations: {FormatValues(ValidationProperties)}",
+                $"- cascadeItems entry: {FormatValues(CascadeItemProperties)}"
+            });
+    }
+
+    public static string DescribeSupportedControlTypes(
+        IEnumerable<(string Label, string Type)> databaseControls)
+    {
+        var supportedControls = databaseControls
+            .Where(control => RendererControlTypes.Contains(control.Type))
+            .DistinctBy(control => control.Type, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var undescribedTypes = supportedControls
+            .Where(control => !ControlDescriptions.ContainsKey(control.Type))
+            .Select(control => control.Type)
+            .ToArray();
+        if (undescribedTypes.Length > 0)
+        {
+            throw new InvalidOperationException(
+                $"Renderer control guidance is missing for: {string.Join(", ", undescribedTypes)}.");
+        }
+
+        return string.Join(
+            Environment.NewLine,
+            new[] { "Control selection guide (choose the type matching the requested interaction, not merely a text fallback):" }
+                .Concat(supportedControls.Select(control =>
+                    $"- {control.Type} ({control.Label}): {ControlDescriptions[control.Type]}")));
+    }
+
+    public static IReadOnlyList<(string Label, string Type)> FindExplicitlyRequestedControlTypes(
+        string instruction,
+        IEnumerable<(string Label, string Type)> databaseControls)
+    {
+        var supportedControls = databaseControls
+            .Where(control => RendererControlTypes.Contains(control.Type))
+            .DistinctBy(control => control.Type, StringComparer.OrdinalIgnoreCase);
+        return supportedControls
+            .Where(control =>
+            {
+                var aliases = new List<string> { control.Type, control.Label };
+                if (ControlRequestAliases.TryGetValue(control.Type, out var typeAliases))
+                    aliases.AddRange(typeAliases);
+
+                if (string.Equals(control.Type, "date", StringComparison.OrdinalIgnoreCase) &&
+                    (ContainsPhrase(instruction, "date and time") ||
+                     ContainsPhrase(instruction, "date with time") ||
+                     ContainsPhrase(instruction, "date range")))
+                {
+                    return false;
+                }
+
+                if (string.Equals(control.Type, "time", StringComparison.OrdinalIgnoreCase) &&
+                    (ContainsPhrase(instruction, "date and time") || ContainsPhrase(instruction, "date with time")))
+                {
+                    return false;
+                }
+
+                if (string.Equals(control.Type, "text", StringComparison.OrdinalIgnoreCase) &&
+                    (ContainsPhrase(instruction, "text area") || ContainsPhrase(instruction, "multi-line text")))
+                {
+                    return false;
+                }
+
+                if (string.Equals(control.Type, "select", StringComparison.OrdinalIgnoreCase) &&
+                    (ContainsPhrase(instruction, "multi select") || ContainsPhrase(instruction, "card select")))
+                {
+                    return false;
+                }
+
+                if (string.Equals(control.Type, "section", StringComparison.OrdinalIgnoreCase) &&
+                    (ContainsPhrase(instruction, "repeatable section") ||
+                     ContainsPhrase(instruction, "repeating section")))
+                {
+                    return false;
+                }
+
+                if (string.Equals(control.Type, "repeatable-section", StringComparison.OrdinalIgnoreCase) &&
+                    !ContainsPhrase(instruction, "repeatable-section"))
+                {
+                    return false;
+                }
+
+                return aliases.Any(alias => ContainsPhrase(instruction, alias));
+            })
+            .ToArray();
+    }
+
+    public static IReadOnlyList<string> ValidateRequestedControlTypes(
+        JsonElement schema,
+        IEnumerable<(string Label, string Type)> requestedControls)
+    {
+        var fieldTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        CollectFieldTypes(schema, fieldTypes);
+
+        return requestedControls
+            .Where(control => !fieldTypes.Contains(control.Type))
+            .Select(control =>
+                $"$ must contain a field with the explicitly requested '{control.Type}' control type ({control.Label}); a text field is not an equivalent control.")
+            .ToArray();
+    }
+
     public static IReadOnlyList<string> Validate(
         JsonElement schema,
         IEnumerable<string> supportedControlTypes,
         IEnumerable<(string Type, string Pattern)> validationPatterns,
         IEnumerable<string> sampleSchemas,
-        IEnumerable<string>? requiredContainerTypes = null)
+        IEnumerable<string>? requiredContainerTypes = null,
+        bool requireFormTitle = false)
     {
         var errors = new List<string>();
         if (schema.ValueKind != JsonValueKind.Object)
-            return ["The generated schema must be a JSON object."];
+            return ["$ must be a JSON object."];
 
-        var controlTypes = new HashSet<string>(supportedControlTypes, StringComparer.OrdinalIgnoreCase);
+        ValidateAllowedProperties(schema, "$", RootProperties, errors);
+
+        var controlTypes = new HashSet<string>(
+            supportedControlTypes.Where(type => RendererControlTypes.Contains(type)),
+            StringComparer.OrdinalIgnoreCase);
         var patterns = validationPatterns
             .Where(item => !string.IsNullOrWhiteSpace(item.Pattern))
             .ToArray();
@@ -87,19 +358,34 @@ public static class AIFormSchemaValidator
                 .Where(item => !string.Equals(item.Pattern, customMarker, StringComparison.Ordinal))
                 .Select(item => item.Pattern),
             StringComparer.Ordinal);
+        var sampleSchemasArray = sampleSchemas.ToArray();
         var containerTypes = new HashSet<string>(
-            GetSampleContainerTypes(sampleSchemas),
+            GetSampleContainerTypes(sampleSchemasArray),
             StringComparer.OrdinalIgnoreCase);
         var foundContainerTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var allFieldNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var hasFields = TryGetProperty(schema, "fields", out var fields);
         var hasSections = TryGetProperty(schema, "sections", out var sections);
 
+        if (TryGetProperty(schema, "formTitle", out var formTitle) &&
+            (formTitle.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(formTitle.GetString())))
+        {
+            AddError(errors, "$.formTitle must be a non-empty string.");
+        }
+        if (TryGetProperty(schema, "title", out var title) &&
+            (title.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(title.GetString())))
+        {
+            AddError(errors, "$.title must be a non-empty string.");
+        }
+        if (requireFormTitle && !HasNonEmptyString(schema, "formTitle") && !HasNonEmptyString(schema, "title"))
+            AddError(errors, "$.formTitle or $.title must be a non-empty string.");
+
         if (hasFields && hasSections)
-            AddError(errors, "The schema must use either a top-level fields array or a sections array, not both.");
+            AddError(errors, "$ must use either a top-level fields array or a sections array, not both.");
 
         if (!hasFields && !hasSections)
         {
-            errors.Add("The schema must contain a fields or sections array.");
+            AddError(errors, "$ must contain a fields or sections array.");
             return errors;
         }
 
@@ -107,24 +393,28 @@ public static class AIFormSchemaValidator
         {
             ValidateFieldArray(
                 fields,
-                "fields",
+                "$.fields",
                 controlTypes,
                 allowedPatterns,
                 customMarker,
                 containerTypes,
                 foundContainerTypes,
+                allFieldNames,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                 errors);
         }
         if (hasSections)
         {
             ValidateFieldArray(
                 sections,
-                "sections",
+                "$.sections",
                 controlTypes,
                 allowedPatterns,
                 customMarker,
                 containerTypes,
                 foundContainerTypes,
+                allFieldNames,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase),
                 errors);
         }
 
@@ -134,156 +424,11 @@ public static class AIFormSchemaValidator
             {
                 AddError(
                     errors,
-                    $"The prompt requests a '{requiredType}' container, but it was not generated. Describe the fields that belong inside it.");
+                    $"$ must include the requested '{requiredType}' container using its sample-backed nested structure.");
             }
         }
 
         return errors;
-    }
-
-    private static void ValidateFieldArray(
-        JsonElement fields,
-        string path,
-        HashSet<string> controlTypes,
-        HashSet<string> allowedPatterns,
-        string? customMarker,
-        HashSet<string> containerTypes,
-        HashSet<string> foundContainerTypes,
-        List<string> errors)
-    {
-        if (fields.ValueKind != JsonValueKind.Array)
-        {
-            AddError(errors, $"'{path}' must be an array.");
-            return;
-        }
-
-        var fieldNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        for (var index = 0; index < fields.GetArrayLength(); index++)
-        {
-            var field = fields[index];
-            if (field.ValueKind == JsonValueKind.Object)
-            {
-                var name = GetStringProperty(field, "name");
-                if (!string.IsNullOrWhiteSpace(name) && !fieldNames.Add(name))
-                    AddError(errors, $"'{path}[{index}].name' duplicates another field name in the same group.");
-            }
-
-            ValidateField(
-                field,
-                $"{path}[{index}]",
-                controlTypes,
-                allowedPatterns,
-                customMarker,
-                containerTypes,
-                foundContainerTypes,
-                errors);
-        }
-
-        if (fields.GetArrayLength() == 0)
-            AddError(errors, $"'{path}' must contain at least one field.");
-    }
-
-    private static void ValidateField(
-        JsonElement field,
-        string path,
-        HashSet<string> controlTypes,
-        HashSet<string> allowedPatterns,
-        string? customMarker,
-        HashSet<string> containerTypes,
-        HashSet<string> foundContainerTypes,
-        List<string> errors)
-    {
-        if (errors.Count >= 25)
-            return;
-
-        if (field.ValueKind != JsonValueKind.Object)
-        {
-            AddError(errors, $"'{path}' must be an object.");
-            return;
-        }
-
-        var type = GetStringProperty(field, "type");
-        if (string.IsNullOrWhiteSpace(type))
-        {
-            AddError(errors, $"'{path}.type' is required.");
-        }
-        else if (!controlTypes.Contains(type))
-        {
-            AddError(
-                errors,
-                $"'{path}.type' uses unsupported value '{type}'. Use an exact control type listed in livegen.form_controls.");
-        }
-
-        RequireString(field, "name", path, errors);
-        RequireString(field, "label", path, errors);
-
-        if (TryGetProperty(field, "regexPattern", out var regexPattern))
-        {
-            if (regexPattern.ValueKind != JsonValueKind.String)
-            {
-                AddError(errors, $"'{path}.regexPattern' must be a string.");
-            }
-            else
-            {
-                var pattern = regexPattern.GetString() ?? string.Empty;
-                if (!string.IsNullOrWhiteSpace(pattern) &&
-                    (string.Equals(pattern, customMarker, StringComparison.Ordinal) ||
-                     !allowedPatterns.Contains(pattern)))
-                {
-                    AddError(errors, $"'{path}.regexPattern' is not a supported livegen.validation_patterns value.");
-                }
-            }
-        }
-
-        var hasNestedFields = TryGetProperty(field, "fields", out var nestedFields);
-        var hasChildren = TryGetProperty(field, "children", out var children);
-        if (hasNestedFields || hasChildren)
-        {
-            if (type is null || !containerTypes.Contains(type))
-                AddError(errors, $"'{path}' has nested fields but its type was not observed with nested fields in sample_forms.");
-            else
-                foundContainerTypes.Add(type);
-        }
-
-        if (hasNestedFields)
-        {
-            ValidateFieldArray(
-                nestedFields,
-                $"{path}.fields",
-                controlTypes,
-                allowedPatterns,
-                customMarker,
-                containerTypes,
-                foundContainerTypes,
-                errors);
-        }
-
-        if (hasChildren)
-        {
-            ValidateFieldArray(
-                children,
-                $"{path}.children",
-                controlTypes,
-                allowedPatterns,
-                customMarker,
-                containerTypes,
-                foundContainerTypes,
-                errors);
-        }
-    }
-
-    private static void RequireString(
-        JsonElement element,
-        string propertyName,
-        string path,
-        List<string> errors)
-    {
-        if (!TryGetProperty(element, propertyName, out var value) ||
-            value.ValueKind != JsonValueKind.String ||
-            string.IsNullOrWhiteSpace(value.GetString()))
-        {
-            AddError(errors, $"'{path}.{propertyName}' must be a non-empty string.");
-        }
     }
 
     public static IReadOnlySet<string> GetSampleContainerTypes(IEnumerable<string> sampleSchemas)
@@ -299,6 +444,490 @@ public static class AIFormSchemaValidator
         return containerTypes;
     }
 
+    public static bool IsContainerType(string type) => ContainerTypes.Contains(type);
+
+    public static IReadOnlyList<string> FindRequestedContainerTypes(
+        string instruction,
+        IEnumerable<(string Label, string Type)> databaseControls,
+        IEnumerable<string> sampleContainerTypes)
+    {
+        var sampleTypes = new HashSet<string>(sampleContainerTypes, StringComparer.OrdinalIgnoreCase);
+        var wantsSection = ContainsAnyPhrase(
+            instruction,
+            "section", "sections", "group", "groups", "grouped", "grouping",
+            "organize into groups", "organize into sections", "nested group", "nested section");
+        var wantsRepeater = ContainsAnyPhrase(
+            instruction,
+            "repeater", "repeaters", "repeatable", "repeating", "repeat",
+            "line items", "repeated entries", "repeated rows", "list of");
+
+        if (!wantsSection && !wantsRepeater)
+            return Array.Empty<string>();
+
+        return databaseControls
+            .Where(control =>
+                sampleTypes.Contains(control.Type) &&
+                IsContainerType(control.Type) &&
+                (IsRepeaterType(control.Type) ? wantsRepeater : wantsSection))
+            .Select(control => control.Type)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static void ValidateFieldArray(
+        JsonElement fields,
+        string path,
+        HashSet<string> controlTypes,
+        HashSet<string> allowedPatterns,
+        string? customMarker,
+        HashSet<string> containerTypes,
+        HashSet<string> foundContainerTypes,
+        HashSet<string> allFieldNames,
+        HashSet<string> controlNames,
+        List<string> errors)
+    {
+        if (fields.ValueKind != JsonValueKind.Array)
+        {
+            AddError(errors, $"{path} must be an array.");
+            return;
+        }
+
+        for (var index = 0; index < fields.GetArrayLength(); index++)
+        {
+            ValidateField(
+                fields[index],
+                $"{path}[{index}]",
+                controlTypes,
+                allowedPatterns,
+                customMarker,
+                containerTypes,
+                foundContainerTypes,
+                allFieldNames,
+                controlNames,
+                errors);
+        }
+
+        if (fields.GetArrayLength() == 0)
+            AddError(errors, $"{path} must contain at least one field.");
+    }
+
+    private static void ValidateField(
+        JsonElement field,
+        string path,
+        HashSet<string> controlTypes,
+        HashSet<string> allowedPatterns,
+        string? customMarker,
+        HashSet<string> containerTypes,
+        HashSet<string> foundContainerTypes,
+        HashSet<string> allFieldNames,
+        HashSet<string> controlNames,
+        List<string> errors)
+    {
+        if (field.ValueKind != JsonValueKind.Object)
+        {
+            AddError(errors, $"{path} must be an object.");
+            return;
+        }
+
+        var type = GetStringProperty(field, "type");
+        ValidateAllowedFieldProperties(field, type, path, errors);
+        if (string.IsNullOrWhiteSpace(type))
+        {
+            AddError(errors, $"{path}.type must be a non-empty string.");
+        }
+        else if (!controlTypes.Contains(type))
+        {
+            AddError(
+                errors,
+                $"{path}.type '{type}' is not both configured in livegen.form_controls and supported by the LiveGen renderer.");
+        }
+
+        var name = GetStringProperty(field, "name");
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            AddError(errors, $"{path}.name must be a non-empty string.");
+        }
+        else if (!allFieldNames.Add(name))
+        {
+            AddError(errors, $"{path}.name duplicates a field name elsewhere in the form (names are case-insensitive).");
+        }
+
+        RequireString(field, "label", path, errors);
+        ValidateBooleanProperties(field, path, errors);
+        ValidatePropertyValue(field, "regexPattern", JsonValueKind.String, path, errors);
+        ValidatePropertyValue(field, "controlCss", JsonValueKind.String, path, errors);
+        ValidatePropertyValue(field, "errorMessage", JsonValueKind.String, path, errors);
+
+        if (TryGetProperty(field, "regexPattern", out var regexPattern) &&
+            regexPattern.ValueKind == JsonValueKind.String)
+        {
+            var pattern = regexPattern.GetString() ?? string.Empty;
+            if (!string.IsNullOrWhiteSpace(pattern) &&
+                (string.Equals(pattern, customMarker, StringComparison.Ordinal) ||
+                 !allowedPatterns.Contains(pattern)))
+            {
+                AddError(errors, $"{path}.regexPattern is not a supported livegen.validation_patterns value.");
+            }
+        }
+
+        ValidateOptionItems(field, type, path, controlNames, errors);
+        ValidateValidationObject(field, path, errors, allowedPatterns, customMarker);
+        ValidateCascadeItems(field, path, errors);
+        ValidateRequiredValidationSupport(field, type, path, errors);
+
+        var hasNestedFields = TryGetProperty(field, "fields", out var nestedFields);
+        var hasChildren = TryGetProperty(field, "children", out var children);
+        if (hasNestedFields && hasChildren)
+            AddError(errors, $"{path} must use either fields or children for nesting, not both.");
+
+        if (hasNestedFields || hasChildren)
+        {
+            if (type is null || !containerTypes.Contains(type) || !ContainerTypes.Contains(type))
+            {
+                AddError(
+                    errors,
+                    $"{path} has nested fields, but '{type ?? "(missing type)"}' is not a sample-backed container type.");
+            }
+            else
+            {
+                foundContainerTypes.Add(type);
+            }
+        }
+
+        if (hasNestedFields)
+        {
+            ValidateFieldArray(
+                nestedFields,
+                $"{path}.fields",
+                controlTypes,
+                allowedPatterns,
+                customMarker,
+                containerTypes,
+                foundContainerTypes,
+                allFieldNames,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                errors);
+        }
+
+        if (hasChildren)
+        {
+            ValidateFieldArray(
+                children,
+                $"{path}.children",
+                controlTypes,
+                allowedPatterns,
+                customMarker,
+                containerTypes,
+                foundContainerTypes,
+                allFieldNames,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                errors);
+        }
+
+        ValidateRuntimeControlNames(field, type, name, path, controlNames, errors);
+        if (type is not null &&
+            OptionRequiredTypes.Contains(type) &&
+            (!TryGetProperty(field, "optionItems", out var choices) ||
+             choices.ValueKind != JsonValueKind.Array ||
+             choices.GetArrayLength() == 0))
+        {
+            AddError(errors, $"{path}.optionItems must contain at least one option for '{type}'.");
+        }
+
+    }
+
+    private static void ValidateAllowedFieldProperties(
+        JsonElement field,
+        string? type,
+        string path,
+        List<string> errors)
+    {
+        var allowed = new HashSet<string>(CommonFieldProperties, StringComparer.OrdinalIgnoreCase);
+        if (type is not null && ControlSpecificProperties.TryGetValue(type, out var typeProperties))
+            allowed.UnionWith(typeProperties);
+
+        ValidateAllowedProperties(field, path, allowed, errors);
+    }
+
+    private static void ValidateRequiredValidationSupport(
+        JsonElement field,
+        string? type,
+        string path,
+        List<string> errors)
+    {
+        if (!string.Equals(type, "multiselect", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        var requiredByFlag =
+            TryGetProperty(field, "isRequired", out var isRequired) &&
+            isRequired.ValueKind == JsonValueKind.True;
+        var requiredByValidation =
+            TryGetProperty(field, "validations", out var validations) &&
+            validations.ValueKind == JsonValueKind.Object &&
+            TryGetProperty(validations, "required", out var validationRequired) &&
+            validationRequired.ValueKind == JsonValueKind.True;
+
+        if (requiredByFlag || requiredByValidation)
+        {
+            AddError(
+                errors,
+                $"{path}.isRequired is not supported for 'multiselect'; the renderer does not validate its option controls as a required field.");
+        }
+    }
+
+    private static void ValidateAllowedProperties(
+        JsonElement element,
+        string path,
+        HashSet<string> allowedProperties,
+        List<string> errors)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in element.EnumerateObject())
+        {
+            var propertyPath = $"{path}.{property.Name}";
+            if (!seen.Add(property.Name))
+                AddError(errors, $"{propertyPath} duplicates a property name (property names are case-insensitive).");
+            if (!allowedProperties.Contains(property.Name))
+            {
+                AddError(errors, $"{propertyPath} is not a supported LiveGen JSON property.");
+            }
+            else if (!allowedProperties.Any(name => string.Equals(name, property.Name, StringComparison.Ordinal)))
+            {
+                AddError(errors, $"{propertyPath} has incorrect casing; use the exact LiveGen property name.");
+            }
+        }
+    }
+
+    private static void ValidateBooleanProperties(JsonElement field, string path, List<string> errors)
+    {
+        foreach (var propertyName in new[] { "isRequired", "isEnable", "isVisible", "fieldLock", "readonly", "multiple" })
+        {
+            if (TryGetProperty(field, propertyName, out var value) &&
+                value.ValueKind != JsonValueKind.True &&
+                value.ValueKind != JsonValueKind.False)
+            {
+                AddError(errors, $"{path}.{propertyName} must be a boolean.");
+            }
+        }
+    }
+
+    private static void ValidateOptionItems(
+        JsonElement field,
+        string? type,
+        string path,
+        HashSet<string> controlNames,
+        List<string> errors)
+    {
+        if (!TryGetProperty(field, "optionItems", out var optionItems))
+            return;
+        if (optionItems.ValueKind != JsonValueKind.Array)
+        {
+            AddError(errors, $"{path}.optionItems must be an array.");
+            return;
+        }
+
+        for (var index = 0; index < optionItems.GetArrayLength(); index++)
+        {
+            var item = optionItems[index];
+            var itemPath = $"{path}.optionItems[{index}]";
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                AddError(errors, $"{itemPath} must be an object.");
+                continue;
+            }
+
+            var itemProperties = new HashSet<string>(OptionItemProperties, StringComparer.OrdinalIgnoreCase);
+            if (!string.Equals(type, "cardselect", StringComparison.OrdinalIgnoreCase))
+                itemProperties.Remove("icon");
+            ValidateAllowedProperties(item, itemPath, itemProperties, errors);
+            RequireString(item, "text", itemPath, errors);
+            if (!TryGetProperty(item, "value", out var optionValue) ||
+                optionValue.ValueKind == JsonValueKind.Null ||
+                optionValue.ValueKind == JsonValueKind.Object ||
+                optionValue.ValueKind == JsonValueKind.Array ||
+                optionValue.ValueKind == JsonValueKind.Undefined)
+            {
+                AddError(errors, $"{itemPath}.value must be a non-null scalar value.");
+            }
+            else if (string.Equals(type, "multiselect", StringComparison.OrdinalIgnoreCase))
+            {
+                var name = GetStringProperty(field, "name");
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    var optionKey = Regex.Replace(optionValue.ToString(), @"\s+", "_");
+                    var derivedName = $"{name}_{optionKey}";
+                    if (!controlNames.Add(derivedName))
+                    {
+                        AddError(errors, $"{itemPath}.value creates a duplicate renderer control name '{derivedName}'.");
+                    }
+                }
+            }
+            ValidatePropertyValue(item, "icon", JsonValueKind.String, itemPath, errors);
+        }
+    }
+
+    private static void ValidateRuntimeControlNames(
+        JsonElement field,
+        string? type,
+        string? name,
+        string path,
+        HashSet<string> controlNames,
+        List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(type) || string.IsNullOrWhiteSpace(name))
+            return;
+
+        var suffixes = type.ToLowerInvariant() switch
+        {
+            "daterange" => new[] { "_from", "_to" },
+            "currency" => new[]
+            {
+                "_initial_price", "_profit_percent", "_selling_price", "_gst_percent", "_total",
+                "_discount_percent"
+            },
+            "cascadeselect" => new[] { "_parent" },
+            "datetime" => new[] { "_time" },
+            "photowithcomment" => new[] { "_comment", "_guid" },
+            "documentwithexpiration" => new[] { "_from_date", "_to_date", "_guid" },
+            "documentwithexpirationandremarknote" => new[] { "_from_date", "_to_date", "_remark", "_guid" },
+            _ => Array.Empty<string>()
+        };
+
+        if (!string.Equals(type, "multiselect", StringComparison.OrdinalIgnoreCase))
+        {
+            AddRuntimeControlName(name, path, controlNames, errors);
+        }
+
+        foreach (var suffix in suffixes)
+            AddRuntimeControlName(name + suffix, path, controlNames, errors);
+    }
+
+    private static void AddRuntimeControlName(
+        string name,
+        string path,
+        HashSet<string> controlNames,
+        List<string> errors)
+    {
+        if (!controlNames.Add(name))
+            AddError(errors, $"{path}.name collides with a renderer-generated control name '{name}'.");
+    }
+
+    private static HashSet<string> Set(params string[] values) =>
+        new(values, StringComparer.OrdinalIgnoreCase);
+
+    private static void ValidateValidationObject(
+        JsonElement field,
+        string path,
+        List<string> errors,
+        HashSet<string> allowedPatterns,
+        string? customMarker)
+    {
+        if (!TryGetProperty(field, "validations", out var validations))
+            return;
+        var validationPath = $"{path}.validations";
+        if (validations.ValueKind != JsonValueKind.Object)
+        {
+            AddError(errors, $"{validationPath} must be an object.");
+            return;
+        }
+
+        ValidateAllowedProperties(validations, validationPath, ValidationProperties, errors);
+        foreach (var propertyName in new[] { "required", "email" })
+        {
+            if (TryGetProperty(validations, propertyName, out var value) &&
+                value.ValueKind != JsonValueKind.True &&
+                value.ValueKind != JsonValueKind.False)
+            {
+                AddError(errors, $"{validationPath}.{propertyName} must be a boolean.");
+            }
+        }
+        foreach (var propertyName in new[] { "minLength", "maxLength", "min", "max" })
+        {
+            if (TryGetProperty(validations, propertyName, out var value) &&
+                value.ValueKind != JsonValueKind.Number)
+            {
+                AddError(errors, $"{validationPath}.{propertyName} must be a number.");
+            }
+        }
+
+        if (TryGetProperty(validations, "pattern", out var pattern))
+        {
+            if (pattern.ValueKind != JsonValueKind.String)
+            {
+                AddError(errors, $"{validationPath}.pattern must be a string.");
+            }
+            else
+            {
+                var patternValue = pattern.GetString() ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(patternValue) &&
+                    (string.Equals(patternValue, customMarker, StringComparison.Ordinal) ||
+                     !allowedPatterns.Contains(patternValue)))
+                {
+                    AddError(errors, $"{validationPath}.pattern is not a supported livegen.validation_patterns value.");
+                }
+            }
+        }
+    }
+
+    private static void ValidateCascadeItems(JsonElement field, string path, List<string> errors)
+    {
+        if (!TryGetProperty(field, "cascadeItems", out var items))
+            return;
+        if (items.ValueKind != JsonValueKind.Array)
+        {
+            AddError(errors, $"{path}.cascadeItems must be an array.");
+            return;
+        }
+
+        for (var index = 0; index < items.GetArrayLength(); index++)
+        {
+            var item = items[index];
+            var itemPath = $"{path}.cascadeItems[{index}]";
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                AddError(errors, $"{itemPath} must be an object.");
+                continue;
+            }
+
+            ValidateAllowedProperties(item, itemPath, CascadeItemProperties, errors);
+            RequireString(item, "text", itemPath, errors);
+            RequireString(item, "value", itemPath, errors);
+            RequireString(item, "parent", itemPath, errors);
+        }
+    }
+
+    private static void ValidatePropertyValue(
+        JsonElement element,
+        string propertyName,
+        JsonValueKind expectedKind,
+        string path,
+        List<string> errors)
+    {
+        if (TryGetProperty(element, propertyName, out var value) && value.ValueKind != expectedKind)
+            AddError(errors, $"{path}.{propertyName} must be a {expectedKind.ToString().ToLowerInvariant()}.");
+    }
+
+    private static void RequireString(
+        JsonElement element,
+        string propertyName,
+        string path,
+        List<string> errors)
+    {
+        if (!TryGetProperty(element, propertyName, out var value) ||
+            value.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(value.GetString()))
+        {
+            AddError(errors, $"{path}.{propertyName} must be a non-empty string.");
+        }
+    }
+
+    private static bool HasNonEmptyString(JsonElement element, string propertyName)
+    {
+        return TryGetProperty(element, propertyName, out var value) &&
+               value.ValueKind == JsonValueKind.String &&
+               !string.IsNullOrWhiteSpace(value.GetString());
+    }
+
     private static void CollectContainerTypes(JsonElement fields, HashSet<string> containerTypes)
     {
         if (fields.ValueKind != JsonValueKind.Array)
@@ -307,9 +936,7 @@ public static class AIFormSchemaValidator
         foreach (var field in fields.EnumerateArray())
         {
             if (field.ValueKind != JsonValueKind.Object)
-            {
                 continue;
-            }
 
             var type = GetStringProperty(field, "type");
             var hasNestedFields = TryGetProperty(field, "fields", out var nestedFields);
@@ -323,6 +950,27 @@ public static class AIFormSchemaValidator
                 if (hasChildren)
                     CollectContainerTypes(children, containerTypes);
             }
+        }
+    }
+
+    private static void CollectFieldTypes(JsonElement node, HashSet<string> fieldTypes)
+    {
+        if (node.ValueKind == JsonValueKind.Object)
+        {
+            if (TryGetProperty(node, "type", out var type) && type.ValueKind == JsonValueKind.String)
+            {
+                var typeValue = type.GetString();
+                if (!string.IsNullOrWhiteSpace(typeValue))
+                    fieldTypes.Add(typeValue);
+            }
+
+            foreach (var property in node.EnumerateObject())
+                CollectFieldTypes(property.Value, fieldTypes);
+        }
+        else if (node.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in node.EnumerateArray())
+                CollectFieldTypes(item, fieldTypes);
         }
     }
 
@@ -367,9 +1015,7 @@ public static class AIFormSchemaValidator
                 {
                     containerTypes.Add(type);
                     if (requestedExampleTypes.Contains(type) && !containerExamples.ContainsKey(type))
-                    {
                         containerExamples[type] = CreateStructureExample(field)!;
-                    }
                 }
                 InspectFields(
                     nestedFields,
@@ -398,10 +1044,6 @@ public static class AIFormSchemaValidator
                     values.Add(CreateStructureExample(item));
                 example[property.Name] = values;
             }
-            else if (property.Value.ValueKind == JsonValueKind.Object)
-            {
-                example[property.Name] = JsonNode.Parse(property.Value.GetRawText());
-            }
             else
             {
                 example[property.Name] = JsonNode.Parse(property.Value.GetRawText());
@@ -418,6 +1060,22 @@ public static class AIFormSchemaValidator
             ? value.GetString()
             : null;
     }
+
+    private static bool ContainsPhrase(string text, string phrase)
+    {
+        return !string.IsNullOrWhiteSpace(phrase) &&
+               Regex.IsMatch(
+                   text,
+                   $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(phrase.Trim())}(?![\p{{L}}\p{{N}}])",
+                   RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    private static bool ContainsAnyPhrase(string text, params string[] phrases) =>
+        phrases.Any(phrase => ContainsPhrase(text, phrase));
+
+    private static bool IsRepeaterType(string type) =>
+        type.Contains("repeater", StringComparison.OrdinalIgnoreCase) ||
+        type.Contains("repeatable", StringComparison.OrdinalIgnoreCase);
 
     private static bool TryGetProperty(JsonElement element, string propertyName, out JsonElement value)
     {

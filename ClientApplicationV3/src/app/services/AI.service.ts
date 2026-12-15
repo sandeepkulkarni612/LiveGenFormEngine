@@ -55,6 +55,17 @@ export interface AIEditDocumentRequest {
   outputFormat?: 'txt' | 'md' | 'pdf' | 'docx';
 }
 
+export interface AITrainerReviewedPair {
+  id: string;
+  prompt: string;
+  schema: Record<string, any>;
+}
+
+export interface AITrainerState {
+  currentIndex: number;
+  reviewedPairs: AITrainerReviewedPair[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class AIService {
   private get base() {
@@ -70,6 +81,38 @@ export class AIService {
     if (existingSchema) body.existingSchema = existingSchema;
     return firstValueFrom(
       this.http.post(`${this.base}/generate-form`, body, { headers })
+    );
+  }
+
+  getTrainerState(): Promise<AITrainerState> {
+    return firstValueFrom(
+      this.http.get<AITrainerState>(
+        `${this.env.siteUrl}/api/AIFormTrainer/state`,
+        { headers: this.env.getJwtToken() }
+      )
+    );
+  }
+
+  saveTrainerProgress(currentIndex: number): Promise<void> {
+    return firstValueFrom(
+      this.http.put<void>(
+        `${this.env.siteUrl}/api/AIFormTrainer/progress`,
+        { currentIndex },
+        { headers: this.env.getJwtToken() }
+      )
+    );
+  }
+
+  saveTrainerReviewedPair(
+    pair: AITrainerReviewedPair,
+    currentIndex: number
+  ): Promise<AITrainerReviewedPair> {
+    return firstValueFrom(
+      this.http.put<AITrainerReviewedPair>(
+        `${this.env.siteUrl}/api/AIFormTrainer/reviewed-pairs/${encodeURIComponent(pair.id)}`,
+        { prompt: pair.prompt, schema: pair.schema, currentIndex },
+        { headers: this.env.getJwtToken() }
+      )
     );
   }
 

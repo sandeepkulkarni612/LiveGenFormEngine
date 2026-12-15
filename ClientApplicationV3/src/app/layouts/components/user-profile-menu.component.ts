@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, HostListener, ElementRef, OnInit, OnDestroy } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, Output, HostListener, ElementRef, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -67,15 +67,24 @@ export class UserProfileMenuComponent implements OnInit, OnDestroy {
   userPhotoUrl: string | null = null;
   private subs = new Subscription();
 
-  constructor(private router: Router, private elementRef: ElementRef, private profileState: UserProfileStateService) {}
+  constructor(
+    private router: Router,
+    private elementRef: ElementRef,
+    private profileState: UserProfileStateService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit() {
     this.subs.add(
-      this.profileState.photo$.subscribe(photo => this.userPhotoUrl = photo)
+      this.profileState.photo$.subscribe(photo => {
+        this.userPhotoUrl = photo;
+        this.cdr.markForCheck();
+      })
     );
     this.subs.add(
       this.profileState.name$.subscribe(name => {
         this.userName = name || localStorage.getItem('userEmail') || '';
+        this.cdr.markForCheck();
       })
     );
   }

@@ -1,9 +1,11 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.13.35931.197
+# Visual Studio Version 18
+VisualStudioVersion = 18.12.12412.261
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LiveGenFormEngineServer", "LiveGenFormEngineServer.csproj", "{CBC18367-DE5D-191A-794B-62EB3A22F92F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LiveGenFormEngineServer.Tests", "tests\LiveGenFormEngineServer.Tests\LiveGenFormEngineServer.Tests.csproj", "{D4D27F75-5B19-4816-A307-7ABC36F8B92A}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -15,6 +17,10 @@ Global
 		{CBC18367-DE5D-191A-794B-62EB3A22F92F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CBC18367-DE5D-191A-794B-62EB3A22F92F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{CBC18367-DE5D-191A-794B-62EB3A22F92F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D4D27F75-5B19-4816-A307-7ABC36F8B92A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D4D27F75-5B19-4816-A307-7ABC36F8B92A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D4D27F75-5B19-4816-A307-7ABC36F8B92A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D4D27F75-5B19-4816-A307-7ABC36F8B92A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

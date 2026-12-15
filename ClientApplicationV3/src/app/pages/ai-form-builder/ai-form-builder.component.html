@@ -83,11 +83,8 @@
       </div>
     </div>
 
-    <app-confirm-page-exit-popup
-      *ngIf="showLeaveConfirmationPopup"
-      [message]="leaveConfirmationMessage"
-      (stay)="resolveLeaveConfirmation(false)"
-      (leave)="resolveLeaveConfirmation(true)">
+    <app-confirm-page-exit-popup *ngIf="showLeaveConfirmationPopup" [message]="leaveConfirmationMessage"
+      (stay)="resolveLeaveConfirmation(false)" (leave)="resolveLeaveConfirmation(true)">
     </app-confirm-page-exit-popup>
 
     <!--    Progress Steps (visible while generating)    -->
@@ -126,7 +123,8 @@
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
               </svg>
-              <mat-icon *ngIf="!step.active && !step.done" style="font-size:16px;width:16px;height:16px;line-height:16px;">{{ step.icon }}</mat-icon>
+              <mat-icon *ngIf="!step.active && !step.done"
+                style="font-size:16px;width:16px;height:16px;line-height:16px;">{{ step.icon }}</mat-icon>
             </div>
 
             <!-- step label -->
@@ -155,9 +153,9 @@
             </svg>
             Preview - matches real form design
           </span>
-          <h2 class="text-lg font-bold text-gray-900">{{ generatedSchema.formTitle }}</h2>
+          <h2 class="text-lg font-bold text-gray-900">{{ generatedSchema.title }}</h2>
           <p class="text-xs text-gray-400 mt-0.5">
-            {{ totalFields }} fields across {{ generatedSchema.sections?.length || 0 }} section(s)
+            {{ totalFields }} fields across {{ previewSections.length }} section(s)
             <span *ngIf="responseDurationSeconds !== null"
               class="ml-2 inline-flex rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-700">
               AI response: {{ formatResponseTime(responseDurationSeconds) }}
@@ -165,8 +163,7 @@
           </p>
         </div>
         <div class="flex gap-2">
-          <button type="button" (click)="addToSampleForms()"
-            [disabled]="isSavingSample || sampleSaved"
+          <button type="button" (click)="addToSampleForms()" [disabled]="isSavingSample || sampleSaved"
             class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm">
             <mat-icon class="!h-4 !w-4 !text-base">{{ sampleSaved ? 'check' : 'library_add' }}</mat-icon>
             {{ isSavingSample ? 'Adding...' : (sampleSaved ? 'Added to Sample Forms' : 'Add to Sample Forms') }}
@@ -189,6 +186,12 @@
           </button>
         </div>
       </div>
+      <div class="px-4">
+        <p class="text-xs text-gray-500 mt-1">
+          Adding this form shares its prompt and schema globally as an example for future AI generations.
+        </p>
+      </div>
+
 
       <!-- JSON view -->
       <pre *ngIf="showJson"
@@ -196,10 +199,7 @@
 
       <!-- Render the preview with the same field and section components as generated forms. -->
       <form *ngIf="!showJson" [formGroup]="previewForm" class="p-5 space-y-4">
-        <app-dynamic-section
-          *ngFor="let section of generatedSchema.sections"
-          [section]="section"
-          [group]="previewForm"
+        <app-dynamic-section *ngFor="let section of previewSections" [section]="section" [group]="previewForm"
           formCode="AI-PREVIEW">
         </app-dynamic-section>
       </form>

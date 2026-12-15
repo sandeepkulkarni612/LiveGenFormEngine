@@ -172,6 +172,7 @@ public class RegisterServices
         services.AddScoped<IFormAuditTrailService, FormAuditTrailService>();
         services.AddScoped<IEmployeeDocumentService, EmployeeDocumentService>();
         services.AddScoped<IFormHelpStepService, FormHelpStepService>();
+        services.AddScoped<IAIFormTrainerService, AIFormTrainerService>();
         services.AddScoped<ILeaveManagementService, LeaveManagementService>();
 
         services.AddScoped<IMobileUsersService, MobileUsersService>();

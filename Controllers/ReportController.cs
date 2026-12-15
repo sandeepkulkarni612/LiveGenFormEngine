@@ -127,9 +127,11 @@ namespace LiveGenFormEngineServer.Controllers
             {
                 string reportDirectory = this._filePathUtilityService.GetReportFilePath();
 
-                if (string.IsNullOrEmpty(formOperation.TableName) || string.IsNullOrEmpty(formOperation.RecordId))
+                if (string.IsNullOrWhiteSpace(formOperation.FormCode) ||
+                    string.IsNullOrWhiteSpace(formOperation.TableName) ||
+                    string.IsNullOrWhiteSpace(formOperation.RecordId))
                 {
-                    return BadRequest("FormName and RecordId are required.");
+                    return BadRequest("FormCode, TableName, and RecordId are required.");
                 }
                 // report.FormName = "User Registration";
                 //report.RecordId = "F99DFA25-FAF2-4018-BB85-A1D8679BF8B5";
@@ -144,16 +146,11 @@ namespace LiveGenFormEngineServer.Controllers
 
                 string filename = $"{formOperation.RecordId}_{formOperation.TableName}.pdf";
 
-                if (!Directory.Exists(reportDirectory) && reportDirectory != null)
-                {
-                    // Ensure the directory exists
-                    Directory.CreateDirectory(reportDirectory);
-                }
-
-                // string filePath = Path.Combine("Reports", filename);
-                string filePath = reportDirectory + filename;
-
-                // Save the file to the specified path
+                var outputDirectory = string.IsNullOrWhiteSpace(reportDirectory)
+                    ? Directory.GetCurrentDirectory()
+                    : reportDirectory;
+                Directory.CreateDirectory(outputDirectory);
+                string filePath = Path.Combine(outputDirectory, filename);
                 await System.IO.File.WriteAllBytesAsync(filePath, pdf);
 
                 return File(pdf, "application/pdf", filename);

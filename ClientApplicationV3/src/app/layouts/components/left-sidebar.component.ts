@@ -391,6 +391,15 @@ private defaultForms: FormItem[] = [
     group: 'Form Management'
   },
   {
+    recordId: '132',
+    name: 'Livegen AI Trainer',
+    code: 'LIVEGEN-AI-TRAINER-001',
+    icon: 'model_training',
+    iconColor: 'text-violet-300',
+    json: {},
+    group: 'Form Management'
+  },
+  {
     recordId: '106',
     name: 'Sticky Notes',
     code: 'STICKY-NOTES-001',
@@ -655,6 +664,9 @@ private defaultForms: FormItem[] = [
     } else if (urlSegments.includes('ai-form-builder')) {
       // AI Form Builder
       matchedFormId = '105';
+    } else if (urlSegments.includes('livegen-ai-trainer')) {
+      // Livegen AI Trainer
+      matchedFormId = '132';
     } else if (urlSegments.includes('sample-forms')) {
       // Sample Forms
       matchedFormId = '123';
@@ -807,6 +819,10 @@ private defaultForms: FormItem[] = [
 
         if (formCode === 'EMPLOYEE-DOCUMENTS-001') {
           return true;
+        }
+
+        if (formCode === 'LIVEGEN-AI-TRAINER-001') {
+          return allowedCodes.has('AI-FORM-BUILDER-001');
         }
 
         return allowedCodes.has(normalizeRoleFormCode(formCode));
@@ -1032,6 +1048,7 @@ getIconColor(icon: string): string {
     const normalized = this.normalizeCode(code);
     const orderMap: Record<string, number> = {
       'AI-FORM-BUILDER-001': 1,
+      'LIVEGEN-AI-TRAINER-001': 1.5,
       'CREATE-FORM-001': 2,
       'FORM-SETTING-001': 3,
       'GRID-SETTING-001': 4,
@@ -1154,6 +1171,10 @@ getIconColor(icon: string): string {
     }
     else if(form.code === 'AI-FORM-BUILDER-001') {
       this.router.navigate(['/dashboard', 'ai-form-builder']);
+      return;
+    }
+    else if(form.code === 'LIVEGEN-AI-TRAINER-001') {
+      this.router.navigate(['/dashboard', 'livegen-ai-trainer']);
       return;
     }
     else if(form.code === 'CALENDAR-EVENT-001') {

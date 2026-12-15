@@ -1,6 +1,6 @@
 {
-  "name": "DynamicFormEngineProject",
-  "short_name": "DynamicFormEngineProject",
+  "name": "LiveGenApp",
+  "short_name": "LiveGenApp",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",

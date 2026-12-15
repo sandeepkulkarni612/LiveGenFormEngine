@@ -14,7 +14,7 @@ import { CookiePolicyComponent } from './cookie-policy.component';
        
             <!-- Contact Us - horizontal single line, left aligned -->
           <div class="flex items-center gap-3 text-sm flex-wrap">
-            <span class="font-semibold text-white">Contact Us:</span>
+            <!-- <span class="font-semibold text-white">Contact Us:</span> -->
             <a href="mailto:support@livegentechnologies.com" class="flex items-center gap-1.5 hover:text-blue-400 transition">
               <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
@@ -33,10 +33,10 @@ import { CookiePolicyComponent } from './cookie-policy.component';
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
               </svg>
               <!-- 104, Aryanandi Nagar, Vasant Vihar Street, Puna Naka,   Solapur, India -->
-            </span>
-          </div>          
-            <p>&copy; {{ currentYear }} <strong>LiveGen </strong>   Developed by <strong>Sandeep Kulkarni</strong>.
-          All Rights Reserved.</p>
+                  
+            <p>&copy; {{ currentYear }} <strong>LiveGen </strong> 
+          All Rights Reserved under <span class="font-semibold text-white"> https://www.livegentechnologies.com. </span> </p>
+
           <div class="flex gap-3 mt-1 md:mt-0">
             <button (click)="showPrivacy = true" class="hover:text-gray-200 transition cursor-pointer">Privacy Policy</button>
             <button (click)="showTerms = true" class="hover:text-gray-200 transition cursor-pointer">Terms of Service</button>

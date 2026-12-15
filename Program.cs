@@ -111,7 +111,7 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtSecretKey ?? throw new InvalidOperationException("JWT key not configured in DB AppSettings."))
         ),
-        ClockSkew = TimeSpan.FromMinutes(5)
+        ClockSkew = TimeSpan.FromMinutes(30)
     };
 });
 

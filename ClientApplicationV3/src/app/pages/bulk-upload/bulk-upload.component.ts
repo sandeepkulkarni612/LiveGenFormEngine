@@ -276,9 +276,9 @@ interface UploadResult {
                         {{ row[header] }}
                     </td>
                     <td class="px-4 py-2 border border-gray-300 font-medium text-nowrap" [ngClass]="{
-                        'text-red-600': row.Result === 'Error',
+                        'text-red-600': row.Result === 'Error' || row.Result === 'Deleted',
                         'text-green-600': row.Result === 'Success',
-                        'text-gray-700': row.Result !== 'Error' && row.Result !== 'Success'
+                        'text-gray-700': row.Result !== 'Error' && row.Result !== 'Deleted' && row.Result !== 'Success'
                     }">
                         {{ row.Result }}
                     </td>
@@ -591,6 +591,7 @@ export class BulkUploadComponent implements OnInit {
             this.progress++;
             this.progressMessage = `Processing ${this.progress} of ${total}...`;
             this.scrollToRow(this.progress);
+            this.cdr.detectChanges();
           })
         )
       );
@@ -642,6 +643,7 @@ export class BulkUploadComponent implements OnInit {
 
     // set progress to how many were uploaded
     this.progress = this.uploadRecords.length;
+    this.cdr.detectChanges();
 
     if (this.uploadRecords.length > 0) {
       // delete uploaded records sequentially to avoid API race conditions
@@ -681,6 +683,7 @@ export class BulkUploadComponent implements OnInit {
     if (this.fileInput?.nativeElement) {
       this.fileInput.nativeElement.value = '';
     }
+    this.cdr.detectChanges();
   }
 
   copyToClipboard(text: string): void {
@@ -1045,42 +1048,33 @@ export class BulkUploadComponent implements OnInit {
       ToDate: '2100-01-01'
     };
 
-    try {
-      const headers = this.authService.getJwtToken();
-      const url = `${this.envService.siteUrl}/api/FormOperations/ExecuteOperation`;
-      this.http.post<any>(url, payload, { headers }).subscribe({
-        next: (data: any) => {
-          try {
-            const apiItem = Array.isArray(data) && data.length > 0 ? (data[0].apiData ?? data[0]) : data;
-            const message = typeof apiItem === 'string' ? apiItem : (apiItem.Result ?? apiItem);
+    const headers = this.authService.getJwtToken();
+    const url = `${this.envService.siteUrl}/api/FormOperations/ExecuteOperation`;
 
-            if (typeof message === 'string' && message.toLowerCase().includes('success')) {
-              const result = apiItem.Result;
-              const resultMessage = apiItem.ResultMessage;
-              const resultGuid = apiItem.ResultGuid;
-              //this.toastrNotificationService.showSuccess(message, 'Success');
-              // update tableData and uploadRecords
-              if (recordIndex !== -1) {
-                this.tableData[recordIndex]['Result'] = 'Deleted';
-                this.tableData[recordIndex]['ResultMessage'] = resultMessage;
-                this.tableData[recordIndex]['ResultGuid'] = '';
-              }
-              if (uploadedIndex !== -1) {
-                this.uploadRecords.splice(uploadedIndex, 1);
-              }
-            } else {
-              //this.toastrNotificationService.showError(message ?? 'Delete failed', 'Error');
-            }
-          } catch (err) {
-            console.error('Error processing delete response', err);
-          }
-        },
-        error: (err: any) => {
-          console.error('HTTP Error deleting record', err);
-        }
-      });
-    } catch (err) {
-      console.error('Error invoking deleteRecord', err);
+    try {
+      const data = await firstValueFrom(this.http.post<any>(url, payload, { headers }));
+      const apiItem = Array.isArray(data) && data.length > 0
+        ? (data[0]?.apiData ?? data[0])
+        : data?.apiData ?? data;
+      const result = apiItem?.Result;
+      const resultMessage = apiItem?.ResultMessage;
+
+      if (String(result ?? '').toLowerCase() !== 'success') {
+        this.toastrNotificationService.showError(resultMessage || 'Delete failed.', 'Error');
+        return;
+      }
+
+      this.tableData[recordIndex]['Result'] = 'Deleted';
+      this.tableData[recordIndex]['ResultMessage'] = resultMessage || 'Record deleted successfully';
+      this.tableData[recordIndex]['ResultGuid'] = '';
+      if (uploadedIndex !== -1) {
+        this.uploadRecords.splice(uploadedIndex, 1);
+      }
+      this.toastrNotificationService.showSuccess(resultMessage || 'Record deleted successfully', 'Success');
+      this.cdr.detectChanges();
+    } catch (err: any) {
+      console.error('HTTP Error deleting record', err);
+      this.toastrNotificationService.showError(err?.message || 'Failed to delete record.', 'Error');
     }
   }
 
@@ -1187,6 +1181,7 @@ export class BulkUploadComponent implements OnInit {
 
       // Deep-copy tableData into backup BEFORE prefetchFileGuids overwrites file/multiselect cells with GUIDs
       this.tableDataBackup = this.tableData.map(row => ({ ...row }));
+      this.cdr.detectChanges();
       this.prefetchFileGuids();
     };
 
@@ -1202,6 +1197,7 @@ export class BulkUploadComponent implements OnInit {
     if (fileFields.length === 0) {
       this.maxRecords = this.tableData.length;
       this.progressMessage = `Loaded ${this.maxRecords} records. Ready to upload.`;
+      this.cdr.detectChanges();
       return;
     }
 
@@ -1233,6 +1229,7 @@ export class BulkUploadComponent implements OnInit {
     await Promise.all(promises);
     this.maxRecords = this.tableData.length;
     this.progressMessage = `Loaded ${this.maxRecords} records. Ready to upload.`;
+    this.cdr.detectChanges();
   }
 
   excelSerialToJsDate(serial: number): Date {

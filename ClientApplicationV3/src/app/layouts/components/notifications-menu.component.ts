@@ -130,7 +130,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
                 </ng-container>
 
                 <!-- Email summary -->
-                <ng-container *ngIf="isEmail(n)">
+                <ng-container *ngIf="isEmail(n) && !isOtpEmail(n)">
                   <ng-container *ngIf="parseEmailMeta(n) as em">
                     <p class="text-xs text-gray-600 mt-0.5 truncate" [title]="em.toEmail">
                       &#x2709; {{ em.toEmail }}
@@ -483,7 +483,7 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.isEmail(n) && n.email_job_record_id) {
+    if (this.isEmail(n) && !this.isOtpEmail(n) && n.email_job_record_id) {
       await this.openEmailPopup(n.email_job_record_id);
     }
   }
@@ -545,6 +545,12 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
     return n.notification_type === 'email_failed' || n.notification_type === 'email_delivered';
   }
 
+  isOtpEmail(n: NotificationItem): boolean {
+    if (!this.isEmail(n)) return false;
+    const meta = this.parseEmailMeta(n);
+    return /otp/i.test(`${meta?.emailType ?? ''} ${meta?.subject ?? ''}`);
+  }
+
   getThresholdDays(n: NotificationItem): number {
     if (n.notification_type === 'document_expiry_expired') return 0;
     if (n.notification_type === 'document_expiry_8d')  return 8;
@@ -601,6 +607,9 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
       if (m) return `${m.formName} | ${m.docName} | Expires: ${m.expiryDate}`;
     }
     if (this.isEmail(n)) {
+      if (this.isOtpEmail(n)) {
+        return n.notification_type === 'email_failed' ? 'Failed' : 'Delivered';
+      }
       const m = this.parseEmailMeta(n);
       if (m) return `${m.emailType} \u2192 ${m.toEmail}: ${m.subject}`;
     }

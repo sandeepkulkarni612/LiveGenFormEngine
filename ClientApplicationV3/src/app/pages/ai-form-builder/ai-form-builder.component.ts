@@ -1,4 +1,4 @@
-﻿import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { AbstractControl, FormArray, FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -26,6 +26,7 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
   isSavingSample = false;
   sampleSaved = false;
   generatedSchema: any = null;
+  previewSections: any[] = [];
   previewForm = new FormGroup({});
   errorMessage = '';
   showJson = false;
@@ -88,6 +89,7 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
         const state = JSON.parse(saved);
         if (state.schema) {
           this.generatedSchema = this.normalizeSchema(state.schema);
+          this.previewSections = this.createPreviewSections(this.generatedSchema);
           this.previewForm = this.createPreviewForm(this.generatedSchema);
           this.progressSteps.forEach(s => { s.done = true; s.active = false; });
         }
@@ -114,6 +116,7 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     if (!hasFormData) return true;
 
     const formName = String(
+      this.generatedSchema?.title ||
       this.generatedSchema?.formTitle ||
       this.sourceFormCode ||
       'AI form'
@@ -151,46 +154,57 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Wrap a flat schema without changing the parent/child field structure. */
-  private flatFieldsToSections(schema: any): any {
-    const fields: any[] = schema.fields ?? [];
-    schema.sections = [{ id: 'section_1', type: 'section', label: 'Form Fields', fields }];
-    delete schema.fields;
-    return schema;
-  }
-
-  /**
-   * Normalise AI-generated optionItems so the form engine always receives
-   * { text, value } instead of { label, value } that the AI may produce.
-   * Recurses into nested section/repeater fields.
-   */
+  /** Normalize legacy AI schemas to the Designer/runtime root fields shape. */
   private normalizeSchema(schema: any): any {
-    if (!schema) return schema;
-    if (!schema.sections && schema.fields) {
-      schema = this.flatFieldsToSections(schema);
-    }
-    if (!schema?.sections) return schema;
-    schema.sections.forEach((section: any) => {
-      this.normalizeFieldsRecursive(section.fields ?? []);
-    });
-    return schema;
+    if (!schema || typeof schema !== 'object') return schema;
+
+    const fields = Array.isArray(schema.fields)
+      ? schema.fields
+      : Array.isArray(schema.sections)
+        ? schema.sections
+        : [];
+    const normalized: Record<string, any> = {
+      ...schema,
+      title: schema.title || schema.formTitle || 'Untitled Form',
+      fields: this.normalizeFieldsRecursive(fields)
+    };
+    delete normalized['formTitle'];
+    delete normalized['sections'];
+    return normalized;
   }
 
-  private normalizeFieldsRecursive(fields: any[]): void {
-    fields.forEach((field: any) => {
+  private normalizeFieldsRecursive(fields: any[]): any[] {
+    return fields.map((field: any) => {
+      const normalized = { ...field };
       if (Array.isArray(field.optionItems)) {
-        field.optionItems = field.optionItems.map((opt: any) => ({
+        normalized.optionItems = field.optionItems.map((opt: any) => ({
+          ...opt,
           text:  opt.text  ?? opt.label ?? String(opt.value ?? ''),
           value: opt.value ?? opt.text  ?? opt.label ?? ''
         }));
       }
-      if (Array.isArray(field.fields)) {
-        this.normalizeFieldsRecursive(field.fields);
+      if (!Array.isArray(normalized.fields) && Array.isArray(normalized.children)) {
+        normalized.fields = normalized.children;
+        delete normalized.children;
       }
-      if (Array.isArray(field.children)) {
-        this.normalizeFieldsRecursive(field.children);
+      if (Array.isArray(normalized.fields)) {
+        normalized.fields = this.normalizeFieldsRecursive(normalized.fields);
       }
+      if (Array.isArray(normalized.children)) {
+        normalized.children = this.normalizeFieldsRecursive(normalized.children);
+      }
+      return normalized;
     });
+  }
+
+  private createPreviewSections(schema: any): any[] {
+    return [{
+      id: 'ai-preview-root',
+      name: 'aiPreviewRoot',
+      type: 'section',
+      label: schema?.title || 'Form',
+      fields: schema?.fields ?? []
+    }];
   }
 
   async generate(): Promise<void> {
@@ -226,13 +240,11 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
 
     try {
       let schema = await this.aiService.generateForm(this.description, existingSchema);
-      if (!schema.sections && schema.fields) {
-        schema = this.flatFieldsToSections(schema);
-      }
       schema = this.normalizeSchema(schema);
       clearInterval(this.stepTimer);
       this.progressSteps.forEach(s => { s.active = false; s.done = true; });
       this.generatedSchema = schema;
+      this.previewSections = this.createPreviewSections(schema);
       this.previewForm = this.createPreviewForm(schema);
       this.sampleSaved = false;
       sessionStorage.setItem(this.STATE_KEY, JSON.stringify({
@@ -284,6 +296,7 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
 
   clearSchema(): void {
     this.generatedSchema = null;
+    this.previewSections = [];
     this.previewForm = new FormGroup({});
     this.sampleSaved = false;
     this.description = '';
@@ -299,18 +312,13 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
   async addToSampleForms(): Promise<void> {
     if (!this.generatedSchema || this.isSavingSample || this.sampleSaved) return;
 
-    const fields = (this.generatedSchema.sections ?? []).map((section: any, index: number) => ({
-      name: section.name || section.id || `section_${index + 1}`,
-      type: 'section',
-      label: section.label || `Section ${index + 1}`,
-      fields: [...(section.fields ?? []), ...(section.children ?? [])]
-    }));
+    const fields = this.generatedSchema.fields ?? [];
     this.isSavingSample = true;
     this.cdr.markForCheck();
 
     try {
       await this.sampleFormsService.create({
-        name: String(this.generatedSchema.formTitle || '').trim() || 'AI Generated Form',
+        name: String(this.generatedSchema.title || this.generatedSchema.formTitle || '').trim() || 'AI Generated Form',
         description: this.description.trim() || 'AI-generated sample form.',
         icon: 'auto_awesome',
         schema: { fields }
@@ -335,23 +343,17 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
   }
 
   get totalFields(): number {
-    if (!this.generatedSchema?.sections) return 0;
+    if (!this.generatedSchema?.fields) return 0;
     const countFields = (fields: any[]): number =>
       fields.reduce((sum: number, f: any) =>
-        sum + (f.type === 'section' || f.type === 'repeater'
-          ? countFields(f.fields ?? [])
+        sum + (f.type === 'section' || f.type === 'repeater' || f.type === 'repeatable-section'
+          ? countFields([...(f.fields ?? []), ...(f.children ?? [])])
           : 1), 0);
-    return this.generatedSchema.sections.reduce(
-      (sum: number, s: any) => sum + countFields(s.fields ?? []), 0
-    );
+    return countFields(this.generatedSchema.fields);
   }
 
   private createPreviewForm(schema: any): FormGroup {
-    const fields = (schema?.sections ?? []).flatMap((section: any) => [
-      ...(section.fields ?? []),
-      ...(section.children ?? [])
-    ]);
-    return this.createFormGroup(fields);
+    return this.createFormGroup(schema?.fields ?? []);
   }
 
   private createFormGroup(fields: any[]): FormGroup {

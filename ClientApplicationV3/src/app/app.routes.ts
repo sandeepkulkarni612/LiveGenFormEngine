@@ -251,6 +251,11 @@ export const routes: Routes = [
           import('./pages/ai-form-builder/ai-form-builder.component').then(m => m.AIFormBuilderComponent)
       },
       {
+        path: 'livegen-ai-trainer',
+        loadComponent: () =>
+          import('./pages/livegen-ai-trainer/livegen-ai-trainer.component').then(m => m.LivegenAITrainerComponent)
+      },
+      {
         path: 'calendar-event-management',
         loadComponent: () =>
           import('./pages/calendar-event-management/calendar-event-management.component').then(m => m.CalendarEventManagementComponent)

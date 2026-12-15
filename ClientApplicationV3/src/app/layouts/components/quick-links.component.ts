@@ -104,6 +104,12 @@ export class QuickLinksComponent {
           route: '/dashboard/ai-form-builder'
         },
         {
+          label: 'Livegen AI Trainer',
+          description: 'Review generated forms and save approved examples',
+          icon: 'model_training',
+          route: '/dashboard/livegen-ai-trainer'
+        },
+        {
           label: 'Form Setting',
           description: 'Configure form behavior',
           icon: 'settings',

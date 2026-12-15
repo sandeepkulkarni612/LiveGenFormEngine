@@ -1,10 +1,72 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace LiveGenFormEngineServer.Services;
 
 public static class AIFormSchemaRepair
 {
+    private static readonly IReadOnlyDictionary<string, string> FieldPropertyAliases =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["id"] = "id",
+            ["type"] = "type",
+            ["name"] = "name",
+            ["label"] = "label",
+            ["title"] = "title",
+            ["placeholder"] = "placeholder",
+            ["value"] = "value",
+            ["isrequired"] = "isRequired",
+            ["is_required"] = "isRequired",
+            ["required"] = "isRequired",
+            ["isenable"] = "isEnable",
+            ["is_enable"] = "isEnable",
+            ["is_enabled"] = "isEnable",
+            ["isvisible"] = "isVisible",
+            ["is_visible"] = "isVisible",
+            ["fieldlock"] = "fieldLock",
+            ["field_lock"] = "fieldLock",
+            ["readonly"] = "readonly",
+            ["read_only"] = "readonly",
+            ["regexpattern"] = "regexPattern",
+            ["regex_pattern"] = "regexPattern",
+            ["controlcss"] = "controlCss",
+            ["control_css"] = "controlCss",
+            ["errormessage"] = "errorMessage",
+            ["error_message"] = "errorMessage",
+            ["datatype"] = "dataType",
+            ["data_type"] = "dataType",
+            ["optionitems"] = "optionItems",
+            ["option_items"] = "optionItems",
+            ["options"] = "optionItems",
+            ["default_value"] = "value",
+            ["min"] = "min",
+            ["min_value"] = "min",
+            ["max"] = "max",
+            ["max_value"] = "max",
+            ["multiple"] = "multiple",
+            ["accept"] = "accept",
+            ["fields"] = "fields",
+            ["children"] = "children",
+            ["currency_type"] = "currencyType",
+            ["currency_symbol"] = "currencySymbol",
+            ["otp_length"] = "otpLength",
+            ["parent_label"] = "parentLabel",
+            ["child_label"] = "childLabel",
+            ["cascade_items"] = "cascadeItems",
+            ["counter_prefix"] = "counterPrefix",
+            ["formula_expression"] = "formulaExpression",
+            ["formula_fields"] = "formulaFields",
+            ["source_field"] = "sourceField",
+            ["matrix_rows"] = "matrixRows",
+            ["matrix_cols"] = "matrixCols",
+            ["matrix_row_headers"] = "matrixRowHeaders",
+            ["matrix_col_headers"] = "matrixColHeaders",
+            ["progress_label"] = "progressLabel",
+            ["current_field"] = "currentField",
+            ["total_field"] = "totalField"
+        };
+
     private static readonly IReadOnlyDictionary<string, string[]> ControlLabelAliases =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
         {
@@ -13,8 +75,318 @@ public static class AIFormSchemaRepair
 
     public static JsonObject? ParseObject(string json)
     {
+        json = TryExtractRootJsonObject(json);
         using var document = JsonDocument.Parse(json);
-        return ConvertToNode(document.RootElement) as JsonObject;
+        EnsureNoDuplicateProperties(document.RootElement, "$");
+        if (document.RootElement.ValueKind == JsonValueKind.Object)
+        {
+            return ConvertToNode(document.RootElement) as JsonObject;
+        }
+
+        if (document.RootElement.ValueKind == JsonValueKind.Array &&
+            document.RootElement.GetArrayLength() > 0 &&
+            document.RootElement[0].ValueKind == JsonValueKind.Object)
+        {
+            var firstObject = document.RootElement[0];
+            if (ContainsRootFieldArray(firstObject) ||
+                HasKnownSchemaWrapper(firstObject))
+            {
+                return ConvertToNode(firstObject) as JsonObject;
+            }
+
+            if (document.RootElement.EnumerateArray().All(IsFieldDefinition))
+            {
+                return new JsonObject
+                {
+                    ["fields"] = ConvertToNode(document.RootElement)
+                };
+            }
+
+            return ConvertToNode(firstObject) as JsonObject;
+        }
+
+        throw new JsonException("The generated JSON must be a form schema object.");
+    }
+
+    private static string TryExtractRootJsonObject(string raw)
+    {
+        var trimmed = raw?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return trimmed;
+
+        try
+        {
+            using var _ = JsonDocument.Parse(trimmed);
+            return trimmed;
+        }
+        catch (JsonException)
+        {
+        }
+
+        for (var startIndex = 0; startIndex < trimmed.Length; startIndex++)
+        {
+            if (trimmed[startIndex] is not ('{' or '['))
+                continue;
+            var candidate = TryExtractBalancedJsonCandidate(trimmed, startIndex);
+            if (candidate is null)
+                continue;
+            try
+            {
+                using var _ = JsonDocument.Parse(candidate);
+                return candidate;
+            }
+            catch (JsonException)
+            {
+            }
+        }
+
+        return trimmed;
+    }
+
+    private static string? TryExtractBalancedJsonCandidate(string text, int startIndex)
+    {
+        var stack = new Stack<char>();
+        var inString = false;
+        var isEscaped = false;
+
+        for (var index = startIndex; index < text.Length; index++)
+        {
+            var ch = text[index];
+            if (inString)
+            {
+                if (isEscaped)
+                {
+                    isEscaped = false;
+                    continue;
+                }
+
+                if (ch == '\\')
+                {
+                    isEscaped = true;
+                    continue;
+                }
+
+                if (ch == '"')
+                    inString = false;
+
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                inString = true;
+                continue;
+            }
+
+            if (ch is '{' or '[')
+            {
+                stack.Push(ch);
+                continue;
+            }
+
+            if (ch is not ('}' or ']'))
+                continue;
+            if (stack.Count == 0)
+                return null;
+
+            var open = stack.Peek();
+            if ((open == '{' && ch != '}') || (open == '[' && ch != ']'))
+                return null;
+
+            stack.Pop();
+            if (stack.Count == 0)
+                return text.Substring(startIndex, index - startIndex + 1);
+        }
+
+        return null;
+    }
+
+    public static IReadOnlyList<string> NormalizeContainerNames(JsonObject schema)
+    {
+        var changes = new List<string>();
+        NormalizeContainerNames(schema["fields"] as JsonArray, "fields", changes);
+        NormalizeContainerNames(schema["sections"] as JsonArray, "sections", changes);
+        return changes;
+    }
+
+    public static IReadOnlyList<string> NormalizeRootStructure(
+        JsonObject schema,
+        string? fallbackTitle = null)
+    {
+        var changes = new List<string>();
+        if (schema["fields"] is not JsonArray && schema["sections"] is not JsonArray)
+        {
+            var wrapperName = new[] { "form", "formSchema", "schema" }
+                .FirstOrDefault(name =>
+                    schema[name] is JsonObject wrapper &&
+                    (wrapper["fields"] is JsonArray || wrapper["sections"] is JsonArray));
+            if (wrapperName is not null && schema[wrapperName] is JsonObject wrappedSchema)
+            {
+                foreach (var property in wrappedSchema.ToArray())
+                {
+                    if (schema[property.Key] is null)
+                        schema[property.Key] = property.Value?.DeepClone();
+                }
+
+                schema.Remove(wrapperName);
+                changes.Add($"Unwrapped the nested '{wrapperName}' form schema to the canonical root.");
+            }
+        }
+
+        if (schema["fields"] is not JsonArray &&
+            schema["sections"] is not JsonArray &&
+            TryFindNestedRootSchema(schema, out var topLevelWrapper, out var nestedSchema))
+        {
+            foreach (var property in nestedSchema!.ToArray())
+            {
+                if (schema[property.Key] is null)
+                    schema[property.Key] = property.Value?.DeepClone();
+            }
+
+            if (!string.IsNullOrWhiteSpace(topLevelWrapper))
+                schema.Remove(topLevelWrapper);
+            changes.Add(
+                $"Promoted a nested form schema from '{topLevelWrapper}' to the canonical root.");
+        }
+
+        if (schema["fields"] is not JsonArray &&
+            schema["sections"] is not JsonArray &&
+            IsFieldDefinition(schema))
+        {
+            var field = (JsonObject)schema.DeepClone();
+            schema.Clear();
+            schema["fields"] = new JsonArray(field);
+            changes.Add("Wrapped a single root field object in the canonical fields array.");
+        }
+
+        if (schema["fields"] is not JsonArray && schema["sections"] is JsonArray legacySections)
+        {
+            schema["fields"] = legacySections.DeepClone();
+            schema.Remove("sections");
+            changes.Add("Moved the legacy root sections array to the renderer's root fields array.");
+        }
+
+        if (schema["fields"] is not JsonArray &&
+            schema["sections"] is not JsonArray)
+            TryNormalizeFieldMap(schema, changes);
+
+        if (string.IsNullOrWhiteSpace(GetString(schema["title"])) &&
+            !string.IsNullOrWhiteSpace(GetString(schema["formTitle"])))
+        {
+            schema["title"] = GetString(schema["formTitle"]);
+            changes.Add("Normalized the legacy formTitle property to the Designer's title property.");
+        }
+
+        if (schema["formTitle"] is not null)
+        {
+            schema.Remove("formTitle");
+            if (changes.All(change => !change.StartsWith(
+                    "Normalized the legacy formTitle",
+                    StringComparison.Ordinal)))
+            {
+                changes.Add("Removed the redundant legacy formTitle property.");
+            }
+        }
+
+        if (schema["label"] is JsonNode legacyLabel)
+        {
+            if (string.IsNullOrWhiteSpace(GetString(schema["title"])) &&
+                !string.IsNullOrWhiteSpace(GetString(legacyLabel)))
+            {
+                schema["title"] = GetString(legacyLabel);
+                changes.Add("Normalized the root label property to the form title.");
+            }
+
+            schema.Remove("label");
+        }
+
+        if (string.IsNullOrWhiteSpace(GetString(schema["title"])) &&
+            !string.IsNullOrWhiteSpace(fallbackTitle))
+        {
+            schema["title"] = CreateFallbackTitle(fallbackTitle);
+            changes.Add("Added a missing form title derived from the user's request.");
+        }
+
+        NormalizeLegacyChildren(schema["fields"] as JsonArray, "fields", changes);
+        return changes;
+    }
+
+    private static bool TryNormalizeFieldMap(JsonObject schema, List<string> changes)
+    {
+        var rootMetadata = new HashSet<string>(
+            ["id", "title", "formTitle", "description", "type", "layout", "label"],
+            StringComparer.OrdinalIgnoreCase);
+        var fieldEntries = schema
+            .Where(property => !rootMetadata.Contains(property.Key))
+            .ToArray();
+
+        if (fieldEntries.Length == 0 ||
+            fieldEntries.Any(property => property.Value is not JsonObject field || !IsFieldDefinition(field)))
+        {
+            return false;
+        }
+
+        var fields = new JsonArray();
+        foreach (var entry in fieldEntries)
+        {
+            var field = (JsonObject)entry.Value!.DeepClone();
+            if (string.IsNullOrWhiteSpace(GetString(field["name"])))
+                field["name"] = entry.Key;
+            if (string.IsNullOrWhiteSpace(GetString(field["label"])))
+                field["label"] = HumanizeFieldName(entry.Key);
+            fields.Add(field);
+            schema.Remove(entry.Key);
+        }
+
+        schema["fields"] = fields;
+        changes.Add("Converted a root field-name map to the renderer's fields array.");
+        return true;
+    }
+
+    private static bool HasKnownSchemaWrapper(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Object &&
+        new[] { "form", "formSchema", "schema" }.Any(name =>
+            TryGetProperty(element, name, out var wrapper) &&
+            wrapper.ValueKind == JsonValueKind.Object &&
+            (TryGetProperty(wrapper, "fields", out var fields) && fields.ValueKind == JsonValueKind.Array ||
+             TryGetProperty(wrapper, "sections", out var sections) && sections.ValueKind == JsonValueKind.Array));
+
+    private static bool ContainsRootFieldArray(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Object &&
+        (TryGetProperty(element, "fields", out var fields) && fields.ValueKind == JsonValueKind.Array ||
+         TryGetProperty(element, "sections", out var sections) && sections.ValueKind == JsonValueKind.Array);
+
+    private static bool IsFieldDefinition(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Object &&
+        TryGetProperty(element, "type", out _) &&
+        (TryGetProperty(element, "name", out _) || TryGetProperty(element, "label", out _));
+
+    private static bool IsFieldDefinition(JsonObject field) =>
+        GetString(field["type"]) is not null &&
+        (GetString(field["name"]) is not null || GetString(field["label"]) is not null);
+
+    private static string HumanizeFieldName(string name)
+    {
+        var spaced = Regex.Replace(name, "([a-z0-9])([A-Z])", "$1 $2");
+        spaced = Regex.Replace(spaced.Replace('_', ' ').Replace('-', ' '), @"\s+", " ").Trim();
+        return spaced.Length == 0
+            ? name
+            : char.ToUpperInvariant(spaced[0]) + spaced[1..];
+    }
+
+    private static string CreateFallbackTitle(string description)
+    {
+        var firstSentence = Regex.Split(description.Trim(), @"(?<=[.!?])\s+")[0].Trim();
+        if (string.IsNullOrWhiteSpace(firstSentence))
+            return "Generated Form";
+
+        const int maxTitleLength = 80;
+        if (firstSentence.Length > maxTitleLength)
+        {
+            firstSentence = firstSentence[..maxTitleLength].TrimEnd();
+        }
+
+        return firstSentence;
     }
 
     public static IReadOnlyList<string> NormalizeControlTypes(
@@ -23,8 +395,26 @@ public static class AIFormSchemaRepair
     {
         var controls = databaseControls.ToArray();
         var changes = new List<string>();
-        NormalizeFields(schema["fields"] as JsonArray, controls, "fields", changes);
-        NormalizeFields(schema["sections"] as JsonArray, controls, "sections", changes);
+        var fieldNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        NormalizeFields(schema["fields"] as JsonArray, controls, "fields", changes, fieldNames);
+        NormalizeFields(schema["sections"] as JsonArray, controls, "sections", changes, fieldNames);
+        return changes;
+    }
+
+    public static IReadOnlyList<string> NormalizeExplicitSignatureFallbacks(
+        JsonObject schema,
+        IEnumerable<(string Label, string Type)> explicitlyRequestedControls)
+    {
+        if (!explicitlyRequestedControls.Any(control =>
+                string.Equals(control.Type, "signature", StringComparison.OrdinalIgnoreCase)) ||
+            ContainsFieldType(schema, "signature"))
+        {
+            return Array.Empty<string>();
+        }
+
+        var changes = new List<string>();
+        NormalizeSignatureFallbacks(schema["fields"] as JsonArray, "fields", changes);
+        NormalizeSignatureFallbacks(schema["sections"] as JsonArray, "sections", changes);
         return changes;
     }
 
@@ -46,7 +436,7 @@ public static class AIFormSchemaRepair
         if (section is null)
             return false;
 
-        var title = GetString(schema["formTitle"]);
+        var title = GetString(schema["title"]) ?? GetString(schema["formTitle"]);
         section["name"] = "formDetails";
         section["label"] = string.IsNullOrWhiteSpace(title) ? "Form Details" : title;
         if (section.ContainsKey("errorMessage"))
@@ -62,7 +452,8 @@ public static class AIFormSchemaRepair
         JsonArray? fields,
         (string Label, string Type)[] databaseControls,
         string path,
-        List<string> changes)
+        List<string> changes,
+        HashSet<string> fieldNames)
     {
         if (fields is null)
             return;
@@ -73,6 +464,7 @@ public static class AIFormSchemaRepair
                 continue;
 
             var fieldPath = $"{path}[{index}]";
+            NormalizeFieldPropertyAliases(field, fieldPath, changes);
             var originalType = GetString(field["type"]);
             if (!string.IsNullOrWhiteSpace(originalType))
             {
@@ -86,8 +478,384 @@ public static class AIFormSchemaRepair
                 }
             }
 
-            NormalizeFields(field["fields"] as JsonArray, databaseControls, $"{fieldPath}.fields", changes);
-            NormalizeFields(field["children"] as JsonArray, databaseControls, $"{fieldPath}.children", changes);
+            var type = GetString(field["type"]) ?? "text";
+            NormalizeFieldDefaults(field, type, fieldPath, changes, fieldNames);
+            NormalizeFields(field["fields"] as JsonArray, databaseControls, $"{fieldPath}.fields", changes, fieldNames);
+            NormalizeFields(field["children"] as JsonArray, databaseControls, $"{fieldPath}.children", changes, fieldNames);
+        }
+    }
+
+    private static void NormalizeFieldPropertyAliases(
+        JsonObject field,
+        string fieldPath,
+        List<string> changes)
+    {
+        foreach (var property in field.ToArray())
+        {
+            if (!FieldPropertyAliases.TryGetValue(property.Key, out var canonicalName) ||
+                string.Equals(property.Key, canonicalName, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (field[canonicalName] is null)
+                field[canonicalName] = property.Value?.DeepClone();
+            field.Remove(property.Key);
+            changes.Add($"Normalized '{fieldPath}.{property.Key}' to '{canonicalName}'.");
+        }
+
+        NormalizeBooleanProperty(field, "isRequired");
+        NormalizeBooleanProperty(field, "isEnable");
+        NormalizeBooleanProperty(field, "isVisible");
+        NormalizeBooleanProperty(field, "fieldLock");
+        NormalizeBooleanProperty(field, "readonly");
+        NormalizeBooleanProperty(field, "multiple");
+
+        if (field["validations"] is JsonObject validations)
+        {
+            foreach (var property in validations.ToArray())
+            {
+                var canonicalName = property.Key.ToLowerInvariant() switch
+                {
+                    "min_length" => "minLength",
+                    "max_length" => "maxLength",
+                    _ => property.Key
+                };
+                if (!string.Equals(property.Key, canonicalName, StringComparison.Ordinal))
+                {
+                    if (validations[canonicalName] is null)
+                        validations[canonicalName] = property.Value?.DeepClone();
+                    validations.Remove(property.Key);
+                    changes.Add($"Normalized '{fieldPath}.validations.{property.Key}' to '{canonicalName}'.");
+                }
+            }
+        }
+
+        if (field["optionItems"] is JsonArray options)
+        {
+            for (var index = 0; index < options.Count; index++)
+            {
+                if (options[index] is JsonValue optionValue &&
+                    optionValue.TryGetValue<string>(out var textValue))
+                {
+                    options[index] = new JsonObject
+                    {
+                        ["text"] = textValue,
+                        ["value"] = textValue
+                    };
+                    changes.Add($"Normalized '{fieldPath}.optionItems[{index}]' from a string to a text/value option.");
+                    continue;
+                }
+
+                if (options[index] is not JsonObject option)
+                    continue;
+                if (option["text"] is null && option["label"] is JsonNode optionLabel)
+                {
+                    option["text"] = optionLabel.DeepClone();
+                    option.Remove("label");
+                    changes.Add($"Normalized '{fieldPath}.optionItems[{index}].label' to 'text'.");
+                }
+
+                if (option["value"] is null && option["text"] is JsonNode optionText)
+                    option["value"] = optionText.DeepClone();
+                if (option["label"] is not null)
+                    option.Remove("label");
+            }
+        }
+    }
+
+    private static void NormalizeBooleanProperty(JsonObject field, string propertyName)
+    {
+        if (field[propertyName] is JsonValue value &&
+            value.TryGetValue<string>(out var text) &&
+            bool.TryParse(text, out var boolean))
+        {
+            field[propertyName] = boolean;
+        }
+    }
+
+    private static void NormalizeFieldDefaults(
+        JsonObject field,
+        string type,
+        string fieldPath,
+        List<string> changes,
+        HashSet<string> fieldNames)
+    {
+        var name = GetString(field["name"]);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            name = GetString(field["id"]) ?? GetString(field["label"]) ?? type;
+            name = NormalizeFieldName(name, type);
+            field["name"] = name;
+            changes.Add($"Added the missing '{fieldPath}.name' from the available field metadata.");
+        }
+
+        if (!fieldNames.Add(name))
+        {
+            var uniqueName = name;
+            var suffix = 2;
+            while (!fieldNames.Add(uniqueName))
+                uniqueName = $"{name}_{suffix++}";
+            field["name"] = uniqueName;
+            changes.Add($"Renamed duplicate '{fieldPath}.name' to '{uniqueName}'.");
+            name = uniqueName;
+        }
+
+        var label = GetString(field["label"]);
+        if (string.IsNullOrWhiteSpace(label))
+        {
+            label = GetString(field["title"]) ?? name ?? type;
+            field["label"] = HumanizeFieldName(label);
+            changes.Add($"Added the missing '{fieldPath}.label' from the available field metadata.");
+        }
+
+        SetDefault(field, "isRequired", false, fieldPath, changes);
+        SetDefault(field, "isEnable", true, fieldPath, changes);
+        SetDefault(field, "isVisible", true, fieldPath, changes);
+        if (field["fieldLock"] is null)
+            field["fieldLock"] = field["readonly"]?.DeepClone() ?? JsonValue.Create(false);
+        SetDefault(field, "regexPattern", string.Empty, fieldPath, changes);
+        SetDefault(field, "controlCss", "form-control", fieldPath, changes);
+        SetDefault(field, "placeholder", label, fieldPath, changes);
+        SetDefault(field, "errorMessage", $"{label} is required", fieldPath, changes);
+        SetDefault(field, "dataType", DefaultDataType(type), fieldPath, changes);
+        if (string.Equals(type, "range", StringComparison.OrdinalIgnoreCase))
+        {
+            SetDefault(field, "min", 0, fieldPath, changes);
+            SetDefault(field, "max", 100, fieldPath, changes);
+        }
+        else if (string.Equals(type, "file", StringComparison.OrdinalIgnoreCase))
+        {
+            SetDefault(field, "multiple", false, fieldPath, changes);
+        }
+        else if (string.Equals(type, "currency", StringComparison.OrdinalIgnoreCase))
+        {
+            SetDefault(field, "currencyType", "INR", fieldPath, changes);
+            SetDefault(field, "currencySymbol", string.Empty, fieldPath, changes);
+        }
+        else if (string.Equals(type, "otp", StringComparison.OrdinalIgnoreCase))
+        {
+            SetDefault(field, "otpLength", 6, fieldPath, changes);
+        }
+    }
+
+    private static void SetDefault(
+        JsonObject field,
+        string propertyName,
+        JsonNode value,
+        string fieldPath,
+        List<string> changes)
+    {
+        if (field[propertyName] is not null)
+            return;
+
+        field[propertyName] = value.DeepClone();
+        changes.Add($"Added the LiveGen default '{fieldPath}.{propertyName}'.");
+    }
+
+    private static string DefaultDataType(string type) =>
+        type.ToLowerInvariant() switch
+        {
+            "text" or "email" or "password" or "url" or "tel" or "select" or "radio" or "file" or "hidden" => "varchar",
+            "number" => "integer",
+            "date" => "date",
+            "time" or "datetime" => "timestamp",
+            "textarea" => "text",
+            "multiselect" or "photowithcomment" or "documentwithexpiration" or
+                "documentwithexpirationandremarknote" or "gps" or "section" or "repeater" or "repeatable-section" => "jsonb",
+            "checkbox" or "toggle" => "boolean",
+            "range" => "numeric",
+            "currency" => "bigint",
+            _ => "varchar"
+        };
+
+    private static string NormalizeFieldName(string value, string fallbackType)
+    {
+        var normalized = Regex.Replace(value.Trim(), @"[^a-zA-Z0-9_]+", "_");
+        normalized = Regex.Replace(normalized, @"_+", "_").Trim('_').ToLowerInvariant();
+        return string.IsNullOrWhiteSpace(normalized)
+            ? fallbackType.ToLowerInvariant()
+            : normalized;
+    }
+
+    private static void NormalizeSignatureFallbacks(
+        JsonArray? fields,
+        string path,
+        List<string> changes)
+    {
+        if (fields is null)
+            return;
+
+        for (var index = 0; index < fields.Count; index++)
+        {
+            if (fields[index] is not JsonObject field)
+                continue;
+
+            var fieldPath = $"{path}[{index}]";
+            var type = GetString(field["type"]);
+            if (string.Equals(type, "text", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(type, "textarea", StringComparison.OrdinalIgnoreCase))
+            {
+                var semanticText = string.Join(
+                    " ",
+                    GetString(field["name"]),
+                    GetString(field["label"]),
+                    GetString(field["placeholder"]));
+                var normalizedText = Regex.Replace(semanticText, "([a-z0-9])([A-Z])", "$1 $2");
+                if (Regex.IsMatch(
+                    normalizedText,
+                    @"\b(signature|signing|sign here|sign below)\b",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                {
+                    field["type"] = "signature";
+                    changes.Add(
+                        $"Changed '{fieldPath}.type' from '{type}' to 'signature' because its name or label identifies it as a signature field.");
+                    return;
+                }
+            }
+
+            NormalizeSignatureFallbacks(field["fields"] as JsonArray, $"{fieldPath}.fields", changes);
+            NormalizeSignatureFallbacks(field["children"] as JsonArray, $"{fieldPath}.children", changes);
+            if (changes.Count > 0)
+                return;
+        }
+    }
+
+    private static bool ContainsFieldType(JsonNode? node, string type)
+    {
+        if (node is JsonObject field)
+        {
+            if (string.Equals(GetString(field["type"]), type, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            return field.Any(property => ContainsFieldType(property.Value, type));
+        }
+
+        return node is JsonArray array && array.Any(item => ContainsFieldType(item, type));
+    }
+
+    private static bool TryFindNestedRootSchema(
+        JsonObject root,
+        out string? topLevelWrapper,
+        out JsonObject? nestedSchema)
+    {
+        foreach (var property in root.ToArray())
+        {
+            if (property.Value is not JsonObject child)
+                continue;
+
+            if (ContainsRootFieldArray(child))
+            {
+                topLevelWrapper = property.Key;
+                nestedSchema = child;
+                return true;
+            }
+
+            if (TryFindNestedSchemaRecursive(child, out nestedSchema))
+            {
+                topLevelWrapper = property.Key;
+                return true;
+            }
+        }
+
+        topLevelWrapper = null;
+        nestedSchema = null;
+        return false;
+    }
+
+    private static bool TryFindNestedSchemaRecursive(
+        JsonObject node,
+        out JsonObject? nestedSchema)
+    {
+        if (ContainsRootFieldArray(node))
+        {
+            nestedSchema = node;
+            return true;
+        }
+
+        foreach (var property in node.ToArray())
+        {
+            if (property.Value is JsonObject child &&
+                TryFindNestedSchemaRecursive(child, out nestedSchema))
+            {
+                return true;
+            }
+        }
+
+        nestedSchema = null;
+        return false;
+    }
+
+    private static bool ContainsRootFieldArray(JsonObject node) =>
+        node["fields"] is JsonArray || node["sections"] is JsonArray;
+
+    private static void NormalizeContainerNames(JsonArray? fields, string path, List<string> changes)
+    {
+        if (fields is null)
+            return;
+
+        for (var index = 0; index < fields.Count; index++)
+        {
+            if (fields[index] is not JsonObject field)
+                continue;
+
+            var fieldPath = $"{path}[{index}]";
+            var hasNestedFields = field["fields"] is JsonArray || field["children"] is JsonArray;
+            var name = GetString(field["name"]);
+            var id = GetString(field["id"]);
+            if (hasNestedFields && string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(id))
+            {
+                field["name"] = id;
+                changes.Add($"Set '{fieldPath}.name' from its existing id to match LiveGen's section import behavior.");
+            }
+
+            NormalizeContainerNames(field["fields"] as JsonArray, $"{fieldPath}.fields", changes);
+            NormalizeContainerNames(field["children"] as JsonArray, $"{fieldPath}.children", changes);
+        }
+    }
+
+    private static void NormalizeLegacyChildren(JsonArray? fields, string path, List<string> changes)
+    {
+        if (fields is null)
+            return;
+
+        for (var index = 0; index < fields.Count; index++)
+        {
+            if (fields[index] is not JsonObject field)
+                continue;
+
+            var fieldPath = $"{path}[{index}]";
+            if (field["fields"] is not JsonArray && field["children"] is JsonArray legacyChildren)
+            {
+                field["fields"] = legacyChildren.DeepClone();
+                field.Remove("children");
+                changes.Add($"Moved '{fieldPath}.children' to the renderer's nested fields array.");
+            }
+
+            NormalizeLegacyChildren(field["fields"] as JsonArray, $"{fieldPath}.fields", changes);
+        }
+    }
+
+    private static void EnsureNoDuplicateProperties(JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                {
+                    throw new JsonException(
+                        $"{path}.{property.Name} duplicates a property name (property names are case-insensitive).");
+                }
+
+                EnsureNoDuplicateProperties(property.Value, $"{path}.{property.Name}");
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            for (var index = 0; index < element.GetArrayLength(); index++)
+                EnsureNoDuplicateProperties(element[index], $"{path}[{index}]");
         }
     }
 
@@ -96,6 +864,21 @@ public static class AIFormSchemaRepair
         (string Label, string Type)[] databaseControls)
     {
         var normalizedType = Normalize(generatedType);
+        var typeAliases = normalizedType switch
+        {
+            "nestedsection" or "sectioncontainer" => new[] { "section" },
+            "nestedrepeater" or "repeatersection" => new[] { "repeater", "repeatable-section" },
+            "repeatablesection" => new[] { "repeater", "repeatable-section" },
+            _ => Array.Empty<string>()
+        };
+        foreach (var alias in typeAliases)
+        {
+            var aliasedControl = databaseControls.FirstOrDefault(control =>
+                string.Equals(control.Type, alias, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(aliasedControl.Type))
+                return (aliasedControl.Label, aliasedControl.Type);
+        }
+
         var exactMatch = databaseControls.FirstOrDefault(control =>
             string.Equals(Normalize(control.Type), normalizedType, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(Normalize(control.Label), normalizedType, StringComparison.OrdinalIgnoreCase));

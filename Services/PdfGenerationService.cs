@@ -601,7 +601,9 @@ namespace LiveGenFormEngineServer.Services
         {
             try
             {
-                if (!string.IsNullOrEmpty(formOperation.FormCode) && !string.IsNullOrEmpty(formOperation.TableName) && !string.IsNullOrEmpty(formOperation.RecordId))
+                if (!string.IsNullOrWhiteSpace(formOperation.FormCode) &&
+                    !string.IsNullOrWhiteSpace(formOperation.TableName) &&
+                    !string.IsNullOrWhiteSpace(formOperation.RecordId))
                 {
                     GetAssignedValue(formOperation);
 
@@ -764,7 +766,7 @@ namespace LiveGenFormEngineServer.Services
                 }
                 else
                 {
-                    return Encoding.UTF8.GetBytes("Form name and table name is missing");
+                    return Encoding.UTF8.GetBytes("FormCode, TableName, and RecordId are required.");
                 }
             }
             catch (Exception ex)
@@ -829,23 +831,29 @@ namespace LiveGenFormEngineServer.Services
 
         void ComposeHeader(IContainer container)
         {
-
-            try
+            userDetails = _pgSqlQueryExecutor
+                .GetSingleRowValueAsync("UserRegistration", "Email", this._userEmail ?? string.Empty)
+                .GetAwaiter()
+                .GetResult();
+            var user = userDetails?.FirstOrDefault();
+            var clientCode = user is null ? string.Empty : GetDictStringValue(user, "ClientCode");
+            clientDetails = string.IsNullOrWhiteSpace(clientCode)
+                ? new List<Dictionary<string, object>>()
+                : _clientHelperUitilityService.GetClientDetails(clientCode).GetAwaiter().GetResult();
+            if (clientDetails is null || clientDetails.Count == 0)
             {
-                // Get DB field data type (cached version is recommended)
-                userDetails = _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", this._userEmail.ToString()).GetAwaiter().GetResult();
-
-                if (userDetails[0]["ClientCode"].ToString() != null)
+                clientDetails = new List<Dictionary<string, object>>
                 {
-                    clientDetails = _clientHelperUitilityService.GetClientDetails(userDetails[0]["ClientCode"].ToString()).GetAwaiter().GetResult();
-                }
-
+                    new()
+                    {
+                        ["OrganizationName"] = string.Empty,
+                        ["OfficeAddress"] = string.Empty,
+                        ["OfficeContact"] = string.Empty,
+                        ["SupportMail"] = string.Empty,
+                        ["Logo"] = string.Empty
+                    }
+                };
             }
-            catch (Exception ex)
-            {
-                throw;
-            }
-
 
             container.Row(row =>
             {
@@ -854,7 +862,7 @@ namespace LiveGenFormEngineServer.Services
                     // Title
                     column.Item().PaddingTop(2).AlignLeft().Text(text =>
                     {
-                        text.Span(clientDetails[0]["OrganizationName"].ToString())
+                        text.Span(GetDictStringValue(clientDetails[0], "OrganizationName"))
                             .FontSize(21)
                             .Bold()
                             .FontColor(GetReportColor(_reportOrganizationNameColor, "#E53935"));
@@ -864,7 +872,7 @@ namespace LiveGenFormEngineServer.Services
                     column.Item().PaddingTop(4).AlignLeft().Text(text =>
                     {
                         //text.Span("Address: ").SemiBold().FontColor(Colors.Grey.Darken3);
-                        text.Span(clientDetails[0]["OfficeAddress"].ToString())
+                        text.Span(GetDictStringValue(clientDetails[0], "OfficeAddress"))
                             .FontColor(GetReportColor(_reportHeaderTextColor, "#1976D2"));
                     }); 
 
@@ -872,12 +880,12 @@ namespace LiveGenFormEngineServer.Services
                     column.Item().PaddingTop(5).Row(row2 =>
                     {
                         row2.RelativeItem().AlignLeft()
-                            .Text($"Contact No: " + clientDetails[0]["OfficeContact"].ToString())
+                            .Text($"Contact No: {GetDictStringValue(clientDetails[0], "OfficeContact")}")
                             .SemiBold()
                             .FontColor(GetReportColor(_reportHeaderContactColor, "#212121"));
 
                         row2.RelativeItem().AlignLeft()
-                            .Text($"" + clientDetails[0]["SupportMail"].ToString())
+                            .Text(GetDictStringValue(clientDetails[0], "SupportMail"))
                             .SemiBold()
                             .FontColor(GetReportColor(_reportHeaderContactColor, "#212121"));
                     });
@@ -904,14 +912,21 @@ namespace LiveGenFormEngineServer.Services
                     //});
                 });
 
-                row.ConstantItem(70)
-                   .PaddingTop(5)
-                   .PaddingBottom(5)
-                   .Height(60)
-                   .AlignCenter()
-                   .AlignMiddle()
-                   .Image(this._clientIcons + clientDetails[0]["Logo"].ToString())
-                   .FitArea();
+                var logoName = GetDictStringValue(clientDetails[0], "Logo");
+                var logoPath = string.IsNullOrWhiteSpace(logoName)
+                    ? string.Empty
+                    : Path.Combine(this._clientIcons ?? string.Empty, logoName);
+                if (!string.IsNullOrWhiteSpace(logoPath) && File.Exists(logoPath))
+                {
+                    row.ConstantItem(70)
+                       .PaddingTop(5)
+                       .PaddingBottom(5)
+                       .Height(60)
+                       .AlignCenter()
+                       .AlignMiddle()
+                       .Image(logoPath)
+                       .FitArea();
+                }
             });
 
         }
@@ -1457,7 +1472,14 @@ namespace LiveGenFormEngineServer.Services
 
         void ImageControlDetailsContainer(IContainer container)
         {
-            container.Background(Colors.Grey.Lighten3).PaddingTop(0).Column(column =>
+            var reportContentColor = GetReportColor(_reportContentBackground, "#EEEEEE");
+            var reportTitleBackgroundColor = GetReportColor(_reportTitleBackground, "#BDBDBD");
+            var reportTitleTextColor = GetReportColor(_reportTitleColor, "#2196F3");
+            var reportTableHeaderBackgroundColor = GetReportColor(_reportTableHeaderBackground, "#EEEEEE");
+            var reportTableHeaderTextColor = GetReportColor(_reportTableHeaderTextColor, "#000000");
+            var reportBodyTextColor = GetReportColor(_reportBodyTextColor, "#000000");
+
+            container.Background(reportContentColor).PaddingTop(0).Column(column =>
             {
                 this.tempReportFolderName = Guid.NewGuid().ToString().ToUpper();
                 var pdfIconPath = this._clientIcons + "PDF_file_icon.png";
@@ -1502,14 +1524,15 @@ namespace LiveGenFormEngineServer.Services
                             ? column.Item().Section(fileSection)
                             : column.Item();
 
-                        emptyHeaderContainer.PaddingTop(0).PaddingBottom(5).AlignCenter()
+                        emptyHeaderContainer.Background(reportTitleBackgroundColor).ExtendHorizontal().Padding(5).AlignCenter()
                             .Text("Photo list Of " + orignalFieldName)
-                            .FontSize(19).Bold().Underline();
+                            .FontSize(19).Bold().Underline()
+                            .FontColor(reportTitleTextColor);
 
                         column.Item().PaddingBottom(6).AlignCenter()
                             .Text("No files found for this control.")
                             .FontSize(12)
-                            .FontColor(Colors.Grey.Darken2);
+                            .FontColor(reportBodyTextColor);
 
                         if (j < documentData.Count - 1)
                             column.Item().Element(e => e.PageBreak());
@@ -1526,9 +1549,10 @@ namespace LiveGenFormEngineServer.Services
                         var headerContainer = (isFirstGroup && !string.IsNullOrEmpty(fileSection))
                             ? column.Item().Section(fileSection)
                             : column.Item();
-                        headerContainer.PaddingTop(0).PaddingBottom(5).AlignCenter()
+                        headerContainer.Background(reportTitleBackgroundColor).ExtendHorizontal().Padding(5).AlignCenter()
                             .Text("Photo list Of " + orignalFieldName)
-                            .FontSize(19).Bold().Underline();
+                            .FontSize(19).Bold().Underline()
+                            .FontColor(reportTitleTextColor);
                         isFirstGroup = false;
 
                         // Row of up to 3 images
@@ -1561,7 +1585,8 @@ namespace LiveGenFormEngineServer.Services
                                             .Text("Photo " + (index + 1))
                                             .AlignCenter()
                                             .FontSize(14)
-                                            .Bold();
+                                            .Bold()
+                                            .FontColor(reportTitleTextColor);
 
                                             try
                                             {
@@ -1578,7 +1603,7 @@ namespace LiveGenFormEngineServer.Services
                                                     if (!string.IsNullOrEmpty(fileDownloadUrl))
                                                         col.Item().PaddingBottom(5).AlignCenter().Hyperlink(fileDownloadUrl)
                                                             .Text("View Photo")
-                                                            .FontSize(11).FontColor(Colors.Blue.Darken2).Underline();
+                                                                .FontSize(11).FontColor(reportTitleTextColor).Underline();
                                                 }
                                                 else
                                                 {
@@ -1606,7 +1631,8 @@ namespace LiveGenFormEngineServer.Services
                                             .Text("PDF " + (index + 1))
                                             .AlignCenter()
                                             .FontSize(14)
-                                            .Bold();
+                                            .Bold()
+                                            .FontColor(reportTitleTextColor);
 
                                             if (File.Exists(pdfIconPath))
                                             {
@@ -1619,13 +1645,13 @@ namespace LiveGenFormEngineServer.Services
                                             {
                                                 col.Item().PaddingBottom(3).AlignCenter().Text("PDF attachment")
                                                     .FontSize(11)
-                                                    .FontColor(Colors.Grey.Darken2);
+                                                    .FontColor(reportBodyTextColor);
                                             }
 
                                             if (!string.IsNullOrEmpty(fileDownloadUrl))
                                                 col.Item().PaddingBottom(5).AlignCenter().Hyperlink(fileDownloadUrl)
                                                     .Text("View PDF")
-                                                    .FontSize(11).FontColor(Colors.Blue.Darken2).Underline();
+                                                    .FontSize(11).FontColor(reportTitleTextColor).Underline();
 
                                             // Accumulate PDFs instead of replacing - add to list
                                             if (this.pdfFiles == null)
@@ -1637,7 +1663,7 @@ namespace LiveGenFormEngineServer.Services
                                             .AlignCenter()
                                             .Text(DateTime.Now.ToString("dd-MM-yyyy hh:mm tt"))
                                             .FontSize(12)
-                                            .FontColor(Colors.Grey.Darken1);
+                                            .FontColor(reportBodyTextColor);
                                     });
                                 }
                                 else
@@ -1663,23 +1689,25 @@ namespace LiveGenFormEngineServer.Services
 
                                         if ((string)documentData[j]["ControlType"].ToString() == "photowithcomment")
                                         {
-                                            col.Item().Background(Colors.Grey.Lighten1).Padding(5)
+                                            col.Item().Background(reportTableHeaderBackgroundColor).Padding(5)
                                             .Text("Photo " + (index + 1) + " Comment")
                                             .FontSize(14)
-                                            .Bold();
+                                            .Bold()
+                                            .FontColor(reportTableHeaderTextColor);
 
                                             string textValue = imageData[index]["FileComment"] == null ? "" : imageData[index]["FileComment"].ToString();
                                             col.Item().Padding(5)
                                              .Text(textValue)
                                              .FontSize(14)
-                                             .FontColor(Colors.Grey.Darken1);
+                                             .FontColor(reportBodyTextColor);
                                         }
                                         else if ((string)documentData[j]["ControlType"].ToString() == "documentwithexpiration")
                                         {
-                                            col.Item().Background(Colors.Grey.Lighten1).Padding(5)
+                                            col.Item().Background(reportTableHeaderBackgroundColor).Padding(5)
                                             .Text("Document " + (index + 1) + " Expiration Period")
                                             .FontSize(14)
-                                            .Bold();
+                                            .Bold()
+                                            .FontColor(reportTableHeaderTextColor);
 
                                             string fromDate = imageData[index]["FromDate"] == null ? "" : imageData[index]["FromDate"].ToString();
                                             string toDate = imageData[index]["ToDate"] == null ? "" : imageData[index]["ToDate"].ToString();
@@ -1697,14 +1725,15 @@ namespace LiveGenFormEngineServer.Services
                                             col.Item().Padding(5)
                                                 .Text("Expiration Between from " + fromDate + " To " + toDate)
                                                 .FontSize(14)
-                                                .FontColor(Colors.Grey.Darken1);
+                                                .FontColor(reportBodyTextColor);
                                         }
                                         else if ((string)documentData[j]["ControlType"].ToString() == "documentwithexpirationandremarknote")
                                         {
-                                            col.Item().Background(Colors.Grey.Lighten1).Padding(5)
+                                            col.Item().Background(reportTableHeaderBackgroundColor).Padding(5)
                                             .Text("Document " + (index + 1) + " Expiration Period With Remark Note")
                                             .FontSize(14)
-                                            .Bold();
+                                            .Bold()
+                                            .FontColor(reportTableHeaderTextColor);
 
                                             string fromDate = imageData[index]["FromDate"] == null ? "" : imageData[index]["FromDate"].ToString();
                                             string toDate = imageData[index]["ToDate"] == null ? "" : imageData[index]["ToDate"].ToString();
@@ -1722,26 +1751,27 @@ namespace LiveGenFormEngineServer.Services
                                             col.Item().Padding(5)
                                                 .Text("Expiration Between from " + fromDate + " To " + toDate)
                                                 .FontSize(14)
-                                                .FontColor(Colors.Grey.Darken1);
+                                                .FontColor(reportBodyTextColor);
 
                                             string textValue = imageData[index]["RemarkNote"] == null ? "" : imageData[index]["RemarkNote"].ToString();
                                             col.Item().Padding(5)
                                              .Text(textValue)
                                              .FontSize(14)
-                                             .FontColor(Colors.Grey.Darken1);
+                                             .FontColor(reportBodyTextColor);
                                         }
                                         else
                                         {
-                                            col.Item().Background(Colors.Grey.Lighten1).Padding(5)
+                                            col.Item().Background(reportTableHeaderBackgroundColor).Padding(5)
                                             .Text("Photo " + (index + 1) + " File Name")
                                             .FontSize(14)
-                                            .Bold();
+                                            .Bold()
+                                            .FontColor(reportTableHeaderTextColor);
 
                                             string textValue = imageData[index]["OriginalFileName"] == null ? "" : imageData[index]["OriginalFileName"].ToString();
                                             col.Item().Padding(5)
                                              .Text(textValue)//.Text("Comment On Photo") // Replace with comment field if available
                                              .FontSize(14)
-                                             .FontColor(Colors.Grey.Darken1);
+                                             .FontColor(reportBodyTextColor);
                                         }
 
                                     }
@@ -1750,23 +1780,25 @@ namespace LiveGenFormEngineServer.Services
 
                                         if ((string)documentData[j]["ControlType"].ToString() == "photowithcomment")
                                         {
-                                            col.Item().Background(Colors.Grey.Lighten1).Padding(5)
+                                            col.Item().Background(reportTableHeaderBackgroundColor).Padding(5)
                                            .Text("PDF file " + (index + 1) + " Comment")
                                            .FontSize(14)
-                                           .Bold();
+                                           .Bold()
+                                           .FontColor(reportTableHeaderTextColor);
 
                                             string textValue = imageData[index]["FileComment"] == null ? "" : imageData[index]["FileComment"].ToString();
                                             col.Item().Padding(5)
                                              .Text(textValue)
                                              .FontSize(14)
-                                             .FontColor(Colors.Grey.Darken1);
+                                             .FontColor(reportBodyTextColor);
                                         }
                                         else if ((string)documentData[j]["ControlType"].ToString() == "documentwithexpiration")
                                         {
-                                            col.Item().Background(Colors.Grey.Lighten1).Padding(5)
+                                            col.Item().Background(reportTableHeaderBackgroundColor).Padding(5)
                                            .Text("Document " + (index + 1) + " Expiration Period")
                                            .FontSize(14)
-                                           .Bold();
+                                           .Bold()
+                                           .FontColor(reportTableHeaderTextColor);
 
                                             string fromDate = imageData[index]["FromDate"] == null ? "" : imageData[index]["FromDate"].ToString();
                                             string toDate = imageData[index]["ToDate"] == null ? "" : imageData[index]["ToDate"].ToString();
@@ -1784,14 +1816,15 @@ namespace LiveGenFormEngineServer.Services
                                             col.Item().Padding(5)
                                                 .Text("Expiration Between from " + fromDate + " To " + toDate)
                                                 .FontSize(14)
-                                                .FontColor(Colors.Grey.Darken1);
+                                                .FontColor(reportBodyTextColor);
                                         }
                                         else if ((string)documentData[j]["ControlType"].ToString() == "documentwithexpirationandremarknote")
                                         {
-                                            col.Item().Background(Colors.Grey.Lighten1).Padding(5)
+                                            col.Item().Background(reportTableHeaderBackgroundColor).Padding(5)
                                             .Text("Document " + (index + 1) + " Expiration Period With Remark Note")
                                             .FontSize(14)
-                                            .Bold();
+                                            .Bold()
+                                            .FontColor(reportTableHeaderTextColor);
 
                                             string fromDate = imageData[index]["FromDate"] == null ? "" : imageData[index]["FromDate"].ToString();
                                             string toDate = imageData[index]["ToDate"] == null ? "" : imageData[index]["ToDate"].ToString();
@@ -1809,26 +1842,27 @@ namespace LiveGenFormEngineServer.Services
                                             col.Item().Padding(5)
                                                 .Text("Expiration Between from " + fromDate + " To " + toDate)
                                                 .FontSize(14)
-                                                .FontColor(Colors.Grey.Darken1);
+                                                .FontColor(reportBodyTextColor);
 
                                             string textValue = imageData[index]["RemarkNote"] == null ? "" : imageData[index]["RemarkNote"].ToString();
                                             col.Item().Padding(5)
                                              .Text(textValue)
                                              .FontSize(14)
-                                             .FontColor(Colors.Grey.Darken1);
+                                             .FontColor(reportBodyTextColor);
                                         }
                                         else
                                         {
-                                            col.Item().Background(Colors.Grey.Lighten1).Padding(5)
+                                            col.Item().Background(reportTableHeaderBackgroundColor).Padding(5)
                                            .Text("PDF " + (index + 1) + " File Name")
                                            .FontSize(14)
-                                           .Bold();
+                                           .Bold()
+                                           .FontColor(reportTableHeaderTextColor);
 
                                             string textValue = imageData[index]["OriginalFileName"] == null ? "" : imageData[index]["OriginalFileName"].ToString();
                                             col.Item().Padding(5)
                                              .Text(textValue)//.Text("Comment On Photo") // Replace with comment field if available
                                              .FontSize(14)
-                                             .FontColor(Colors.Grey.Darken1);
+                                             .FontColor(reportBodyTextColor);
                                         }
 
                                         //col.Item().Padding(5)

@@ -476,7 +476,7 @@
 
                         <!-- Dynamic cells -->
                         <td *ngFor="let col of visibleColumns" [ngClass]="formDesignCSS?.tableData"
-                            [title]="isFileUploadColumn(col) ? 'Show uploaded documents' : (isMultiselectColumn(col) ? 'Select / unselect options' : (isTagsColumn(col) ? 'Edit tags' : (isMatrixColumn(col) ? 'View / edit matrix' : row[col])))">
+                            [title]="getGridCellTooltip(row, col)">
 
                             <!-- File upload columns -->
                             <ng-container
@@ -628,7 +628,7 @@
                             <ng-template #defaultCellValue>
                                 <ng-container *ngIf="shouldShowRepeaterViewLink(row, col); else plainDefaultCell">
                                     <div class="flex items-center gap-2">
-                                        <span class="truncate" [title]="getGridDefaultCellDisplayValue(row, col)">
+                                        <span class="truncate" [title]="getGridCellValueTooltip(row, col)">
                                             {{ getGridDefaultCellDisplayValue(row, col) }}
                                         </span>
                                         <button type="button"
