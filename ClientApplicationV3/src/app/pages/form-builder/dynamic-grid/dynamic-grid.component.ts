@@ -447,6 +447,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   private gpsColumns = new Set<string>();
   private timeColumns = new Set<string>();
   private nestedTextOverflowColumns = new Set<string>();
+  private nestedRepeaterTypedColumns = new Set<string>();
 
   // Signature preview popup state
   showSignaturePopup = false;
@@ -1770,6 +1771,35 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   private setNestedTextOverflowColumnsFromSchema(section: any): void {
     this.nestedTextOverflowColumns.clear();
     this.collectNestedTextOverflowColumns(section, false);
+    this.nestedRepeaterTypedColumns.clear();
+    this.collectNestedRepeaterTypedColumns(section, false);
+  }
+
+  private collectNestedRepeaterTypedColumns(section: any, insideRepeater: boolean): void {
+    if (!section) return;
+
+    section.fields?.forEach((field: any) => {
+      const type = this.normalizeControlType(field?.type);
+      const key = String(field?.name || '').toLowerCase();
+
+      if ((type === 'repeater' || type === 'repeatable-section') && field?.fields?.length) {
+        this.collectNestedRepeaterTypedColumns({ fields: field.fields }, true);
+        return;
+      }
+
+      if (type === 'section' && field?.fields?.length) {
+        this.collectNestedRepeaterTypedColumns({ fields: field.fields }, insideRepeater);
+        return;
+      }
+
+      if (insideRepeater && key && ['integer', 'number', 'date', 'currency', 'range', 'slider'].includes(type)) {
+        this.nestedRepeaterTypedColumns.add(key);
+      }
+    });
+
+    section.children?.forEach((child: any) => {
+      this.collectNestedRepeaterTypedColumns(child, insideRepeater);
+    });
   }
 
   private collectNestedTextOverflowColumns(section: any, isNestedContext: boolean): void {
@@ -2650,12 +2680,19 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     let count = 0;
     const nested = this.getNestedJsonDataFromRow(row);
     if (nested) {
-      const values = new Set<string>();
-      this.collectRepeaterFieldValues(nested, columnName, values);
-      const all = Array.from(values).filter(Boolean);
-      count = all.length;
-      if (all.length > 0) {
-        resolved = all.slice(0, 3).join(', ');
+      if (this.nestedRepeaterTypedColumns.has(colKey)) {
+        const values: string[] = [];
+        this.collectRepeaterFieldValuesOrdered(nested, columnName, values);
+        count = values.length;
+        resolved = values.join(', ');
+      } else {
+        const values = new Set<string>();
+        this.collectRepeaterFieldValues(nested, columnName, values);
+        const all = Array.from(values).filter(Boolean);
+        count = all.length;
+        if (all.length > 0) {
+          resolved = all.slice(0, 3).join(', ');
+        }
       }
     }
 
@@ -2877,6 +2914,19 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   getGridDefaultCellDisplayValue(row: any, columnName: string): string {
     const raw = row?.[columnName];
     const colKey = String(columnName || '').toLowerCase();
+    if (this.nestedRepeaterTypedColumns.has(colKey)) {
+      const repeaterValue = this.resolveRepeaterGridValue(row, columnName);
+      if (!this.isEmptyGridValue(repeaterValue)) {
+        if (this.isCurrencyColumn(columnName)) {
+          return repeaterValue
+            .split(',')
+            .map((value) => this.formatCurrencyCellValue(value.trim(), columnName))
+            .join(', ');
+        }
+        return this.formatValueUsingGridPipe(repeaterValue, columnName);
+      }
+    }
+
     if (this.isCurrencyColumn(columnName)) {
       const formatted = this.formatCurrencyCellValue(raw, columnName);
       if (formatted !== '-') return formatted;
@@ -4023,20 +4073,17 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       return null;
     }
 
-    if (['number', 'currency', 'range', 'slider'].includes(normalizedType)) {
-      const nums = scalarValues
-        .map((value) => Number(value))
-        .filter((num) => Number.isFinite(num));
-      return nums.length ? Math.max(...nums) : null;
-    }
+    if (['integer', 'number', 'date', 'currency', 'range', 'slider'].includes(normalizedType)) {
+      const firstValue = scalarValues.find((value) => !this.isEmptyGridValue(value));
+      if (firstValue === undefined) return null;
 
-    if (normalizedType === 'date') {
-      const timestamps = scalarValues
-        .map((value) => new Date(value))
-        .map((date) => date.getTime())
-        .filter((ts) => Number.isFinite(ts));
-      if (!timestamps.length) return null;
-      return this.datePipe.transform(new Date(Math.max(...timestamps)), 'yyyy-MM-dd') || null;
+      if (normalizedType === 'date') {
+        return Number.isNaN(new Date(firstValue).getTime()) ? null : firstValue;
+      }
+
+      const numericValue = Number(firstValue);
+      if (!Number.isFinite(numericValue)) return null;
+      return normalizedType === 'integer' && !Number.isInteger(numericValue) ? null : numericValue;
     }
 
     if (normalizedType === 'datetime') {
@@ -4337,7 +4384,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     // entries ({ key: "customername", value: "..." }) to the backend INSERT/UPDATE.
     const flatData = this.flattenFormData(formData);
 
-    // Fill DB column payload for nested/repeater fields with type-safe scalar values.
+    // Keep typed DB columns scalar; the full repeater rows remain in FullJsonData.
     const nestedTypedValues: Record<string, any> = {};
     this.collectNestedTypedValues(this.schema, formData, nestedTypedValues);
     Object.assign(flatData, nestedTypedValues);
