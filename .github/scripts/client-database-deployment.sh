@@ -64,6 +64,7 @@ connection_string() {
     echo "The client database connection does not point to $db_name." >&2
     exit 1
   fi
+  connection=${connection//;/ }
   printf '%s' "$connection"
 }
 

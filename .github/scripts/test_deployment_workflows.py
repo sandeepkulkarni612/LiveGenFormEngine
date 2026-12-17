@@ -211,6 +211,11 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
                 "    printf 'Npgsql-only connection options were not filtered.\\n' >&2\n"
                 "    exit 1 ;;\n"
                 "esac\n"
+                "case \"$connection\" in\n"
+                "  *';'*)\n"
+                "    printf 'Npgsql separators were not converted to libpq format.\\n' >&2\n"
+                "    exit 1 ;;\n"
+                "esac\n"
             )
             (bin_dir / "pg_restore").write_text(
                 "#!/usr/bin/env bash\n"
@@ -272,8 +277,8 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
             commands = log.read_text()
             self.assertIn("pg_dump", commands)
             self.assertIn(
-                "--dbname=host=127.0.0.1;port=5432;dbname=livegen_dnya_prod;"
-                "user=postgres;password=test;sslmode=prefer;connect_timeout=15;"
+                "--dbname=host=127.0.0.1 port=5432 dbname=livegen_dnya_prod "
+                "user=postgres password=test sslmode=prefer connect_timeout=15 "
                 "application_name=LiveGen",
                 commands,
             )
