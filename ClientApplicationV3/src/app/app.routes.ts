@@ -82,6 +82,11 @@ export const routes: Routes = [
           import('./pages/account-settings/account-settings.component').then(m => m.AccountSettingsComponent)
       },
       {
+        path: 'company-settings',
+        loadComponent: () =>
+          import('./pages/company-settings/company-settings.component').then(m => m.CompanySettingsComponent)
+      },
+      {
         path: 'create-form',
         canDeactivate: [confirmFormPageExitGuard],
         loadComponent: () =>

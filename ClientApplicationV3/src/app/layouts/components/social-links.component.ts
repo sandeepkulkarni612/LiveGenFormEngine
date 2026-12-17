@@ -1,4 +1,6 @@
-﻿import { Component } from '@angular/core';
+﻿import { Component, ChangeDetectorRef, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { CompanySettingsService } from '../../services/company-settings.service';
 import { CommonModule } from '@angular/common';
 import { PrivacyPolicyComponent } from './privacy-policy.component';
 import { TermsOfServiceComponent } from './terms-of-service.component';
@@ -15,17 +17,17 @@ import { CookiePolicyComponent } from './cookie-policy.component';
             <!-- Contact Us - horizontal single line, left aligned -->
           <div class="flex items-center gap-3 text-sm flex-wrap">
             <!-- <span class="font-semibold text-white">Contact Us:</span> -->
-            <a href="mailto:support@livegentechnologies.com" class="flex items-center gap-1.5 hover:text-blue-400 transition">
+            <a *ngIf="supportMail" [href]="'mailto:' + supportMail" class="flex items-center gap-1.5 hover:text-blue-400 transition">
               <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
               </svg>
-              support&#64;livegentechnologies.com 
+              {{ supportMail }}
             </a>
-            <a href="tel:+919975263368" class="flex items-center gap-1.5 hover:text-blue-400 transition">
+            <a *ngIf="supportContact" [href]="'tel:' + supportContactHref" class="flex items-center gap-1.5 hover:text-blue-400 transition">
               <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path>
               </svg>
-              +91 99752 63368
+              {{ supportContact }}
             </a>
             <span class="flex items-center gap-1.5">
               <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -34,8 +36,8 @@ import { CookiePolicyComponent } from './cookie-policy.component';
               </svg>
               <!-- 104, Aryanandi Nagar, Vasant Vihar Street, Puna Naka,   Solapur, India -->
                   
-            <p>&copy; {{ currentYear }} <strong>LiveGen </strong> 
-          All Rights Reserved under <span class="font-semibold text-white"> https://www.livegentechnologies.com. </span> </p>
+            <p>&copy; {{ currentYear }} <strong>{{ organizationName }} </strong>
+          All Rights Reserved under <span class="font-semibold text-white"> {{ websiteDomain }} </span> </p>
 
           <div class="flex gap-3 mt-1 md:mt-0">
             <button (click)="showPrivacy = true" class="hover:text-gray-200 transition cursor-pointer">Privacy Policy</button>
@@ -109,10 +111,35 @@ import { CookiePolicyComponent } from './cookie-policy.component';
   `,
   styles: []
 })
-export class SocialLinksComponent {
+export class SocialLinksComponent implements OnInit, OnDestroy {
   currentYear = new Date().getFullYear();
   showPrivacy = false;
   showTerms = false;
   showCookies = false;
+  organizationName = '';
+  supportMail = '';
+  supportContact = '';
+  readonly websiteDomain = `https://${window.location.hostname}`;
+  private subscription?: Subscription;
+
+  constructor(private readonly company: CompanySettingsService, private readonly changeDetector: ChangeDetectorRef) {}
+
+  get supportContactHref(): string {
+    return this.supportContact.replace(/[^\d+]/g, '');
+  }
+
+  ngOnInit(): void {
+    this.subscription = this.company.branding$.subscribe(branding => {
+      if (!branding) return;
+      this.organizationName = branding.organizationName?.trim() || '';
+      this.supportMail = branding.supportMail?.trim() || '';
+      this.supportContact = branding.supportContact?.trim() || '';
+      this.changeDetector.markForCheck();
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.subscription?.unsubscribe();
+  }
 }
 

@@ -1,4 +1,4 @@
-import { Component, ChangeDetectorRef } from '@angular/core';
+import { Component, ChangeDetectorRef, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -8,6 +8,7 @@ import { EnvService } from '../../services/EnvService';
 import { finalize } from 'rxjs/operators';
 import { PrivacyPolicyComponent } from '../../layouts/components/privacy-policy.component';
 import { TermsOfServiceComponent } from '../../layouts/components/terms-of-service.component';
+import { CompanyBranding, CompanySettingsService } from '../../services/company-settings.service';
 
 function passwordMatchValidator(group: AbstractControl): ValidationErrors | null {
   const password        = group.get('password')?.value;
@@ -37,12 +38,14 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
     <div class="mb-10">
       <div class="inline-flex items-center gap-4 bg-white/10 border border-white/10 rounded-2xl px-6 py-4 backdrop-blur-sm">
         <div class="w-14 h-14 rounded-xl from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg">
-          <span class="text-white font-bold text-xl">LG</span>
+          <img *ngIf="branding?.logoDataUrl; else defaultDesktopLogo" [src]="branding!.logoDataUrl" alt="Company logo" class="w-full h-full object-contain">
+          <ng-template #defaultDesktopLogo><span class="text-white font-bold text-xl">LG</span></ng-template>
         </div>
 
         <div class="flex flex-col w-96 items-center justify-center">
             <h1 class="text-4xl font-bold tracking-tight mb-2">
-        <span class="text-cyan-400">LiveGen &nbsp;</span> <span class="text-amber-300">Form Engine</span>
+        <ng-container *ngIf="branding?.organizationName; else defaultDesktopName">{{ branding!.organizationName }}</ng-container>
+        <ng-template #defaultDesktopName><span class="text-cyan-400">LiveGen &nbsp;</span> <span class="text-amber-300">Form Engine</span></ng-template>
       </h1>
           <p class="text-slate-400 text-sm">
             Enterprise Form Management Platform
@@ -181,8 +184,8 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
     <!-- Footer -->
     <div class="mt-10 pt-6 border-t border-white/10">
       <p class="text-xs text-slate-500">
-        &copy; 2026 <strong> LiveGen </strong> All Rights Reserved
-          Developed by <strong>Sandeep Kulkarni</strong> | <strong> https://livegentechnologies.com</strong>
+        &copy; {{ currentYear }} <strong> {{ branding?.organizationName || 'LiveGen' }} </strong> All Rights Reserved
+          | <strong> {{ websiteDomain }}</strong>
       </p>
     </div>
 
@@ -196,9 +199,9 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
       <!-- Mobile Logo -->
       <div class="flex items-center gap-3 mb-8 lg:hidden">
         <div class="w-10 h-10 rounded-xl overflow-hidden shadow-lg border border-slate-200">
-          <img src="logo.jpg" alt="Logo" class="w-full h-full object-cover">
+          <img [src]="branding?.logoDataUrl || 'logo.jpg'" alt="Company logo" class="w-full h-full object-contain">
         </div>
-        <span class="text-slate-800 font-bold text-xl">LiveGen Form Engine</span>
+        <span class="text-slate-800 font-bold text-xl">{{ branding?.organizationName || 'LiveGen Form Engine' }}</span>
       </div>
 
       <h2 class="text-3xl font-bold text-slate-800 mb-1">Register with OTP</h2>
@@ -527,7 +530,10 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
   `,
   styles: []
 })
-export class RegisterComponent {
+export class RegisterComponent implements OnInit {
+  branding: CompanyBranding | null = null;
+  readonly currentYear = new Date().getFullYear();
+  readonly websiteDomain = `https://${window.location.hostname}`;
   registerForm: FormGroup;
   otpSent       = false;
   processing    = false;
@@ -544,7 +550,8 @@ export class RegisterComponent {
     private router: Router,
     private toastr: ToastrService,
     private envService: EnvService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private company: CompanySettingsService
   ) {
     this.registerForm = this.fb.group(
       {
@@ -557,6 +564,13 @@ export class RegisterComponent {
       },
       { validators: passwordMatchValidator }
     );
+  }
+
+  ngOnInit(): void {
+    this.company.getPublicBranding().subscribe({
+      next: branding => { this.branding = branding; this.cdr.markForCheck(); },
+      error: error => console.error('Unable to load public company branding:', error)
+    });
   }
 
   sendOTP(): void {

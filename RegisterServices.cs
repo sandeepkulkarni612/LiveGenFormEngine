@@ -113,6 +113,7 @@ public class RegisterServices
         services.AddScoped<StringUtilityService>();
 
         services.AddScoped<IClientService, ClientService>();
+        services.AddScoped<ICompanySettingsService, CompanySettingsService>();
         services.AddScoped<ClientRepository>();
 
         services.AddScoped<LoginService>();

@@ -102,6 +102,219 @@ mock_curl() { printf '{"Status":"Healthy"}'; }
                     self.assertIn(f"remove /etc/systemd/system/{named}.d/livegen-environment.conf\n", commands)
 
 
+class ClientDatabaseDeploymentTests(unittest.TestCase):
+    def test_client_workflow_has_client_database_deployment_steps(self):
+        workflow = (WORKFLOWS / "deploy_livegen_client_reusable.yml").read_text()
+        self.assertIn("database_script:", workflow)
+        self.assertIn("database_verify_script:", workflow)
+        self.assertIn("Pre-deployment Database Change", workflow)
+        self.assertIn("Post-deployment Database Update", workflow)
+        self.assertIn("Post-deployment Database Verification", workflow)
+        self.assertIn("Restore Client Database on Failure", workflow)
+        self.assertIn("Remove Client Database Backup", workflow)
+
+    def test_demo_workflow_has_client_database_deployment_steps(self):
+        workflow = (WORKFLOWS / "deploy_livegen_demo_reusable.yml").read_text()
+        self.assertIn("database_script:", workflow)
+        self.assertIn("database_verify_script:", workflow)
+        self.assertIn("Pre-deployment Database Change", workflow)
+        self.assertIn("Post-deployment Database Update", workflow)
+        self.assertIn("Post-deployment Database Verification", workflow)
+        self.assertIn("Restore Client Database on Failure", workflow)
+        self.assertIn("Remove Client Database Backup", workflow)
+
+    def test_client_wrappers_expose_database_script_inputs(self):
+        for client in ("dnya", "sand", "sart", "sneh", "vasu", "shri"):
+            with self.subTest(client=client):
+                caller = (WORKFLOWS / f"deploy_livegen_{client}_prod.yml").read_text()
+                self.assertIn("database_script:", caller)
+                self.assertIn("database_verify_script:", caller)
+                self.assertIn(
+                    "      database_script: ${{ inputs.database_script }}\n",
+                    caller,
+                )
+                self.assertIn(
+                    "      database_verify_script: ${{ inputs.database_verify_script }}\n",
+                    caller,
+                )
+                self.assertIn(
+                    "      database_postdeploy_script: ${{ inputs.database_postdeploy_script }}\n",
+                    caller,
+                )
+
+    def test_demo_wrappers_expose_database_script_inputs(self):
+        for environment in ("dev", "qa", "uat", "prod"):
+            with self.subTest(environment=environment):
+                caller = (
+                    WORKFLOWS / f"deploy_livegen_demo_{environment}.yml"
+                ).read_text()
+                self.assertIn("database_script:", caller)
+                self.assertIn("database_verify_script:", caller)
+                self.assertIn(
+                    "      database_script: ${{ inputs.database_script }}\n",
+                    caller,
+                )
+                self.assertIn(
+                    "      database_verify_script: ${{ inputs.database_verify_script }}\n",
+                    caller,
+                )
+                self.assertIn(
+                    "      database_postdeploy_script: ${{ inputs.database_postdeploy_script }}\n",
+                    caller,
+                )
+
+    def test_database_helper_pre_verifies_restores_and_cleans(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            workspace = root / "workspace"
+            scripts = workspace / "DBScripts"
+            bin_dir = root / "bin"
+            scripts.mkdir(parents=True)
+            bin_dir.mkdir()
+
+            env_file = root / "dnya.env"
+            env_file.write_text(
+                "ConnectionStrings__DefaultConnection="
+                "Host=127.0.0.1;Port=5432;Database=livegen_dnya_prod;"
+                "Username=postgres;Password=test\n"
+            )
+            change_script = scripts / "change.sql"
+            change_script.write_text("BEGIN;\nSELECT 1;\nCOMMIT;\n")
+            verify_script = scripts / "verify.sql"
+            verify_script.write_text("SELECT 1;\n")
+            post_script = scripts / "post.sql"
+            post_script.write_text("BEGIN;\nSELECT 1;\nCOMMIT;\n")
+
+            log = root / "commands"
+            (bin_dir / "psql").write_text(
+                "#!/usr/bin/env bash\n"
+                "printf 'psql %s\\n' \"$*\" >> \"$TEST_LOG\"\n"
+            )
+            (bin_dir / "pg_dump").write_text(
+                "#!/usr/bin/env bash\n"
+                "printf 'pg_dump %s\\n' \"$*\" >> \"$TEST_LOG\"\n"
+                "for arg in \"$@\"; do\n"
+                "  case \"$arg\" in --file=*) printf 'backup' > \"${arg#--file=}\" ;; esac\n"
+                "done\n"
+            )
+            (bin_dir / "pg_restore").write_text(
+                "#!/usr/bin/env bash\n"
+                "printf 'pg_restore %s\\n' \"$*\" >> \"$TEST_LOG\"\n"
+            )
+            (bin_dir / "systemctl").write_text(
+                "#!/usr/bin/env bash\n"
+                "printf 'systemctl %s\\n' \"$*\" >> \"$TEST_LOG\"\n"
+                "if [ \"$1\" = list-unit-files ]; then\n"
+                "  printf 'livegen-dnya-7301.service\\n'\n"
+                "fi\n"
+            )
+            (bin_dir / "curl").write_text(
+                "#!/usr/bin/env bash\n"
+                "printf '{\"Status\":\"Healthy\"}'\n"
+            )
+            for command in ("psql", "pg_dump", "pg_restore", "systemctl", "curl"):
+                (bin_dir / command).chmod(0o755)
+
+            helper = ROOT / ".github" / "scripts" / "client-database-deployment.sh"
+            state_file = root / "database.state"
+            backup_file = root / "livegen-database-backup-dnya-123-1.dump"
+            base = [
+                "bash", str(helper), "pre", str(env_file), "livegen_dnya_prod",
+                "dnya", "DBScripts/change.sql", "DBScripts/verify.sql",
+                str(state_file), str(backup_file), str(workspace), "7301", "2",
+                "DBScripts/post.sql",
+            ]
+            env = dict(os.environ, PATH=f"{bin_dir}:/usr/bin:/bin",
+                       RUNNER_TEMP=str(root), TEST_LOG=str(log))
+
+            result = subprocess.run(base, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue(state_file.exists())
+            self.assertTrue(backup_file.exists())
+
+            verify = base.copy()
+            verify[2] = "verify"
+            result = subprocess.run(verify, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            post = base.copy()
+            post[2] = "post"
+            result = subprocess.run(post, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            restore = base.copy()
+            restore[2] = "restore"
+            result = subprocess.run(restore, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            cleanup = base.copy()
+            cleanup[2] = "cleanup"
+            result = subprocess.run(cleanup, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(state_file.exists())
+            self.assertFalse(backup_file.exists())
+
+            commands = log.read_text()
+            self.assertIn("pg_dump", commands)
+            self.assertIn("psql", commands)
+            self.assertIn("pg_restore", commands)
+            self.assertIn("systemctl restart livegen-dnya-7301.service", commands)
+            self.assertIn("systemctl restart livegen-dnya-7302.service", commands)
+            self.assertLess(commands.index("post.sql"), commands.index("systemctl restart"))
+            self.assertIn("systemctl is-active --quiet livegen-dnya-7301.service", commands)
+
+    def test_predeployment_client_code_sql_is_client_specific(self):
+        change = (
+            ROOT / "DBScripts" / "predeployment_update_client_code.sql"
+        ).read_text()
+        verify = (
+            ROOT / "DBScripts" / "verify_predeployment_update_client_code.sql"
+        ).read_text()
+
+        self.assertIn("BEGIN;", change)
+        self.assertIn("COMMIT;", change)
+        self.assertIn("set_config('livegen.client_id', :'client_id'", change)
+        self.assertIn("set_config('livegen.db_name', :'db_name'", change)
+        self.assertIn("current_database() <> target_db", change)
+        self.assertIn("length(target_code) <> 4", change)
+        self.assertIn("WHERE client_id = 1001", change)
+        self.assertIn("SET client_code = target_code", change)
+        self.assertIn("GET DIAGNOSTICS affected_rows = ROW_COUNT", change)
+
+        self.assertIn("current_database() <> target_db", verify)
+        self.assertIn("length(target_code) <> 4", verify)
+        self.assertIn("WHERE client_id = 1001", verify)
+        self.assertIn("AND client_code = target_code", verify)
+
+    def test_postdeployment_ai_settings_sql_is_environment_scoped(self):
+        change = (
+            ROOT / "DBScripts" / "postdeployment_update_livegen_ai_settings.sql"
+        ).read_text()
+        verify = (
+            ROOT / "DBScripts" / "verify_postdeployment_livegen_ai_settings.sql"
+        ).read_text()
+
+        self.assertIn("BEGIN;", change)
+        self.assertIn("COMMIT;", change)
+        self.assertIn("current_database() <> target_db", change)
+        self.assertIn("WHERE client_id = 1001", change)
+        self.assertIn("set_config('livegen.db_name', :'db_name'", change)
+        self.assertIn("'http://127.0.0.1:11434/v1'", change)
+        self.assertIn("'qwen3-coder:30b'", change)
+        self.assertIn("jsonb_set(", change)
+        self.assertIn("Temperature", change)
+        self.assertIn("MaxTokens", change)
+        self.assertIn("!~ '^[0-9]+$'", change)
+        self.assertIn("GET DIAGNOSTICS affected_rows = ROW_COUNT", change)
+        self.assertIn("current_database() <> target_db", verify)
+        self.assertIn("WHERE client_id = 1001", verify)
+        self.assertIn("set_config('livegen.db_name', :'db_name'", verify)
+        self.assertIn("AND livegen_ai_settings->>'BaseUrl'", verify)
+        self.assertIn("AND livegen_ai_settings->>'Model'", verify)
+        self.assertIn("client_code = expected_client_code", verify)
+        self.assertIn("('dev', 'qa', 'uat', 'prod')", verify)
+
+
 class FrontendActivationTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

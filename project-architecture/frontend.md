@@ -48,6 +48,7 @@ under `/dashboard` are children of `MainLayoutComponent`; the parent route has
 | `/dashboard/form-designer` | `FormBuilderDragDropComponent2` | `confirmFormPageExitGuard` |
 | `/dashboard/profile` | `ProfileComponent` | Protected by parent |
 | `/dashboard/account-settings` | `AccountSettingsComponent` | Protected by parent |
+| `/dashboard/company-settings` | `CompanySettingsComponent`, company details and logo | Parent guard; API limits editing to the company owner |
 | `/dashboard/create-form` | `FormBuilderDragDropComponent2` | Exit guard; old `CreateFormComponent` import commented out |
 | `/dashboard/sample-forms` | `SampleFormsComponent` | Protected by parent |
 | `/dashboard/form-css-designer` | `FormTheamsComponent` | Protected by parent |
@@ -114,7 +115,7 @@ ClientApplicationV3/
         └── sampleforms/            Sample form JSON definitions
 ```
 
-**Page components:** account-settings; ai-form-builder; application-help;
+**Page components:** account-settings; company-settings; ai-form-builder; application-help;
 audit-trail; brainstorm-ideas; bulk-upload; calendar-event-management;
 cloud-drive; dashboard; employee-documents; form-builder
 (`dynamic-field`, `dynamic-form`, `dynamic-grid`, `dynamic-section`,
@@ -142,6 +143,7 @@ user-profile menu.
 | `DynamicFormComponent`, `DynamicSectionComponent`, `DynamicFieldComponent` | Render nested schema/sections and individual controls; used to preview/enter dynamic form values. |
 | `AIFormBuilderComponent` | Collects a natural-language request, calls `AIService.generateForm`, normalizes option items and flat fields for preview, supports edit-by-prompt, preserves session state, and exposes sample-saving flow. Depends on `DynamicSectionComponent`, `SampleFormsService`, notification/page-title services. The generated schema is returned from the AI API; persistence is a separate user action. |
 | `MainLayoutComponent` and layout widgets | Dashboard shell, navigation, profile/settings, notifications, and shared layout. |
+| `CompanySettingsComponent`, `CompanySettingsService` | Owner-editable company details and logo upload; creates 512×512 report and 64×64 navigation PNGs, and refreshes sidebar branding after saving. |
 | `AuthGuard` | Checks for presence of `authGuard` in browser local storage before allowing guarded routes. This is client navigation gating only. |
 | `authInterceptor` | Adds `Authorization: Bearer <token>` from `localStorage` to requests, with an explicit public-article exception. It logs and rethrows request errors. |
 | `EnvService` | Resolves API URL, notification WebSocket settings and token headers from environment configuration. |
@@ -162,6 +164,7 @@ user-profile menu.
 | `FormCSS.service.ts`, `FormFieldSetting.service.ts`, `FormGridSetting.service.ts`, `FormHelpSteps.service.ts` | Designer/settings metadata and help |
 | `KnowledgeHub.service.ts`, `SampleForms.service.ts` | Knowledge content and sample form catalog |
 | `Drive.service.ts` | Cloud-file operations |
+| `company-settings.service.ts` | Owner settings API and authenticated sidebar branding state |
 | `MobileUsers.service.ts`, `Role.service.ts`, `Notification.service.ts` | Mobile users, roles/access, notifications |
 | `EnvService.ts` | API origin, token-header helper and WebSocket options |
 | `PageTitle.service.ts`, `SessionState.service.ts`, `SidebarState.service.ts`, `Theme.service.ts`, `UserProfileState.service.ts` | Shared frontend state/presentation |

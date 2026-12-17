@@ -1,4 +1,5 @@
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { CompanySettingsService } from '../../services/company-settings.service';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -101,8 +102,8 @@ import { MatIconModule } from '@angular/material/icon';
           <section>
             <h3 class="text-base font-semibold text-gray-800 mb-2">9. Contact Us</h3>
             <p>If you have questions about our use of cookies, please contact us at:</p>
-            <p class="mt-1"><strong>Email:</strong> support&#64;livegentechnologies.com</p>
-            <p><strong>Phone:</strong> +91 99752 63368</p>
+            <p *ngIf="supportMail" class="mt-1">            <strong>Email:</strong> {{ supportMail }}</p>
+                        <p *ngIf="supportContact"><strong>Phone:</strong> {{ supportContact }}</p>
           </section>
         </div>
 
@@ -118,6 +119,9 @@ import { MatIconModule } from '@angular/material/icon';
 })
 export class CookiePolicyComponent {
   @Output() close = new EventEmitter<void>();
+  private readonly company = inject(CompanySettingsService);
+  get supportMail(): string { return this.company.currentBranding?.supportMail?.trim() || ''; }
+  get supportContact(): string { return this.company.currentBranding?.supportContact?.trim() || ''; }
 
   onBackdropClick(event: MouseEvent) {
     this.close.emit();

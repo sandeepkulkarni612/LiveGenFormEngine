@@ -48,6 +48,12 @@ import { UserProfileStateService } from '../../services/UserProfileState.service
           (click)="navigateTo('/account-settings'); $event.preventDefault()">
           Account Settings
         </a>
+        <a
+          href="#"
+          class="block px-4 py-2 text-gray-700 hover:bg-gray-100 text-sm"
+          (click)="navigateTo('/company-settings'); $event.preventDefault()">
+          Company Details
+        </a>
         <hr class="my-2">
         <button 
           (click)="onLogout()" 

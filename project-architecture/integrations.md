@@ -92,6 +92,43 @@ history is evidenced by the files reviewed.
 For table relations and tenant-specific caveats see
 [PostgreSQL architecture](database.md).
 
+## Company details and branding
+
+The Company Details entry in the profile menu opens
+`/dashboard/company-settings`. `GET` and `PUT /api/company-settings`
+require an authenticated active user in the token tenant whose email matches
+the active, non-deleted `livegen.client` owner email. The email is displayed
+read-only. `GET /api/company-settings/branding` permits active tenant users
+to retrieve the organization name and logo.
+
+Login and registration display the organization name and logo through anonymous
+`GET /api/company-settings/public-branding`. It resolves the request host using
+the active `livegen.tenant_domain_mapping` entry, following login's domain
+lookup, and returns only the name and logo. An unmapped host returns 404 and the
+pages retain LiveGen branding. Each public site must have a matching mapping and
+its proxy must pass the site host to the API. In development, when the frontend
+uses a separate API origin, the API sees the API host rather than the frontend
+host. The live mappings and deployed proxy configuration require verification.
+
+The browser accepts PNG or JPEG files up to 5 MB and generates transparent
+512×512 and 64×64 PNGs, preserving the original aspect ratio. The API
+validates both images and stores them in the configured client-icons directory;
+`client.logo` holds the 512-pixel filename. The sidebar loads the 64-pixel
+companion, while existing PDF generation uses `client.logo`. Existing logo
+files are retained. The API process needs write access to this directory,
+and shared or replicated deployments must make the files available to every
+instance that serves branding or PDFs. If the configured logo file is missing,
+the sidebar shows its default icon and the API logs a warning; restore the file
+or upload a new logo in Company Details. The settings page shows the current
+saved logo when it is available.
+
+The form updates `session_time_in_minute`, but the existing application settings
+service loads its value from client ID `1001` into memory. Changes for other
+clients may therefore not affect the effective timeout, and changes do not
+necessarily update existing sessions or a running process immediately.
+Actual database column types and constraints, and end-to-end PostgreSQL/PDF
+behavior, still require verification against the target deployment.
+
 ## Other integrations and external dependencies
 
 | Integration | Code/package evidence | Status boundary |

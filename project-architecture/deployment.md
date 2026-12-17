@@ -84,6 +84,16 @@ The reusable workflow:
 5. Validates and reloads Nginx, switches the frontend release symlink, and
    checks `/api/status` and the frontend for the target hostname.
 
+The demo reusable workflow accepts optional `database_script` and
+`database_verify_script` inputs as well as `database_postdeploy_script`. DEV,
+QA, UAT and demo production wrappers
+expose these inputs for manual runs. The workflow backs up the selected demo
+database when either change script is supplied, optionally applies
+`database_script` before deployment, then optionally applies
+`database_postdeploy_script` after the API restart. It runs the verification
+SQL after both changes, restores the database on failure and removes the backup
+on success.
+
 Client and demo API instances use systemd units named
 `livegen-<client-code>-<port>.service` (for example,
 `livegen-dnya-7301.service` or `livegen-dev-7261.service`). Deployments check
@@ -122,6 +132,49 @@ environment file, storage path, and starting port. It publishes the API with
 the embedded frontend build skipped; separately builds Angular, creates two
 API service instances, checks the environment file's database name, validates
 Nginx ownership/configuration, reloads it and performs health checks.
+
+Client production wrappers accept optional `database_script`,
+`database_postdeploy_script` and `database_verify_script` workflow inputs.
+Each value is a repository-relative SQL path under `DBScripts`. The change and
+verification scripts must be supplied together. For a post-deployment-only
+change, leave `database_script` empty, and supply both
+`database_postdeploy_script` and `database_verify_script`. The workflow:
+
+1. Validates the client database connection and SQL paths.
+2. Creates a custom-format backup of the dedicated client database.
+3. Optionally runs `database_script` in a transaction before deploying the API.
+4. Deploys and restarts the client API instances.
+5. Optionally runs `database_postdeploy_script` in a transaction, restarts the
+   API instances again, and checks their health.
+6. Runs `database_verify_script` after all requested changes.
+7. Restores the database and restarts the API if deployment fails; removes the
+   backup after successful deployment.
+
+For the LiveGenAI settings update, set the manual run inputs to:
+
+```text
+database_script: (leave empty unless another pre-deployment SQL change is needed)
+database_postdeploy_script: DBScripts/postdeployment_update_livegen_ai_settings.sql
+database_verify_script: DBScripts/verify_postdeployment_livegen_ai_settings.sql
+```
+
+An optional `database_postdeploy_script` can also run a transactional SQL
+update after the API instances restart. The helper restarts and health-checks
+those instances again after the update, then runs `database_verify_script`.
+For example, the LiveGenAI settings update can use
+`DBScripts/postdeployment_update_livegen_ai_settings.sql` together with
+`DBScripts/verify_postdeployment_livegen_ai_settings.sql`. That script changes
+the selected database's active `client_id = 1001` row to the loopback Ollama
+URL and documented Qwen model while preserving the other JSON settings. Its
+verification also checks the four-character `client_code` for a client
+deployment; demo environment aliases (`dev`, `qa`, `uat`, `prod`) are scoped by
+their dedicated database instead.
+
+Both change SQL files must contain `BEGIN` and `COMMIT`. The SQL can use psql
+variables `:'client_id'` and `:'db_name'`, which are populated from the selected
+client deployment. The verification SQL should fail when the required schema or
+data is not present. If no database script is supplied, existing deployments
+continue without a database change.
 
 Environment-specific values and secrets are workflow inputs/secrets and
 host-side environment files; this guide intentionally does not copy secret

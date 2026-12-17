@@ -1,4 +1,5 @@
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { CompanySettingsService } from '../../services/company-settings.service';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -99,9 +100,9 @@ import { MatIconModule } from '@angular/material/icon';
           <section>
             <h3 class="text-base font-semibold text-gray-800 mb-2">10. Contact Us</h3>
             <p>If you have questions about this Privacy Policy, please contact us at:</p>
-            <p class="mt-1"><strong>Email:</strong>  support&#64;livegentechnologies.com </p>
-            <p><strong>Phone:</strong> +91 99752 63368</p>
-            <p><strong>Address:</strong> 104, Aryanandi Nagar, Vasant Vihar Street, Puna Naka, Solapur, India</p>
+            <p *ngIf="supportMail" class="mt-1">            <strong>Email:</strong> {{ supportMail }}</p>
+                        <p *ngIf="supportContact"><strong>Phone:</strong> {{ supportContact }}</p>
+                        <p *ngIf="officeAddress"><strong>Address:</strong> {{ officeAddress }}</p>
           </section>
         </div>
 
@@ -117,6 +118,10 @@ import { MatIconModule } from '@angular/material/icon';
 })
 export class PrivacyPolicyComponent {
   @Output() close = new EventEmitter<void>();
+  private readonly company = inject(CompanySettingsService);
+  get supportMail(): string { return this.company.currentBranding?.supportMail?.trim() || ''; }
+  get supportContact(): string { return this.company.currentBranding?.supportContact?.trim() || ''; }
+  get officeAddress(): string { return this.company.currentBranding?.officeAddress?.trim() || ''; }
 
   onBackdropClick(event: MouseEvent) {
     this.close.emit();

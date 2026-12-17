@@ -1,0 +1,30 @@
+@baseUrl = https://localhost:44383
+@token = replace-with-owner-token
+
+### Public branding for the request host (requires a tenant-domain mapping)
+GET {{baseUrl}}/api/company-settings/public-branding
+
+### Get company settings (owner only)
+GET {{baseUrl}}/api/company-settings
+Authorization: Bearer {{token}}
+
+### Get branding (authenticated company users)
+GET {{baseUrl}}/api/company-settings/branding
+Authorization: Bearer {{token}}
+
+### Update details without replacing the existing logo
+PUT {{baseUrl}}/api/company-settings
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "firstName": "Example",
+  "lastName": "Owner",
+  "mobile": "",
+  "organizationName": "Example Company",
+  "officeAddress": "",
+  "officeContact": "",
+  "supportMail": "",
+  "supportContact": "",
+  "sessionTimeInMinute": 30
+}

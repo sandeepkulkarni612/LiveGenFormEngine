@@ -27,6 +27,18 @@ on:
       start_port:
         required: true
         type: string
+      database_script:
+        required: false
+        type: string
+        default: ""
+      database_verify_script:
+        required: false
+        type: string
+        default: ""
+      database_postdeploy_script:
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -55,6 +67,9 @@ jobs:
       STORAGE_PATH: ${{ inputs.storage_path }}
       START_PORT: ${{ inputs.start_port }}
       INSTANCE_COUNT: "2"
+      DATABASE_SCRIPT: ${{ inputs.database_script }}
+      DATABASE_VERIFY_SCRIPT: ${{ inputs.database_verify_script }}
+      DATABASE_POSTDEPLOY_SCRIPT: ${{ inputs.database_postdeploy_script }}
 
     steps:
       - name: Checkout Source
@@ -112,6 +127,36 @@ jobs:
               fi
             done
           done
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Validate Database Deployment Inputs
+        run: |
+          if { [ -n "$DATABASE_SCRIPT" ] || [ -n "$DATABASE_POSTDEPLOY_SCRIPT" ]; } &&
+             [ -z "$DATABASE_VERIFY_SCRIPT" ]; then
+            echo "database_verify_script is required when a database change is supplied."
+            exit 1
+          fi
+          if [ -z "$DATABASE_SCRIPT" ] && [ -z "$DATABASE_POSTDEPLOY_SCRIPT" ] &&
+             [ -n "$DATABASE_VERIFY_SCRIPT" ]; then
+            echo "A database change script is required when database_verify_script is supplied."
+            exit 1
+          fi
+
+      - name: Pre-deployment Database Change
+        if: ${{ inputs.database_script != '' || inputs.database_postdeploy_script != '' }}
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+            pre "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+            "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -243,6 +288,40 @@ jobs:
               exit 1
             fi
           done
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Post-deployment Database Update
+        if: ${{ inputs.database_postdeploy_script != '' }}
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+            post "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+            "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Post-deployment Database Verification
+        if: ${{ inputs.database_verify_script != '' }}
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+            verify "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+            "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -563,6 +642,19 @@ jobs:
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
+      - name: Restore Client Database on Failure
+        if: ${{ (failure() || cancelled()) && (inputs.database_script != '' || inputs.database_postdeploy_script != '') }}
+        run: |
+          state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+            restore "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+            "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
       - name: Remove Client Nginx Backup
         run: |
           state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
@@ -588,6 +680,19 @@ jobs:
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
             cleanup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Remove Client Database Backup
+        if: ${{ inputs.database_script != '' || inputs.database_postdeploy_script != '' }}
+        run: |
+          state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+            cleanup "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+            "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 

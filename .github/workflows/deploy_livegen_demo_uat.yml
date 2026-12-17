@@ -5,6 +5,19 @@ on:
     branches:
       - UAT
   workflow_dispatch:
+    inputs:
+      database_script:
+        description: SQL file under DBScripts for this database change
+        required: false
+        type: string
+      database_verify_script:
+        description: SQL verification file under DBScripts
+        required: false
+        type: string
+      database_postdeploy_script:
+        description: SQL file under DBScripts to update database after API restart
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -21,4 +34,7 @@ jobs:
       storage_path: /mnt/CloudStorage/DB_Files/uat
       environment_name: LIVEGEN_DEMO_UAT
       start_port: "7281"
+      database_script: ${{ inputs.database_script }}
+      database_verify_script: ${{ inputs.database_verify_script }}
+      database_postdeploy_script: ${{ inputs.database_postdeploy_script }}
     secrets: inherit

@@ -10,6 +10,7 @@ import { UserProfileStateService } from '../../services/UserProfileState.service
 import { finalize } from 'rxjs/operators';
 import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { CompanyBranding, CompanySettingsService } from '../../services/company-settings.service';
 
 
 @Component({
@@ -32,12 +33,14 @@ import { MatIconModule } from '@angular/material/icon';
     <div class="mb-10">
       <div class="inline-flex items-center gap-4 bg-white/10 border border-white/10 rounded-2xl px-6 py-4 backdrop-blur-sm">
         <div class="w-14 h-14 rounded-xl from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg">
-          <span class="text-white font-bold text-xl">LG</span>
+          <img *ngIf="branding?.logoDataUrl; else defaultDesktopLogo" [src]="branding!.logoDataUrl" alt="Company logo" class="w-full h-full object-contain">
+          <ng-template #defaultDesktopLogo><span class="text-white font-bold text-xl">LG</span></ng-template>
         </div>
 
         <div class="flex flex-col w-96 items-center justify-center">
             <h1 class="text-4xl font-bold tracking-tight mb-2">
-        <span class="text-cyan-400">LiveGen &nbsp;</span> <span class="text-amber-300">Form Engine</span>
+        <ng-container *ngIf="branding?.organizationName; else defaultDesktopName">{{ branding!.organizationName }}</ng-container>
+        <ng-template #defaultDesktopName><span class="text-cyan-400">LiveGen &nbsp;</span> <span class="text-amber-300">Form Engine</span></ng-template>
       </h1>
           <p class="text-slate-400 text-sm">
             Enterprise Form Management Platform
@@ -185,8 +188,8 @@ import { MatIconModule } from '@angular/material/icon';
     <!-- Footer -->
     <div class="mt-10 pt-6 border-t border-white/10">
       <p class="text-xs text-slate-500">
-        &copy; 2026 <strong> LiveGen </strong> All Rights Reserved
-          Developed by <strong>Sandeep Kulkarni</strong> | <strong> https://livegentechnologies.com</strong>
+        &copy; {{ currentYear }} <strong> {{ branding?.organizationName || 'LiveGen' }} </strong> All Rights Reserved
+          | <strong> {{ websiteDomain }}</strong>
       </p>
     </div>
 
@@ -199,9 +202,9 @@ import { MatIconModule } from '@angular/material/icon';
     <!-- Mobile Brand Header -->
     <div class="lg:hidden text-center mb-8">
       <div class="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-3 shadow-lg overflow-hidden border border-slate-200">
-        <img src="logo.jpg" alt="LiveGen Form Engine Logo" class="w-full h-full object-cover">
+        <img [src]="branding?.logoDataUrl || 'logo.jpg'" alt="Company logo" class="w-full h-full object-contain">
       </div>
-      <h1 class="text-2xl font-bold text-slate-800">LiveGen Form Engine</h1>
+      <h1 class="text-2xl font-bold text-slate-800">{{ branding?.organizationName || 'LiveGen Form Engine' }}</h1>
     </div>
 
     <div class="w-full max-w-md">
@@ -381,12 +384,12 @@ import { MatIconModule } from '@angular/material/icon';
           <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
           </svg>
-          <a href="mailto:support@livegentechnologies.com" class="text-cyan-600 hover:text-cyan-700 hover:underline text-sm transition-colors">
-            support&#64;livegentechnologies.com
+          <a *ngIf="supportMail" [href]="'mailto:' + supportMail" class="text-cyan-600 hover:text-cyan-700 hover:underline text-sm transition-colors">
+            {{ supportMail }}
           </a>
         </div>
-        <p class="text-center text-xs text-slate-400 mt-2"> &copy; 2026 <strong> LiveGen </strong> All Rights Reserved
-          Developed by <strong>Sandeep Kulkarni</strong> | <strong> https://livegentechnologies.com</strong>
+        <p class="text-center text-xs text-slate-400 mt-2"> &copy; {{ currentYear }} <strong> {{ branding?.organizationName || 'LiveGen' }} </strong> All Rights Reserved
+          | <strong> {{ websiteDomain }}</strong>
       </div>
 
     </div>
@@ -397,6 +400,10 @@ import { MatIconModule } from '@angular/material/icon';
   styles: []
 })
 export class LoginComponent implements OnInit {
+  branding: CompanyBranding | null = null;
+  get supportMail(): string { return this.branding?.supportMail?.trim() || ''; }
+  readonly currentYear = new Date().getFullYear();
+  readonly websiteDomain = `https://${window.location.hostname}`;
   loginForm: FormGroup;
   isOTPLogin: boolean = false;
   showPassword: boolean = false;
@@ -415,7 +422,8 @@ export class LoginComponent implements OnInit {
     private envService: EnvService,
     private toastrNotificationService: ToastrNotificationService,
     private profileState: UserProfileStateService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private company: CompanySettingsService
   ) {
     this.loginForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
@@ -425,6 +433,10 @@ export class LoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.company.getPublicBranding().subscribe({
+      next: branding => { this.branding = branding; this.cdr.markForCheck(); },
+      error: error => console.error('Unable to load public company branding:', error)
+    });
     this.returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/dashboard';
     this.loadPublicStats();
 
