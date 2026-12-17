@@ -41,7 +41,23 @@ connection_string() {
     echo "The client environment file does not define ConnectionStrings__DefaultConnection." >&2
     exit 1
   fi
-  if ! /usr/bin/grep -Eq "Database=${db_name}(;|$)" <<< "$connection"; then
+  connection=$(printf '%s\n' "$connection" |
+    /usr/bin/sed -E \
+      -e 's/(^|;)[[:space:]]*[Hh][Oo][Ss][Tt][[:space:]]*=/\1host=/g' \
+      -e 's/(^|;)[[:space:]]*[Pp][Oo][Rr][Tt][[:space:]]*=/\1port=/g' \
+      -e 's/(^|;)[[:space:]]*([Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee]|[Ii][Nn][Ii][Tt][Ii][Aa][Ll][[:space:]]+[Cc][Aa][Tt][Aa][Ll][Oo][Gg])[[:space:]]*=/\1dbname=/g' \
+      -e 's/(^|;)[[:space:]]*([Uu][Ss][Ee][Rr][Nn][Aa][Mm][Ee]|[Uu][Ss][Ee][Rr][[:space:]]*[Ii][Dd])[[:space:]]*=/\1user=/g' \
+      -e 's/(^|;)[[:space:]]*([Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Pp][Ww][Dd])[[:space:]]*=/\1password=/g' \
+      -e 's/(^|;)[[:space:]]*[Ss][Ss][Ll][[:space:]]+[Mm][Oo][Dd][Ee][[:space:]]*=/\1sslmode=/g' \
+      -e 's/sslmode=[Dd][Ii][Ss][Aa][Bb][Ll][Ee]/sslmode=disable/g' \
+      -e 's/sslmode=[Aa][Ll][Ll][Oo][Ww]/sslmode=allow/g' \
+      -e 's/sslmode=[Pp][Rr][Ee][Ff][Ee][Rr]/sslmode=prefer/g' \
+      -e 's/sslmode=[Rr][Ee][Qq][Uu][Ii][Rr][Ee]/sslmode=require/g' \
+      -e 's/sslmode=[Vv][Ee][Rr][Ii][Ff][Yy][[:space:]_-]*[Cc][Aa]/sslmode=verify-ca/g' \
+      -e 's/sslmode=[Vv][Ee][Rr][Ii][Ff][Yy][[:space:]_-]*[Ff][Uu][Ll][Ll]/sslmode=verify-full/g' \
+      -e 's/(^|;)[[:space:]]*[Tt][Ii][Mm][Ee][Oo][Uu][Tt][[:space:]]*=/\1connect_timeout=/g' \
+      -e 's/(^|;)[[:space:]]*[Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn][[:space:]]+[Nn][Aa][Mm][Ee][[:space:]]*=/\1application_name=/g')
+  if ! /usr/bin/grep -Eq "(^|;)dbname=${db_name}(;|$)" <<< "$connection"; then
     echo "The client database connection does not point to $db_name." >&2
     exit 1
   fi

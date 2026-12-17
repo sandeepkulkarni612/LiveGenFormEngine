@@ -176,6 +176,8 @@ variables `:'client_code'` and `:'db_name'`. The deployment helper derives
 produces `DNYA`) and takes `db_name` from the selected workflow. The SQL still
 targets the active row with `client_id = 1001` inside that dedicated database;
 the environment-specific `client_code` is the value being assigned and verified.
+For backups and SQL execution, the helper converts common Npgsql connection
+option names and SSL modes to PostgreSQL libpq names and values.
 The verification SQL should fail when the required schema or data is not present.
 If no database script is supplied, existing deployments
 continue without a database change.

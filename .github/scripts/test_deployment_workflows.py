@@ -178,7 +178,8 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
             env_file.write_text(
                 "ConnectionStrings__DefaultConnection="
                 "Host=127.0.0.1;Port=5432;Database=livegen_dnya_prod;"
-                "Username=postgres;Password=test\n"
+                "Username=postgres;Password=test;SSL Mode=Prefer;"
+                "Timeout=15;Application Name=LiveGen\n"
             )
             change_script = scripts / "change.sql"
             change_script.write_text("BEGIN;\nSELECT 1;\nCOMMIT;\n")
@@ -258,6 +259,12 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
 
             commands = log.read_text()
             self.assertIn("pg_dump", commands)
+            self.assertIn(
+                "--dbname=host=127.0.0.1;port=5432;dbname=livegen_dnya_prod;"
+                "user=postgres;password=test;sslmode=prefer;connect_timeout=15;"
+                "application_name=LiveGen",
+                commands,
+            )
             self.assertIn("psql", commands)
             self.assertIn("--set=client_code=SAND", commands)
             self.assertNotIn("--set=client_id=", commands)
