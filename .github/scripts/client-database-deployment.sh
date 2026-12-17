@@ -56,7 +56,10 @@ connection_string() {
       -e 's/sslmode=[Vv][Ee][Rr][Ii][Ff][Yy][[:space:]_-]*[Cc][Aa]/sslmode=verify-ca/g' \
       -e 's/sslmode=[Vv][Ee][Rr][Ii][Ff][Yy][[:space:]_-]*[Ff][Uu][Ll][Ll]/sslmode=verify-full/g' \
       -e 's/(^|;)[[:space:]]*[Tt][Ii][Mm][Ee][Oo][Uu][Tt][[:space:]]*=/\1connect_timeout=/g' \
-      -e 's/(^|;)[[:space:]]*[Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn][[:space:]]+[Nn][Aa][Mm][Ee][[:space:]]*=/\1application_name=/g')
+      -e 's/(^|;)[[:space:]]*[Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn][[:space:]]+[Nn][Aa][Mm][Ee][[:space:]]*=/\1application_name=/g' \
+      -e ':remove_npgsql_options' \
+      -e 's/(^|;)[[:space:]]*(Pooling|Min[[:space:]]+Pool[[:space:]]+Size|Max[[:space:]]+Pool[[:space:]]+Size|Minimum[[:space:]]+Pool[[:space:]]+Size|Maximum[[:space:]]+Pool[[:space:]]+Size|Connection[[:space:]]+Lifetime|Connection[[:space:]]+Idle[[:space:]]+Lifetime|Connection[[:space:]]+Pruning[[:space:]]+Interval|No[[:space:]]+Reset[[:space:]]+On[[:space:]]+Close|Command[[:space:]]+Timeout|Cancellation[[:space:]]+Timeout|Internal[[:space:]]+Command[[:space:]]+Timeout|Include[[:space:]]+Error[[:space:]]+Detail|Persist[[:space:]]+Security[[:space:]]+Info|Multiplexing|Enlist|Keepalive|TCP[[:space:]]+Keepalive|Read[[:space:]]+Buffer[[:space:]]+Size|Write[[:space:]]+Buffer[[:space:]]+Size|Socket[[:space:]]+Receive[[:space:]]+Buffer[[:space:]]+Size|Socket[[:space:]]+Send[[:space:]]+Buffer[[:space:]]+Size)[[:space:]]*=[^;]*([;]|$)/\1/Ig' \
+      -e 't remove_npgsql_options')
   if ! /usr/bin/grep -Eq "(^|;)dbname=${db_name}(;|$)" <<< "$connection"; then
     echo "The client database connection does not point to $db_name." >&2
     exit 1

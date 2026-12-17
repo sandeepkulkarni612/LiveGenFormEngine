@@ -179,7 +179,8 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
                 "ConnectionStrings__DefaultConnection="
                 "Host=127.0.0.1;Port=5432;Database=livegen_dnya_prod;"
                 "Username=postgres;Password=test;SSL Mode=Prefer;"
-                "Timeout=15;Application Name=LiveGen\n"
+                "Timeout=15;Application Name=LiveGen;Pooling=True;"
+                "No Reset On Close=True;Command Timeout=30\n"
             )
             change_script = scripts / "change.sql"
             change_script.write_text("BEGIN;\nSELECT 1;\nCOMMIT;\n")
@@ -196,9 +197,18 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
             (bin_dir / "pg_dump").write_text(
                 "#!/usr/bin/env bash\n"
                 "printf 'pg_dump %s\\n' \"$*\" >> \"$TEST_LOG\"\n"
+                "connection=\"\"\n"
                 "for arg in \"$@\"; do\n"
-                "  case \"$arg\" in --file=*) printf 'backup' > \"${arg#--file=}\" ;; esac\n"
+                "  case \"$arg\" in\n"
+                "    --dbname=*) connection=${arg#--dbname=} ;;\n"
+                "    --file=*) printf 'backup' > \"${arg#--file=}\" ;;\n"
+                "  esac\n"
                 "done\n"
+                "case \"$connection\" in\n"
+                "  *Pooling=*|*'No Reset On Close='*|*'Command Timeout='*)\n"
+                "    printf 'Npgsql-only connection options were not filtered.\\n' >&2\n"
+                "    exit 1 ;;\n"
+                "esac\n"
             )
             (bin_dir / "pg_restore").write_text(
                 "#!/usr/bin/env bash\n"
