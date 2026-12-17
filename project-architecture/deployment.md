@@ -179,8 +179,9 @@ the environment-specific `client_code` is the value being assigned and verified.
 For backups and SQL execution, the helper converts common Npgsql connection
 option names and SSL modes to PostgreSQL libpq names and values, and removes
 Npgsql-only options such as pooling and command timeouts before invoking
-`pg_dump` or `psql`. It repeats that filtering so consecutive unsupported
-options are all removed.
+`pg_dump` or `psql`; this includes connection pooling, command timeouts, and
+automatic-preparation settings. It repeats that filtering so consecutive
+unsupported options are all removed.
 The verification SQL should fail when the required schema or data is not present.
 If no database script is supplied, existing deployments
 continue without a database change.
