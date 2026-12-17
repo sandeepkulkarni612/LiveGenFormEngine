@@ -1,17 +1,17 @@
 -- Post-deployment: update Ollama settings for the selected client database.
 -- psql variables supplied by client-database-deployment.sh:
---   :'client_id' - workflow client ID, for example dnya
+--   :'client_code' - uppercase basename of the environment file, for example dnya.env -> DNYA
 --   :'db_name'   - dedicated database name from the client environment file
 
 BEGIN;
 
-SELECT set_config('livegen.client_id', :'client_id', false);
+SELECT set_config('livegen.client_code', :'client_code', false);
 SELECT set_config('livegen.db_name', :'db_name', false);
 
 DO $$
 DECLARE
     target_db text := current_setting('livegen.db_name');
-    selected_client text := trim(current_setting('livegen.client_id'));
+    selected_client_code text := trim(current_setting('livegen.client_code'));
     current_settings jsonb;
     affected_rows integer;
 BEGIN
@@ -19,8 +19,8 @@ BEGIN
         RAISE EXCEPTION 'Database mismatch: expected %, connected to %.', target_db, current_database();
     END IF;
 
-    IF selected_client = '' THEN
-        RAISE EXCEPTION 'A client must be selected for this database update.';
+    IF selected_client_code = '' THEN
+        RAISE EXCEPTION 'A client code must be selected for this database update.';
     END IF;
 
     SELECT livegen_ai_settings
@@ -57,7 +57,7 @@ BEGIN
                     true
                 ),
                 '{Model}',
-                to_jsonb('qwen3-coder:30b'::text),
+                to_jsonb('qwen3:8b'::text),
                 true
             ),
         updated_date = CURRENT_TIMESTAMP

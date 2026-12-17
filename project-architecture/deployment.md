@@ -171,9 +171,13 @@ deployment; demo environment aliases (`dev`, `qa`, `uat`, `prod`) are scoped by
 their dedicated database instead.
 
 Both change SQL files must contain `BEGIN` and `COMMIT`. The SQL can use psql
-variables `:'client_id'` and `:'db_name'`, which are populated from the selected
-client deployment. The verification SQL should fail when the required schema or
-data is not present. If no database script is supplied, existing deployments
+variables `:'client_code'` and `:'db_name'`. The deployment helper derives
+`client_code` from the selected environment filename (for example, `dnya.env`
+produces `DNYA`) and takes `db_name` from the selected workflow. The SQL still
+targets the active row with `client_id = 1001` inside that dedicated database;
+the environment-specific `client_code` is the value being assigned and verified.
+The verification SQL should fail when the required schema or data is not present.
+If no database script is supplied, existing deployments
 continue without a database change.
 
 Environment-specific values and secrets are workflow inputs/secrets and

@@ -15,6 +15,18 @@ start_port=${10}
 instance_count=${11}
 postdeploy_script=${12:-}
 
+env_file_name=${env_file##*/}
+if [[ "$env_file_name" != *.env ]]; then
+  echo "The client environment file must have a .env filename to derive client_code." >&2
+  exit 1
+fi
+client_code=${env_file_name%.env}
+if [[ ! "$client_code" =~ ^[[:alnum:]]{1,4}$ ]]; then
+  echo "The environment filename must start with a 1-4 character alphanumeric client code." >&2
+  exit 1
+fi
+client_code=${client_code^^}
+
 connection_string() {
   local connection
   connection=$(/usr/bin/awk -F= '
@@ -98,7 +110,7 @@ predeploy() {
 
   if [ -n "$database_script" ]; then
     psql --set=ON_ERROR_STOP=1 \
-      --set=client_id="$client_id" \
+      --set=client_code="$client_code" \
       --set=db_name="$db_name" \
       --dbname="$connection" \
       --file="$sql_file"
@@ -119,7 +131,7 @@ postdeploy() {
   sql_file=$(resolve_sql_file "$postdeploy_script")
   validate_transaction "$sql_file"
   psql --set=ON_ERROR_STOP=1 \
-    --set=client_id="$client_id" \
+    --set=client_code="$client_code" \
     --set=db_name="$db_name" \
     --dbname="$connection" \
     --file="$sql_file"
@@ -156,7 +168,7 @@ verify() {
   connection=$(connection_string)
   sql_file=$(resolve_sql_file "$verify_script")
   psql --set=ON_ERROR_STOP=1 \
-    --set=client_id="$client_id" \
+    --set=client_code="$client_code" \
     --set=db_name="$db_name" \
     --dbname="$connection" \
     --file="$sql_file"

@@ -172,7 +172,9 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
             scripts.mkdir(parents=True)
             bin_dir.mkdir()
 
-            env_file = root / "dnya.env"
+            # The environment filename supplies client_code, independently of
+            # the deployment ID used for service names.
+            env_file = root / "sand.env"
             env_file.write_text(
                 "ConnectionStrings__DefaultConnection="
                 "Host=127.0.0.1;Port=5432;Database=livegen_dnya_prod;"
@@ -257,6 +259,8 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
             commands = log.read_text()
             self.assertIn("pg_dump", commands)
             self.assertIn("psql", commands)
+            self.assertIn("--set=client_code=SAND", commands)
+            self.assertNotIn("--set=client_id=", commands)
             self.assertIn("pg_restore", commands)
             self.assertIn("systemctl restart livegen-dnya-7301.service", commands)
             self.assertIn("systemctl restart livegen-dnya-7302.service", commands)
@@ -273,7 +277,7 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
 
         self.assertIn("BEGIN;", change)
         self.assertIn("COMMIT;", change)
-        self.assertIn("set_config('livegen.client_id', :'client_id'", change)
+        self.assertIn("set_config('livegen.client_code', :'client_code'", change)
         self.assertIn("set_config('livegen.db_name', :'db_name'", change)
         self.assertIn("current_database() <> target_db", change)
         self.assertIn("length(target_code) <> 4", change)
@@ -282,6 +286,7 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
         self.assertIn("GET DIAGNOSTICS affected_rows = ROW_COUNT", change)
 
         self.assertIn("current_database() <> target_db", verify)
+        self.assertIn("set_config('livegen.client_code', :'client_code'", verify)
         self.assertIn("length(target_code) <> 4", verify)
         self.assertIn("WHERE client_id = 1001", verify)
         self.assertIn("AND client_code = target_code", verify)
@@ -296,21 +301,24 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
 
         self.assertIn("BEGIN;", change)
         self.assertIn("COMMIT;", change)
+        self.assertIn("set_config('livegen.client_code', :'client_code'", change)
         self.assertIn("current_database() <> target_db", change)
         self.assertIn("WHERE client_id = 1001", change)
         self.assertIn("set_config('livegen.db_name', :'db_name'", change)
         self.assertIn("'http://127.0.0.1:11434/v1'", change)
-        self.assertIn("'qwen3-coder:30b'", change)
+        self.assertIn("'qwen3:8b'", change)
         self.assertIn("jsonb_set(", change)
         self.assertIn("Temperature", change)
         self.assertIn("MaxTokens", change)
         self.assertIn("!~ '^[0-9]+$'", change)
         self.assertIn("GET DIAGNOSTICS affected_rows = ROW_COUNT", change)
         self.assertIn("current_database() <> target_db", verify)
+        self.assertIn("set_config('livegen.client_code', :'client_code'", verify)
         self.assertIn("WHERE client_id = 1001", verify)
         self.assertIn("set_config('livegen.db_name', :'db_name'", verify)
         self.assertIn("AND livegen_ai_settings->>'BaseUrl'", verify)
         self.assertIn("AND livegen_ai_settings->>'Model'", verify)
+        self.assertIn("'qwen3:8b'", verify)
         self.assertIn("client_code = expected_client_code", verify)
         self.assertIn("('dev', 'qa', 'uat', 'prod')", verify)
 

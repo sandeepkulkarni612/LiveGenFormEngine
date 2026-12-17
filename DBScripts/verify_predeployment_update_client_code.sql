@@ -1,12 +1,12 @@
 -- Post-deployment verification for predeployment_update_client_code.sql.
 
-SELECT set_config('livegen.client_id', :'client_id', false);
+SELECT set_config('livegen.client_code', :'client_code', false);
 SELECT set_config('livegen.db_name', :'db_name', false);
 
 DO $$
 DECLARE
     target_db text := current_setting('livegen.db_name');
-    target_code text := upper(trim(current_setting('livegen.client_id')));
+    target_code text := upper(trim(current_setting('livegen.client_code')));
     active_rows integer;
 BEGIN
     IF current_database() <> target_db THEN

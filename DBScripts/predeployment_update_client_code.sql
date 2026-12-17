@@ -1,17 +1,17 @@
 -- Pre-deployment: update the active client code for the selected environment.
 -- psql variables supplied by client-database-deployment.sh:
---   :'client_id' - workflow client ID, for example dnya
+--   :'client_code' - uppercase basename of the environment file, for example dnya.env -> DNYA
 --   :'db_name'   - dedicated database name from the client environment file
 
 BEGIN;
 
-SELECT set_config('livegen.client_id', :'client_id', false);
+SELECT set_config('livegen.client_code', :'client_code', false);
 SELECT set_config('livegen.db_name', :'db_name', false);
 
 DO $$
 DECLARE
     target_db text := current_setting('livegen.db_name');
-    target_code text := upper(trim(current_setting('livegen.client_id')));
+    target_code text := upper(trim(current_setting('livegen.client_code')));
     affected_rows integer;
 BEGIN
     IF current_database() <> target_db THEN
