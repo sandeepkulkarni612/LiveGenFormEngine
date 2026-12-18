@@ -246,7 +246,7 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
         self.assertIn("Remove Client Database Backup", workflow)
 
     def test_client_wrappers_expose_database_script_inputs(self):
-        for client in ("dnya", "sand", "sart", "sneh", "vasu", "shri"):
+        for client in ("dnya", "sand", "sart", "sneh", "vasu", "shri", "test"):
             with self.subTest(client=client):
                 caller = (WORKFLOWS / f"deploy_livegen_{client}_prod.yml").read_text()
                 self.assertIn("database_script:", caller)
@@ -779,7 +779,8 @@ mock_systemctl() { return 0; }
 mock_true() { return 0; }
 """ + script
         for client, port in (("dnya", 7301), ("sand", 7311), ("sart", 7321),
-                             ("sneh", 7331), ("vasu", 7341), ("shri", 7351)):
+                             ("sneh", 7331), ("vasu", 7341), ("shri", 7351),
+                             ("test", 7361)):
             with self.subTest(client=client):
                 config_dir = self.root / f"{client}-configs"
                 config_dir.mkdir()
@@ -791,7 +792,7 @@ mock_true() { return 0; }
                     env=helper_env, text=True, capture_output=True,
                 )
                 self.assertEqual(created.returncode, 0, created.stderr)
-                instance_count = 10 if client == "shri" else 3 if client == "sand" else 2
+                instance_count = 10 if client == "shri" else 3 if client in ("sand", "test") else 2
                 env = dict(
                     self.env, CLIENT_ID=client, HOSTNAME=f"{client}.livegentechnologies.com",
                     DEPLOY_PATH=f"/var/www/livegen_{client}_prod", START_PORT=str(port),

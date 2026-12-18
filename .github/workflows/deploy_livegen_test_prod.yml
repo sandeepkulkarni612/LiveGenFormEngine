@@ -1,0 +1,37 @@
+name: LIVEGEN_TEST_PROD
+
+on:
+  workflow_dispatch:
+    inputs:
+      database_script:
+        description: SQL file under DBScripts for this client database change
+        required: false
+        type: string
+      database_verify_script:
+        description: SQL verification file under DBScripts
+        required: false
+        type: string
+      database_postdeploy_script:
+        description: SQL file under DBScripts to update database after API restart
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    uses: ./.github/workflows/deploy_livegen_client_reusable.yml
+    with:
+      client_id: test
+      hostname: test.livegentechnologies.com
+      deploy_path: /var/www/livegen_test_prod
+      db_name: livegen_test_prod
+      env_file: /etc/livegen/test.env
+      storage_path: /mnt/CloudStorage/DB_Files/test
+      environment_name: LIVEGEN_TEST_PROD
+      start_port: "7361"
+      database_script: ${{ inputs.database_script }}
+      database_verify_script: ${{ inputs.database_verify_script }}
+      database_postdeploy_script: ${{ inputs.database_postdeploy_script }}
+    secrets: inherit
