@@ -143,20 +143,141 @@ jobs:
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
-      - name: Validate Database Deployment Inputs
+      - name: Validate All Deployment Inputs
         run: |
-          if { [ -n "$DATABASE_SCRIPT" ] || [ -n "$DATABASE_POSTDEPLOY_SCRIPT" ]; } &&
-             [ -z "$DATABASE_VERIFY_SCRIPT" ]; then
-            echo "database_verify_script is required when a database change is supplied."
+          if ! [[ "$CLIENT_ID" =~ ^[a-z0-9]+$ ]] ||
+             ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9.-]+$ ]] ||
+             ! [[ "$DB_NAME" =~ ^[a-z][a-z0-9_]*$ ]] ||
+             ! [[ "$START_PORT" =~ ^[0-9]{4,5}$ ]] ||
+             [ "$START_PORT" -lt 1024 ] || [ "$START_PORT" -gt 65532 ] ||
+             [[ "$DEPLOY_PATH" != /* ]] || [[ "$STORAGE_PATH" != /* ]] ||
+             [[ "$ENV_FILE" != /* ]]; then
+            echo "One or more client deployment inputs are invalid."
             exit 1
           fi
-          if [ -z "$DATABASE_SCRIPT" ] && [ -z "$DATABASE_POSTDEPLOY_SCRIPT" ] &&
-             [ -n "$DATABASE_VERIFY_SCRIPT" ]; then
-            echo "A database change script is required when database_verify_script is supplied."
+          if [ -z "$CLIENT_ID" ] || [ -z "$HOSTNAME" ] || [ -z "$DB_NAME" ] ||
+             [ -z "$DEPLOY_PATH" ] || [ -z "$STORAGE_PATH" ] || [ -z "$ENV_FILE" ]; then
+            echo "Required client deployment inputs cannot be empty."
             exit 1
           fi
 
+      - name: Validate All Database SQL Paths
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+            validate "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+            "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Validate Database Connectivity
+        run: |
+          state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+            connectivity "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+            "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Validate Rollback Configuration
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          sudo_with_password /usr/bin/test -d "$DEPLOY_PATH"
+          sudo_with_password /usr/bin/test -d /etc/systemd/system
+          sudo_with_password /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/validate-nginx-client-config.sh" \
+            /etc/nginx/nginx.conf /etc/nginx/conf.d/livegen-clients
+          sudo_with_password /usr/bin/systemctl is-active --quiet nginx
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Create Client Database Backup
+        id: database_backup
+        if: ${{ inputs.database_script != '' || inputs.database_postdeploy_script != '' }}
+        run: |
+          state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+            backup "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+            "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Create Client API Backup
+        id: api_backup
+        run: |
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          services=()
+          for ((index = 0; index < 4; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            backup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Create Client Nginx Backup
+        id: nginx_backup
+        run: |
+          state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
+            backup "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$state_file"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Verify All Backups
+        id: verify_backups
+        run: |
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          api_backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          services=()
+          for ((index = 0; index < 4; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            verify-backup "$publish_path" "$DEPLOY_PATH" "$api_backup_path" /etc/systemd/system "${services[@]}"
+          nginx_state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
+            verify "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$nginx_state_file"
+          if [ -n "$DATABASE_SCRIPT" ] || [ -n "$DATABASE_POSTDEPLOY_SCRIPT" ]; then
+            db_state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+            db_backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+            sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+              verify-backup "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+              "$DATABASE_VERIFY_SCRIPT" "$db_state_file" "$db_backup_path" "$GITHUB_WORKSPACE" \
+              "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+          fi
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
       - name: Pre-deployment Database Change
+        id: pre_database_change
         if: ${{ inputs.database_script != '' || inputs.database_postdeploy_script != '' }}
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
@@ -174,6 +295,7 @@ jobs:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Deploy Client
+        id: deploy_client
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
             echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
@@ -182,16 +304,6 @@ jobs:
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
-          if ! sudo_with_password /usr/bin/test -f "$ENV_FILE"; then
-            echo "Required client environment file is missing or unreadable: $ENV_FILE"
-            exit 1
-          fi
-          if ! sudo_with_password /usr/bin/grep -Eq \
-            "^[[:space:]]*ConnectionStrings__DefaultConnection=.*Database=${DB_NAME}([;[:space:]]|$)" \
-            "$ENV_FILE"; then
-            echo "Client environment file must define ConnectionStrings__DefaultConnection for the dedicated $DB_NAME database."
-            exit 1
-          fi
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           services=()
@@ -199,9 +311,7 @@ jobs:
             port=$((START_PORT + index))
             services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
           done
-          sudo_with_password /usr/bin/mkdir -p "$DEPLOY_PATH" "$STORAGE_PATH"
-          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
-            backup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+          sudo_with_password /usr/bin/mkdir -p "$STORAGE_PATH"
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
             deploy "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
           sudo_with_password /usr/bin/chown -R www-data:www-data \
@@ -213,6 +323,7 @@ jobs:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Build Frontend In Place
+        id: build_frontend
         working-directory: ClientApplicationV3
         run: |
           set -e
@@ -223,6 +334,7 @@ jobs:
           chmod -R a+rX "$frontend_root"
 
       - name: Configure and Restart Client APIs
+        id: configure_api
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
             echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
@@ -305,6 +417,7 @@ jobs:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Post-deployment Database Update
+        id: post_database_update
         if: ${{ inputs.database_postdeploy_script != '' }}
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
@@ -338,7 +451,28 @@ jobs:
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
+      - name: Validate API Health
+        run: |
+          for ((index = 0; index < INSTANCE_COUNT; index++)); do
+            port=$((START_PORT + index))
+            service="livegen-${CLIENT_ID}-${port}.service"
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl is-active --quiet "$service"
+            /usr/bin/curl --noproxy '*' --fail --silent --show-error \
+              --connect-timeout 2 --max-time 3 "http://127.0.0.1:$port/health" |
+              /usr/bin/grep -Eq '"[Ss]tatus"[[:space:]]*:[[:space:]]*"Healthy"'
+          done
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Validate Frontend Files
+        run: |
+          frontend_root="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/browser"
+          test -s "$frontend_root/index.html"
+          grep -q '<app-root' "$frontend_root/index.html"
+          find "$frontend_root" -maxdepth 1 -type f -name '*.js' -print -quit | grep -q .
+
       - name: Validate and Reload Nginx
+        id: validate_nginx
         run: |
           set -o pipefail
           if [ -z "$SUDO_PASSWORD" ]; then
@@ -393,9 +527,8 @@ jobs:
               END { if (found != 1 || in_server) exit 2 }
             ' "$1"
           }
-          nginx_config=/etc/nginx/nginx.conf
+          nginx_config="/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf"
           candidate=''
-          backup=''
           source_file=''
           input_file=''
           upstream_file=''
@@ -412,23 +545,32 @@ jobs:
             if [ -n "$candidate" ]; then
               sudo_with_password /usr/bin/rm -f -- "$candidate"
             fi
-            if [ -n "$backup" ]; then
-              if [ "$restore_required" = true ]; then
-                echo "Previous Nginx configuration retained at $backup for manual recovery."
-              elif [ ! -f "$state_file" ]; then
-                sudo_with_password /usr/bin/rm -f -- "$backup"
-              fi
+            if [ "$restore_required" = true ]; then
+              echo "The client Nginx backup was retained for manual recovery."
             fi
           }
           trap cleanup EXIT
           candidate=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-candidate.XXXXXX")
-          backup=$(sudo_with_password /usr/bin/mktemp "${nginx_config}.livegen-backup.XXXXXX")
+          if [ ! -f "$state_file" ]; then
+            echo "The pre-deployment Nginx backup is missing."
+            exit 1
+          fi
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
+            verify "$nginx_config" "$state_file"
           source_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx.XXXXXX")
           input_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-input.XXXXXX")
-          sudo_with_password /usr/bin/cat "$nginx_config" > "$input_file"
+          if sudo_with_password /usr/bin/test -f "$nginx_config"; then
+            sudo_with_password /usr/bin/cat "$nginx_config" > "$input_file"
+          else
+            : > "$input_file"
+          fi
           inventory_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-inventory.XXXXXX")
           sudo_with_password /usr/sbin/nginx -T > "$inventory_file"
-          if /usr/bin/grep -Fq "$HOSTNAME" "$input_file"; then
+          if [ -f "$nginx_config" ]; then
+            if ! /usr/bin/grep -Fq "$HOSTNAME" "$input_file"; then
+              echo "The existing client Nginx file has no matching hostname; refusing to overwrite it."
+              exit 1
+            fi
             local_host_count=$(/usr/bin/awk -v hostname="$HOSTNAME" 'index($0, hostname) { count++ } END { print count+0 }' "$input_file")
             all_host_count=$(/usr/bin/awk -v hostname="$HOSTNAME" 'index($0, hostname) { count++ } END { print count+0 }' "$inventory_file")
             if [ "$local_host_count" -ne "$all_host_count" ]; then
@@ -452,7 +594,7 @@ jobs:
             server_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-server.XXXXXX")
             reference_config="$GITHUB_WORKSPACE/nginx.conf"
             if ! /usr/bin/awk -v upstream="livegen_${upstream_id}_api" '
-              $0 ~ "^    upstream " upstream "[[:space:]]*\\{[[:space:]]*$" {
+              $0 ~ "^    upstream " upstream "[[:space:]]*[{][[:space:]]*$" {
                 found++
                 in_upstream = 1
               }
@@ -469,33 +611,21 @@ jobs:
               echo "The repository Nginx server block for client $CLIENT_ID is missing or incorrect."
               exit 1
             fi
-            if ! /usr/bin/awk -v upstream_file="$upstream_file" -v server_file="$server_file" -v hostname="$HOSTNAME" '
-              /^http[[:space:]]*\{[[:space:]]*$/ { http_count++; in_http = 1 }
-              in_http && /^\}[[:space:]]*$/ {
-                while ((getline line < upstream_file) > 0) print line
-                close(upstream_file)
-                print "    server {"
-                print "        listen 80;"
-                print "        listen [::]:80;"
-                print "        server_name " hostname ";"
-                print "        return 301 https://$host$request_uri;"
-                print "    }"
-                while ((getline line < server_file) > 0) print line
-                close(server_file)
-                inserted++
-                in_http = 0
-              }
-              { print }
-              END { if (http_count != 1 || inserted != 1 || in_http) exit 2 }
-            ' "$input_file" > "$source_file"; then
-              echo "Could not safely add the client routes to the server Nginx configuration."
-              exit 1
-            fi
-            /usr/bin/cp -- "$source_file" "$input_file"
+            {
+              /usr/bin/cat "$upstream_file"
+              printf '%s\n' \
+                '    server {' \
+                '        listen 80;' \
+                '        listen [::]:80;' \
+                "        server_name $HOSTNAME;" \
+                '        return 301 https://$host$request_uri;' \
+                '    }'
+              /usr/bin/cat "$server_file"
+            } > "$input_file"
           fi
           if ! /usr/bin/cat "$input_file" |
             /usr/bin/awk -v upstream="livegen_${upstream_id}_api" -v start="$START_PORT" -v count="$INSTANCE_COUNT" '
-              $0 ~ "^[[:space:]]*upstream[[:space:]]+" upstream "[[:space:]]*\\{[[:space:]]*$" {
+              $0 ~ "^[[:space:]]*upstream[[:space:]]+" upstream "[[:space:]]*[{][[:space:]]*$" {
                 found++
                 if (found > 1) exit 2
                 in_upstream = 1
@@ -513,45 +643,16 @@ jobs:
             exit 1
           fi
           sudo_with_password /usr/bin/cp -- "$source_file" "$candidate"
-          sudo_with_password /usr/bin/chmod --reference="$nginx_config" "$candidate"
-          sudo_with_password /usr/bin/chown --reference="$nginx_config" "$candidate"
-          sudo_with_password /usr/sbin/nginx -t -c "$candidate"
-          sudo_with_password /usr/bin/cp -p -- "$nginx_config" "$backup"
-          printf '%s\n' "$backup" > "$state_file"
-          sudo_with_password /usr/bin/mv -f -- "$candidate" "$nginx_config"
+          if sudo_with_password /usr/bin/test -f "$nginx_config"; then
+            sudo_with_password /usr/bin/chmod --reference="$nginx_config" "$candidate"
+            sudo_with_password /usr/bin/chown --reference="$nginx_config" "$candidate"
+          else
+            sudo_with_password /usr/bin/chmod 644 "$candidate"
+            sudo_with_password /usr/bin/chown root:root "$candidate"
+          fi
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
+            activate "$nginx_config" "$state_file" "$candidate" "$HOSTNAME"
           candidate=''
-          restore_required=true
-
-          rollback_nginx() {
-            echo "Restoring the previous Nginx configuration."
-            sudo_with_password /usr/bin/cp -p -- "$backup" "$nginx_config"
-            sudo_with_password /usr/sbin/nginx -t
-            sudo_with_password /usr/bin/systemctl reload nginx
-            sudo_with_password /usr/bin/rm -f -- "$backup"
-            /usr/bin/rm -f -- "$state_file"
-            backup=''
-            restore_required=false
-          }
-          if ! sudo_with_password /usr/sbin/nginx -t ||
-             ! sudo_with_password /usr/bin/systemctl reload nginx; then
-            rollback_nginx
-            exit 1
-          fi
-          routed=false
-          for ((attempt = 0; attempt < 10; attempt++)); do
-            if [ "$(/usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
-              --connect-timeout 2 --max-time 3 --resolve "$HOSTNAME:443:127.0.0.1" \
-              "https://$HOSTNAME/api/status")" = 'App Started' ]; then
-              routed=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$routed" != true ]; then
-            echo "The client API did not respond through the updated Nginx upstream."
-            rollback_nginx
-            exit 1
-          fi
           restore_required=false
           for ((index = INSTANCE_COUNT; index < 4; index++)); do
             port=$((START_PORT + index))
@@ -565,6 +666,7 @@ jobs:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Activate Frontend
+        id: activate_frontend
         run: |
           set -o pipefail
           sudo_with_password() {
@@ -584,6 +686,8 @@ jobs:
           frontend_switched=false
           legacy_moved=false
           legacy_backup=''
+          activation_complete=false
+          frontend_state_file="$RUNNER_TEMP/livegen-client-frontend-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           cleanup() {
             if [ "$temporary_created" = true ]; then
               sudo_with_password /usr/bin/rm -f -- "$temporary_link"
@@ -602,6 +706,9 @@ jobs:
                 echo "Could not restore the previous frontend directory; retained at $legacy_backup." >&2
                 return 1
               fi
+            fi
+            if [ "$activation_complete" != true ]; then
+              /usr/bin/rm -f -- "$frontend_state_file"
             fi
           }
           trap cleanup EXIT
@@ -655,6 +762,11 @@ jobs:
             legacy_moved=true
             echo "Previous frontend directory preserved at $legacy_backup."
           fi
+          if [ -e "$frontend_state_file" ]; then
+            echo "A frontend rollback state already exists for this run."
+            exit 1
+          fi
+          printf '%s\n%s\n' "$previous_target" "$legacy_backup" > "$frontend_state_file"
           sudo_with_password /usr/bin/ln -s -- "$link_target" "$temporary_link"
           temporary_created=true
           sudo_with_password /usr/bin/mv -Tf -- "$temporary_link" "$link"
@@ -678,35 +790,136 @@ jobs:
           fi
           frontend_switched=false
           legacy_moved=false
+          activation_complete=true
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Deployment Smoke Test
+        id: deployment_smoke_test
+        run: |
+          set -o pipefail
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          frontend_root="$DEPLOY_PATH/frontend/releases/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/browser"
+          response_file="$RUNNER_TEMP/livegen-${CLIENT_ID}-smoke.html"
+          link="$DEPLOY_PATH/wwwroot"
+          if [ "$CLIENT_ID" = prod ]; then
+            link="$DEPLOY_PATH/frontend/current"
+          fi
+          frontend_state_file="$RUNNER_TEMP/livegen-client-frontend-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          restore_previous_frontend() {
+            if [ ! -f "$frontend_state_file" ]; then
+              echo "The previous frontend state is missing; cannot roll back frontend activation." >&2
+              return 1
+            fi
+            {
+              IFS= read -r previous_target || true
+              IFS= read -r legacy_backup || true
+            } < "$frontend_state_file"
+            sudo_with_password /usr/bin/rm -f -- "$link"
+            if [ -n "$legacy_backup" ]; then
+              sudo_with_password /usr/bin/mv -T -- "$legacy_backup" "$link"
+            elif [ -n "$previous_target" ]; then
+              if [ "$CLIENT_ID" = prod ]; then
+                temporary_link="$DEPLOY_PATH/frontend/.current-rollback-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+              else
+                temporary_link="$DEPLOY_PATH/.wwwroot-rollback-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+              fi
+              sudo_with_password /usr/bin/ln -s -- "$previous_target" "$temporary_link"
+              sudo_with_password /usr/bin/mv -Tf -- "$temporary_link" "$link"
+            fi
+            /usr/bin/rm -f -- "$frontend_state_file"
+          }
+          api_response=''
+          for ((attempt = 0; attempt < 10; attempt++)); do
+            if api_response=$(/usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+              --connect-timeout 2 --max-time 3 --resolve "$HOSTNAME:443:127.0.0.1" \
+              "https://$HOSTNAME/api/status") &&
+              [ "$api_response" = 'App Started' ] &&
+              /usr/bin/curl --noproxy '*' --insecure --fail --silent --show-error \
+                --connect-timeout 2 --max-time 3 --resolve "$HOSTNAME:443:127.0.0.1" \
+                "https://$HOSTNAME/index.html" > "$response_file" &&
+              /usr/bin/cmp -s "$frontend_root/index.html" "$response_file"; then
+              echo "API and frontend deployment smoke tests passed."
+              /usr/bin/rm -f -- "$frontend_state_file"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Deployment smoke test failed for the API or frontend."
+          restore_previous_frontend
+          exit 1
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Identify Deployment Failure
+        if: ${{ failure() || cancelled() }}
+        run: |
+          report_file="$RUNNER_TEMP/livegen-deployment-failure.txt"
+          {
+            printf 'Run %s attempt %s ended with status %s.\n' \
+              "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" '${{ job.status }}'
+            printf 'API backup: %s\n' '${{ steps.api_backup.outcome }}'
+            printf 'Nginx backup: %s\n' '${{ steps.nginx_backup.outcome }}'
+            printf 'Backup verification: %s\n' '${{ steps.verify_backups.outcome }}'
+            printf 'Database pre-deployment change: %s\n' '${{ steps.pre_database_change.outcome }}'
+            printf 'API deployment: %s\n' '${{ steps.deploy_client.outcome }}'
+            printf 'Frontend build: %s\n' '${{ steps.build_frontend.outcome }}'
+            printf 'API restart: %s\n' '${{ steps.configure_api.outcome }}'
+            printf 'Database post-deployment update: %s\n' '${{ steps.post_database_update.outcome }}'
+            printf 'Nginx validation: %s\n' '${{ steps.validate_nginx.outcome }}'
+            printf 'Frontend activation: %s\n' '${{ steps.activate_frontend.outcome }}'
+            printf 'Smoke test: %s\n' '${{ steps.deployment_smoke_test.outcome }}'
+          } > "$report_file"
+          cat "$report_file"
+          {
+            echo "### Deployment failure details"
+            echo '```text'
+            cat "$report_file"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preserve Deployment Logs
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-failure-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/livegen-deployment-failure.txt
+          if-no-files-found: warn
+
+      - name: Disable Client Traffic
+        id: disable_client_traffic
+        if: ${{ (failure() || cancelled()) && steps.deployment_smoke_test.outcome != 'success' && steps.verify_backups.outcome == 'success' }}
+        run: |
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          services=()
+          for ((index = 0; index < 4; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            stop "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Restore Client Nginx on Failure
-        if: ${{ failure() || cancelled() }}
+        if: ${{ (failure() || cancelled()) && steps.deployment_smoke_test.outcome != 'success' && steps.verify_backups.outcome == 'success' }}
         run: |
           state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
-          if [ ! -f "$state_file" ]; then
-            echo "No client Nginx backup was created."
-            exit 0
-          fi
-          backup=$(/usr/bin/cat "$state_file")
-          if ! [[ "$backup" =~ ^/etc/nginx/nginx[.]conf[.]livegen-backup[.][a-zA-Z0-9]{6}$ ]]; then
-            echo "Invalid client Nginx backup path."
-            exit 1
-          fi
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
-          sudo_with_password /usr/bin/cp -p -- "$backup" /etc/nginx/nginx.conf
-          sudo_with_password /usr/sbin/nginx -t
-          sudo_with_password /usr/bin/systemctl reload nginx
-          sudo_with_password /usr/bin/rm -f -- "$backup"
-          /usr/bin/rm -f -- "$state_file"
+          sudo_with_password /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
+            restore "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$state_file"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Restore Client API on Failure
-        if: ${{ failure() || cancelled() }}
+        if: ${{ (failure() || cancelled()) && steps.deployment_smoke_test.outcome != 'success' && steps.verify_backups.outcome == 'success' }}
         run: |
           backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           if [ ! -e "$backup_path" ]; then
@@ -723,41 +936,108 @@ jobs:
           done
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
-            restore "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
-          if sudo_with_password /usr/bin/test -f "$backup_path/ready"; then
-            sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
-              cleanup "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
-          fi
+            restore-paused "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Restore Client Database on Failure
-        if: ${{ (failure() || cancelled()) && (inputs.database_script != '' || inputs.database_postdeploy_script != '') }}
+        if: ${{ (failure() || cancelled()) && steps.deployment_smoke_test.outcome != 'success' && steps.verify_backups.outcome == 'success' && (inputs.database_script != '' || inputs.database_postdeploy_script != '') }}
         run: |
           state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          if ! sudo -S -p '' /usr/bin/test -f "${state_file}.changed" <<< "$SUDO_PASSWORD"; then
+            echo "No committed database change needs rollback."
+            exit 0
+          fi
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
-            restore "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+            restore-paused "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
             "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
             "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
+      - name: Verify Rollback
+        id: verify_rollback
+        if: ${{ (failure() || cancelled()) && steps.deployment_smoke_test.outcome != 'success' && steps.verify_backups.outcome == 'success' }}
+        run: |
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          services=()
+          for ((index = 0; index < 4; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            verify "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+          nginx_state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
+            verify "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$nginx_state_file"
+          sudo_with_password /usr/sbin/nginx -t
+          db_state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          if sudo_with_password /usr/bin/test -f "${db_state_file}.changed"; then
+            db_backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+            sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
+              verify-rollback "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
+              "$DATABASE_VERIFY_SCRIPT" "$db_state_file" "$db_backup_path" "$GITHUB_WORKSPACE" \
+              "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+          fi
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Restore Client Traffic
+        id: restore_client_traffic
+        if: ${{ (failure() || cancelled()) && steps.deployment_smoke_test.outcome != 'success' && steps.verify_rollback.outcome == 'success' }}
+        run: |
+          backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
+          services=()
+          for ((index = 0; index < 4; index++)); do
+            port=$((START_PORT + index))
+            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+          done
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
+            resume "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Retain All Client Backups
+        if: ${{ failure() || cancelled() }}
+        run: |
+          echo "Failure recovery performs no further cleanup; remaining deployment backups are retained."
+          echo "API backup: $RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "Nginx state: $RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
+          if [ -n "$DATABASE_SCRIPT" ] || [ -n "$DATABASE_POSTDEPLOY_SCRIPT" ]; then
+            echo "Database backup: $RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
+          fi
+
+      - name: Deployment Failure Summary
+        if: ${{ failure() || cancelled() }}
+        run: |
+          echo "Client deployment failed or was cancelled; inspect the retained failure report and workflow logs."
+          echo "API traffic restoration status: ${{ steps.restore_client_traffic.outcome }}"
+          {
+            echo "### Deployment recovery"
+            echo "- No further backup cleanup ran after the failure."
+            echo "- Client API traffic restoration: ${{ steps.restore_client_traffic.outcome }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Remove Client Nginx Backup
+        if: ${{ success() }}
         run: |
           state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
-          backup=$(/usr/bin/cat "$state_file")
-          if ! [[ "$backup" =~ ^/etc/nginx/nginx[.]conf[.]livegen-backup[.][a-zA-Z0-9]{6}$ ]]; then
-            echo "Invalid client Nginx backup path."
-            exit 1
-          fi
-          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/rm -f -- "$backup"
-          /usr/bin/rm -f -- "$state_file"
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
+            cleanup "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$state_file"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Remove Client API Backup
+        if: ${{ success() }}
         run: |
           backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
@@ -773,7 +1053,7 @@ jobs:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Remove Client Database Backup
-        if: ${{ inputs.database_script != '' || inputs.database_postdeploy_script != '' }}
+        if: ${{ success() && (inputs.database_script != '' || inputs.database_postdeploy_script != '') }}
         run: |
           state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
@@ -786,8 +1066,13 @@ jobs:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
       - name: Deployment Summary
+        if: ${{ success() }}
         run: |
           echo "Client $CLIENT_ID deployed."
           echo "URL: https://$HOSTNAME"
           echo "Database: $DB_NAME"
           echo "Instances: $INSTANCE_COUNT starting at port $START_PORT"
+
+      - name: Complete job
+        if: ${{ always() }}
+        run: echo "Deployment job finished with status: ${{ job.status }}"

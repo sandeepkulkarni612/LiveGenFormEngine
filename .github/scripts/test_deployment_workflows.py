@@ -22,6 +22,30 @@ def step_script(filename, name):
     return textwrap.dedent("\n".join(body)) + "\n"
 
 
+def step_names(filename):
+    return [
+        line.strip()[len("- name: "):]
+        for line in (WORKFLOWS / filename).read_text().splitlines()
+        if line.startswith("      - name: ")
+    ]
+
+
+def bash_path(path):
+    value = str(path)
+    if os.name == "nt":
+        drive, tail = os.path.splitdrive(value)
+        if drive:
+            return f"/{drive[0].lower()}{tail.replace(os.sep, '/')}"
+    return value.replace("\\", "/")
+
+
+def native_path(path):
+    value = str(path)
+    if os.name == "nt" and len(value) > 3 and value[0] == "/" and value[2] == "/":
+        return Path(f"{value[1].upper()}:{value[2:]}")
+    return Path(value)
+
+
 def without_sudo(script):
     return script.replace(
         """printf '%s\\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@" """.rstrip(),
@@ -100,6 +124,74 @@ mock_curl() { printf '{"Status":"Healthy"}'; }
                     self.assertIn(f"systemctl restart {named}\n", commands)
                     self.assertIn(f"systemctl disable --now livegen{current}.service\n", commands)
                     self.assertIn(f"remove /etc/systemd/system/{named}.d/livegen-environment.conf\n", commands)
+
+
+class DeploymentSequenceTests(unittest.TestCase):
+    def test_client_and_demo_workflows_follow_backup_and_activation_gates(self):
+        success_order = (
+            "Checkout Source",
+            "Setup Node.js",
+            "Validate Build Tools",
+            "Install Frontend Dependencies",
+            "Publish API",
+            "Verify Publish Output",
+            "Check Client Service Ownership",
+            "Validate All Deployment Inputs",
+            "Validate All Database SQL Paths",
+            "Validate Database Connectivity",
+            "Validate Rollback Configuration",
+            "Create Client Database Backup",
+            "Create Client API Backup",
+            "Create Client Nginx Backup",
+            "Verify All Backups",
+            "Pre-deployment Database Change",
+            "Deploy Client",
+            "Build Frontend In Place",
+            "Configure and Restart Client APIs",
+            "Post-deployment Database Update",
+            "Post-deployment Database Verification",
+            "Validate API Health",
+            "Validate Frontend Files",
+            "Validate and Reload Nginx",
+            "Activate Frontend",
+            "Deployment Smoke Test",
+            "Remove Client Nginx Backup",
+            "Remove Client API Backup",
+            "Remove Client Database Backup",
+            "Deployment Summary",
+            "Complete job",
+        )
+        failure_order = (
+            "Identify Deployment Failure",
+            "Preserve Deployment Logs",
+            "Disable Client Traffic",
+            "Restore Client Nginx on Failure",
+            "Restore Client API on Failure",
+            "Restore Client Database on Failure",
+            "Verify Rollback",
+            "Restore Client Traffic",
+            "Retain All Client Backups",
+            "Deployment Failure Summary",
+        )
+        for filename in (
+            "deploy_livegen_client_reusable.yml",
+            "deploy_livegen_demo_reusable.yml",
+        ):
+            with self.subTest(workflow=filename):
+                names = step_names(filename)
+                positions = [names.index(name) for name in success_order]
+                self.assertEqual(positions, sorted(positions))
+                failure_positions = [names.index(name) for name in failure_order]
+                self.assertEqual(failure_positions, sorted(failure_positions))
+                self.assertLess(names.index("Deployment Smoke Test"), failure_positions[0])
+                self.assertLess(failure_positions[-1], names.index("Remove Client Nginx Backup"))
+                self.assertIn(
+                    "if: ${{ inputs.database_script != '' || inputs.database_postdeploy_script != '' }}",
+                    (WORKFLOWS / filename).read_text(),
+                )
+                self.assertIn("steps.deployment_smoke_test.outcome != 'success'", (
+                    WORKFLOWS / filename
+                ).read_text())
 
 
 class ClientDatabaseDeploymentTests(unittest.TestCase):
@@ -191,9 +283,19 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
             post_script.write_text("BEGIN;\nSELECT 1;\nCOMMIT;\n")
 
             log = root / "commands"
+            bash_env = bin_dir / "bash-env.sh"
+            bash_env.write_text(
+                f"PATH={bash_path(bin_dir)}:$PATH\n"
+                "curl() { printf '{\"Status\":\"Healthy\"}'; }\n"
+            )
             (bin_dir / "psql").write_text(
                 "#!/usr/bin/env bash\n"
                 "printf 'psql %s\\n' \"$*\" >> \"$TEST_LOG\"\n"
+                "for arg in \"$@\"; do\n"
+                "  if [ \"$arg\" = '--command=SELECT current_database();' ]; then\n"
+                "    printf 'livegen_dnya_prod\\n'\n"
+                "  fi\n"
+                "done\n"
             )
             (bin_dir / "pg_dump").write_text(
                 "#!/usr/bin/env bash\n"
@@ -239,13 +341,57 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
             state_file = root / "database.state"
             backup_file = root / "livegen-database-backup-dnya-123-1.dump"
             base = [
-                "bash", str(helper), "pre", str(env_file), "livegen_dnya_prod",
+                "bash", bash_path(helper), "pre", bash_path(env_file), "livegen_dnya_prod",
                 "dnya", "DBScripts/change.sql", "DBScripts/verify.sql",
-                str(state_file), str(backup_file), str(workspace), "7301", "2",
+                bash_path(state_file), bash_path(backup_file), bash_path(workspace), "7301", "2",
                 "DBScripts/post.sql",
             ]
-            env = dict(os.environ, PATH=f"{bin_dir}:/usr/bin:/bin",
-                       RUNNER_TEMP=str(root), TEST_LOG=str(log))
+            env = dict(os.environ, PATH=f"{bash_path(bin_dir)}:/usr/bin:/bin",
+                       RUNNER_TEMP=bash_path(root), TEST_LOG=bash_path(log),
+                       BASH_ENV=bash_path(bash_env))
+
+            result = subprocess.run(base, env=env, text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("completed database backup is required", result.stderr)
+
+            validate = base.copy()
+            validate[2] = "validate"
+            result = subprocess.run(validate, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            for path_index in (6, 7, 13):
+                invalid_path = validate.copy()
+                invalid_path[path_index] = "DBScripts/missing.sql"
+                with self.subTest(sql_argument=path_index):
+                    result = subprocess.run(
+                        invalid_path, env=env, text=True, capture_output=True
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("does not exist under DBScripts", result.stderr)
+            missing_verification = validate.copy()
+            missing_verification[7] = ""
+            result = subprocess.run(
+                missing_verification, env=env, text=True, capture_output=True
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("verification SQL file is required", result.stderr)
+            self.assertFalse(backup_file.exists())
+
+            connectivity = base.copy()
+            connectivity[2] = "connectivity"
+            result = subprocess.run(connectivity, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+            backup = base.copy()
+            backup[2] = "backup"
+            result = subprocess.run(backup, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue(state_file.exists())
+            self.assertTrue(backup_file.exists())
+
+            verify_backup = base.copy()
+            verify_backup[2] = "verify-backup"
+            result = subprocess.run(verify_backup, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
             result = subprocess.run(base, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -261,10 +407,18 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
             post[2] = "post"
             result = subprocess.run(post, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue(Path(f"{state_file}.changed").exists())
 
             restore = base.copy()
-            restore[2] = "restore"
+            restore[2] = "restore-paused"
+            commands_before_restore = log.read_text()
             result = subprocess.run(restore, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("systemctl restart", log.read_text()[len(commands_before_restore):])
+
+            verify_rollback = base.copy()
+            verify_rollback[2] = "verify-rollback"
+            result = subprocess.run(verify_rollback, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
             cleanup = base.copy()
@@ -273,9 +427,14 @@ class ClientDatabaseDeploymentTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse(state_file.exists())
             self.assertFalse(backup_file.exists())
+            self.assertFalse(Path(f"{state_file}.changed").exists())
 
             commands = log.read_text()
             self.assertIn("pg_dump", commands)
+            self.assertLess(
+                commands.index("pg_dump"),
+                commands.index("--file=" + bash_path(change_script)),
+            )
             self.assertIn(
                 "--dbname=host=127.0.0.1 port=5432 dbname=livegen_dnya_prod "
                 "user=postgres password=test sslmode=prefer connect_timeout=15 "
@@ -364,6 +523,12 @@ class FrontendActivationTests(unittest.TestCase):
                         GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
                         CLIENT_ID="dnya", HOSTNAME="dnya.example.test",
                         SUDO_PASSWORD="unused", MOCK_RESPONSE_FILE=str(self.response))
+        if os.name == "nt":
+            self.env.update(
+                DEPLOY_PATH=bash_path(self.deploy),
+                RUNNER_TEMP=bash_path(self.root),
+                MOCK_RESPONSE_FILE=bash_path(self.response),
+            )
 
     def tearDown(self):
         self.temp.cleanup()
@@ -382,6 +547,17 @@ mock_curl() {
         return subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script],
                               env=dict(self.env, MOCK_TRANSIENT="1" if transient else "0"),
                               text=True, capture_output=True)
+
+    def run_smoke_test(self, filename, env):
+        script = without_sudo(step_script(filename, "Deployment Smoke Test"))
+        script = script.replace("/usr/bin/curl", "mock_curl")
+        script = """sleep() { :; }
+mock_curl() { printf 'unhealthy'; }
+""" + script
+        return subprocess.run(
+            ["bash", "-e", "-o", "pipefail", "-c", script],
+            env=env, text=True, capture_output=True,
+        )
 
     def test_client_switches_verified_release_and_preserves_old_release(self):
         link = self.deploy / "wwwroot"
@@ -421,51 +597,258 @@ mock_curl() {
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse((self.deploy / "wwwroot").is_symlink())
 
+    def test_client_smoke_failure_removes_link_when_no_previous_release_exists(self):
+        link = self.deploy / "wwwroot"
+        link.write_text("new frontend link")
+        state = self.root / "livegen-client-frontend-dnya-123-1.state"
+        state.write_text("\n", newline="\n")
+        result = self.run_smoke_test(
+            "deploy_livegen_client_reusable.yml", self.env
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(link.exists())
+        self.assertFalse(state.exists())
+
+    def test_demo_smoke_failure_restores_a_migrated_legacy_frontend(self):
+        link = self.deploy / "wwwroot"
+        link.write_text("new frontend link")
+        legacy_backup = self.deploy / "frontend" / "legacy-dev-123-1.ABC123" / "frontend"
+        legacy_backup.mkdir(parents=True)
+        (legacy_backup / "index.html").write_text("<app-root>old</app-root>")
+        state = self.root / "livegen-client-frontend-dev-123-1.state"
+        state.write_text(f"\n{bash_path(legacy_backup)}\n", newline="\n")
+        result = self.run_smoke_test(
+            "deploy_livegen_demo_reusable.yml",
+            dict(self.env, CLIENT_ID="dev"),
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(link.is_dir(), result.stdout + result.stderr)
+        self.assertFalse(link.is_symlink())
+        self.assertEqual(
+            (link / "index.html").read_text(), "<app-root>old</app-root>"
+        )
+        self.assertFalse(state.exists())
+
     def test_client_nginx_recovery_keeps_backup_until_reload_succeeds(self):
-        config = self.root / "nginx.conf"
-        backup = self.root / "nginx.conf.livegen-backup.ABC123"
+        config_dir = self.root / "livegen-clients"
+        config_dir.mkdir()
+        config = config_dir / "dnya.conf"
         state = self.root / "livegen-client-nginx-dnya-123-1.state"
-        config.write_text("new configuration")
-        backup.write_text("previous configuration")
-        state.write_text(str(backup))
+        config.write_text("previous configuration")
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "nginx").write_text(
+            "#!/usr/bin/env bash\n"
+            "if [ \"${NGINX_RESULT:-0}\" = 1 ]; then exit 1; fi\n"
+        )
+        (bin_dir / "systemctl").write_text("#!/usr/bin/env bash\nexit 0\n")
+        (bin_dir / "flock").write_text("#!/usr/bin/env bash\nexit 0\n")
+        (bin_dir / "nginx").chmod(0o755)
+        (bin_dir / "systemctl").chmod(0o755)
+        (bin_dir / "flock").chmod(0o755)
+        nginx_backup_script = ROOT / ".github" / "scripts" / "nginx-deployment-backup.sh"
+        lock_file = self.root / "nginx.lock"
+        env = dict(
+            os.environ,
+            PATH=f"{bash_path(bin_dir)}:/usr/bin:/bin",
+            LIVEGEN_NGINX_LOCK_FILE=bash_path(lock_file),
+        )
+        created = subprocess.run(
+            ["bash", bash_path(nginx_backup_script), "backup", bash_path(config), bash_path(state)],
+            env=env, text=True, capture_output=True,
+        )
+        self.assertEqual(created.returncode, 0, created.stderr)
+        candidate = config_dir / "candidate"
+        candidate.write_text("new configuration")
+        installed = subprocess.run(
+            ["bash", bash_path(nginx_backup_script), "install", bash_path(config),
+             bash_path(state), bash_path(candidate)],
+            env=env, text=True, capture_output=True,
+        )
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        backup = native_path(state.read_text().splitlines()[0])
         script = without_sudo(step_script(
             "deploy_livegen_client_reusable.yml", "Restore Client Nginx on Failure"
         ))
-        script = script.replace("/etc/nginx/nginx.conf", str(config))
         script = script.replace(
-            "^/etc/nginx/nginx[.]conf[.]livegen-backup[.][a-zA-Z0-9]{6}$",
-            r"^.+[.]livegen-backup[.][a-zA-Z0-9]{6}$",
+            '"/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf"', bash_path(config)
         )
-        script = script.replace("/usr/sbin/nginx", "mock_nginx")
-        script = script.replace("/usr/bin/systemctl", "mock_systemctl")
-        script = 'mock_nginx() { return "${NGINX_RESULT:-0}"; }\nmock_systemctl() { return 0; }\n' + script
         failed = subprocess.run(
             ["bash", "-e", "-o", "pipefail", "-c", script],
-            env=dict(self.env, NGINX_RESULT="1"), text=True, capture_output=True,
+            env=dict(
+                self.env, NGINX_RESULT="1", GITHUB_WORKSPACE=bash_path(ROOT),
+                RUNNER_TEMP=bash_path(self.root), CLIENT_ID="dnya",
+                GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
+                LIVEGEN_NGINX_LOCK_FILE=bash_path(lock_file),
+                PATH=f"{bash_path(bin_dir)}:/usr/bin:/bin",
+            ),
+            text=True, capture_output=True,
         )
         self.assertNotEqual(failed.returncode, 0)
         self.assertTrue(backup.exists())
         self.assertTrue(state.exists())
         recovered = subprocess.run(
             ["bash", "-e", "-o", "pipefail", "-c", script],
-            env=self.env, text=True, capture_output=True,
+            env=dict(
+                self.env, GITHUB_WORKSPACE=bash_path(ROOT),
+                RUNNER_TEMP=bash_path(self.root), CLIENT_ID="dnya",
+                GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
+                LIVEGEN_NGINX_LOCK_FILE=bash_path(lock_file),
+                PATH=f"{bash_path(bin_dir)}:/usr/bin:/bin",
+            ),
+            text=True, capture_output=True,
         )
         self.assertEqual(recovered.returncode, 0, recovered.stderr)
         self.assertEqual(config.read_text(), "previous configuration")
-        self.assertFalse(backup.exists())
-        self.assertFalse(state.exists())
+        self.assertTrue(backup.exists())
+        self.assertTrue(state.exists())
 
-    def test_existing_client_nginx_can_be_safely_updated(self):
-        source = os.environ.get("TEST_LIVE_NGINX_CONFIG")
-        initial = Path(source).read_text() if source else (ROOT / "nginx.conf").read_text()
-        inventory = os.environ.get("TEST_LIVE_NGINX_INVENTORY")
+    def test_client_nginx_creates_isolated_per_client_configs(self):
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "nginx").write_text(
+            "#!/usr/bin/env bash\n"
+            "if [ \"$1\" = -T ]; then cat \"$TEST_INVENTORY\"; fi\n"
+        )
+        (bin_dir / "systemctl").write_text("#!/usr/bin/env bash\nexit 0\n")
+        (bin_dir / "curl").write_text("#!/usr/bin/env bash\nprintf 'App Started'\n")
+        (bin_dir / "flock").write_text("#!/usr/bin/env bash\nexit 0\n")
+        (bin_dir / "nginx").chmod(0o755)
+        (bin_dir / "systemctl").chmod(0o755)
+        (bin_dir / "curl").chmod(0o755)
+        (bin_dir / "flock").chmod(0o755)
+        inventory = self.root / "nginx-inventory.conf"
+        inventory.write_text("http {\n}\n")
+        lock_file = self.root / "nginx.lock"
+        nginx_backup_script = ROOT / ".github" / "scripts" / "nginx-deployment-backup.sh"
+        helper_env = dict(
+            os.environ,
+            PATH=f"{bash_path(bin_dir)}:/usr/bin:/bin",
+            LIVEGEN_NGINX_LOCK_FILE=bash_path(lock_file),
+            LIVEGEN_NGINX_CURL_BIN=bash_path(bin_dir / "curl"),
+        )
         script = without_sudo(step_script(
             "deploy_livegen_client_reusable.yml", "Validate and Reload Nginx"
         ))
-        script = script.replace("nginx_config=/etc/nginx/nginx.conf", 'nginx_config="$TEST_CONFIG"')
+        script = script.replace(
+            'nginx_config="/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf"',
+            'nginx_config="$TEST_CONFIG"',
+        )
         script = script.replace("/usr/sbin/nginx", "mock_nginx")
         script = script.replace("/usr/bin/systemctl", "mock_systemctl")
-        script = script.replace("/usr/bin/curl", "mock_curl")
+        script = script.replace("/usr/bin/chmod", "mock_true")
+        script = script.replace("/usr/bin/chown", "mock_true")
+        script = script.replace('"/etc/systemd/system/$service"', '"$TEST_UNIT_DIR/$service"')
+        script = """mock_nginx() {
+  if [ "$1" = -T ]; then
+    cat "$TEST_INVENTORY"
+    if [ -f "$TEST_CONFIG" ]; then cat "$TEST_CONFIG"; fi
+  fi
+}
+mock_systemctl() { return 0; }
+mock_true() { return 0; }
+""" + script
+        for client, port in (("dnya", 7301), ("sand", 7311), ("sart", 7321),
+                             ("sneh", 7331), ("vasu", 7341), ("shri", 7351)):
+            with self.subTest(client=client):
+                config_dir = self.root / f"{client}-configs"
+                config_dir.mkdir()
+                config = config_dir / f"{client}.conf"
+                state = self.root / f"livegen-client-nginx-{client}-123-1.state"
+                created = subprocess.run(
+                    ["bash", bash_path(nginx_backup_script), "backup",
+                     bash_path(config), bash_path(state)],
+                    env=helper_env, text=True, capture_output=True,
+                )
+                self.assertEqual(created.returncode, 0, created.stderr)
+                env = dict(
+                    self.env, CLIENT_ID=client, HOSTNAME=f"{client}.livegentechnologies.com",
+                    DEPLOY_PATH=f"/var/www/livegen_{client}_prod", START_PORT=str(port),
+                    INSTANCE_COUNT="2", GITHUB_WORKSPACE=bash_path(ROOT), TEST_CONFIG=bash_path(config),
+                    TEST_INVENTORY=bash_path(inventory),
+                    TEST_UNIT_DIR=bash_path(self.root / "units"), RUNNER_TEMP=bash_path(self.root),
+                    GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
+                    LIVEGEN_NGINX_LOCK_FILE=bash_path(lock_file),
+                    LIVEGEN_NGINX_CURL_BIN=bash_path(bin_dir / "curl"),
+                    PATH=f"{bash_path(bin_dir)}:/usr/bin:/bin",
+                )
+                result = subprocess.run(
+                    ["bash", "-e", "-o", "pipefail", "-c", script],
+                    env=env, text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                upstream = config.read_text().split(f"upstream livegen_{client}_api {{", 1)[1].split("}", 1)[0]
+                self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
+                self.assertIn(f"127.0.0.1:{port}", upstream)
+                self.assertIn(f"127.0.0.1:{port + 1}", upstream)
+                self.assertIn(f"server_name {client}.livegentechnologies.com;", config.read_text())
+                self.assertEqual(state.read_text().splitlines()[0], "absent")
+
+                cleaned = subprocess.run(
+                    ["bash", bash_path(nginx_backup_script), "cleanup",
+                     bash_path(config), bash_path(state)],
+                    env=helper_env, text=True, capture_output=True,
+                )
+                self.assertEqual(cleaned.returncode, 0, cleaned.stderr)
+                update_state = self.root / f"livegen-client-nginx-{client}-124-1.state"
+                backed_up = subprocess.run(
+                    ["bash", bash_path(nginx_backup_script), "backup",
+                     bash_path(config), bash_path(update_state)],
+                    env=helper_env, text=True, capture_output=True,
+                )
+                self.assertEqual(backed_up.returncode, 0, backed_up.stderr)
+                updated_port = port + 10
+                updated = subprocess.run(
+                    ["bash", "-e", "-o", "pipefail", "-c", script],
+                    env=dict(env, GITHUB_RUN_ID="124", START_PORT=str(updated_port)),
+                    text=True, capture_output=True,
+                )
+                self.assertEqual(updated.returncode, 0, updated.stdout + updated.stderr)
+                updated_upstream = config.read_text().split(
+                    f"upstream livegen_{client}_api {{", 1
+                )[1].split("}", 1)[0]
+                self.assertIn(f"127.0.0.1:{updated_port}", updated_upstream)
+                self.assertIn(f"127.0.0.1:{updated_port + 1}", updated_upstream)
+
+    def run_demo_nginx(self, config, client, hostname, deploy, port, inventory_text="http {\n}\n"):
+        config.parent.mkdir(parents=True, exist_ok=True)
+        bin_dir = self.root / "demo-nginx-bin"
+        bin_dir.mkdir(exist_ok=True)
+        (bin_dir / "nginx").write_text(
+            "#!/usr/bin/env bash\n"
+            "if [ \"$1\" = -T ]; then cat \"$TEST_INVENTORY\"; fi\n"
+        )
+        (bin_dir / "systemctl").write_text("#!/usr/bin/env bash\nexit 0\n")
+        (bin_dir / "curl").write_text("#!/usr/bin/env bash\nprintf 'App Started'\n")
+        (bin_dir / "flock").write_text("#!/usr/bin/env bash\nexit 0\n")
+        (bin_dir / "nginx").chmod(0o755)
+        (bin_dir / "systemctl").chmod(0o755)
+        (bin_dir / "curl").chmod(0o755)
+        (bin_dir / "flock").chmod(0o755)
+        inventory = self.root / "demo-nginx-inventory.conf"
+        inventory.write_text(inventory_text)
+        state = self.root / f"livegen-client-nginx-{client}-123-1.state"
+        lock_file = self.root / "demo-nginx.lock"
+        backup_script = ROOT / ".github" / "scripts" / "nginx-deployment-backup.sh"
+        created = subprocess.run(
+            ["bash", bash_path(backup_script), "backup", bash_path(config), bash_path(state)],
+            env=dict(
+                os.environ, PATH=f"{bash_path(bin_dir)}:/usr/bin:/bin",
+                LIVEGEN_NGINX_LOCK_FILE=bash_path(lock_file),
+            ),
+            text=True, capture_output=True,
+        )
+        if created.returncode != 0:
+            return created
+        script = without_sudo(step_script(
+            "deploy_livegen_demo_reusable.yml", "Validate and Reload Nginx"
+        ))
+        script = script.replace(
+            'nginx_config="/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf"',
+            'nginx_config="$TEST_CONFIG"',
+        )
+        script = script.replace("/usr/sbin/nginx", "mock_nginx")
+        script = script.replace("/usr/bin/systemctl", "mock_systemctl")
         script = script.replace("/usr/bin/chmod", "mock_true")
         script = script.replace("/usr/bin/chown", "mock_true")
         script = script.replace('"/etc/systemd/system/$service"', '"$TEST_UNIT_DIR/$service"')
@@ -473,61 +856,22 @@ mock_curl() {
   if [ "$1" = -T ]; then cat "$TEST_INVENTORY"; fi
 }
 mock_systemctl() { return 0; }
-mock_curl() { printf 'App Started'; }
-mock_true() { return 0; }
-""" + script
-        for client, port in (("dnya", 7301), ("sand", 7311), ("sart", 7321),
-                             ("sneh", 7331), ("vasu", 7341), ("shri", 7351)):
-            with self.subTest(client=client):
-                config = self.root / f"{client}-nginx.conf"
-                config.write_text(initial)
-                env = dict(
-                    self.env, CLIENT_ID=client, HOSTNAME=f"{client}.livegentechnologies.com",
-                    DEPLOY_PATH=f"/var/www/livegen_{client}_prod", START_PORT=str(port),
-                    INSTANCE_COUNT="2", GITHUB_WORKSPACE=str(ROOT), TEST_CONFIG=str(config),
-                    TEST_INVENTORY=inventory or str(config), TEST_UNIT_DIR=str(self.root / "units"),
-                )
-                result = subprocess.run(
-                    ["bash", "-e", "-o", "pipefail", "-c", script],
-                    env=env, text=True, capture_output=True,
-                )
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                state = self.root / f"livegen-client-nginx-{client}-123-1.state"
-                backup = Path(state.read_text().strip())
-                self.assertEqual(backup.read_text(), initial)
-                upstream = config.read_text().split(f"upstream livegen_{client}_api {{", 1)[1].split("}", 1)[0]
-                self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
-                self.assertIn(f"127.0.0.1:{port}", upstream)
-                self.assertIn(f"127.0.0.1:{port + 1}", upstream)
-
-    def run_demo_nginx(self, config, client, hostname, deploy, port):
-        script = without_sudo(step_script(
-            "deploy_livegen_demo_reusable.yml", "Validate and Reload Nginx"
-        ))
-        script = script.replace("nginx_config=/etc/nginx/nginx.conf", 'nginx_config="$TEST_CONFIG"')
-        script = script.replace("/usr/sbin/nginx", "mock_nginx")
-        script = script.replace("/usr/bin/systemctl", "mock_systemctl")
-        script = script.replace("/usr/bin/curl", "mock_curl")
-        script = script.replace("/usr/bin/chmod", "mock_true")
-        script = script.replace("/usr/bin/chown", "mock_true")
-        script = script.replace('"/etc/systemd/system/$service"', '"$TEST_UNIT_DIR/$service"')
-        script = """mock_nginx() {
-  if [ "$1" = -T ]; then cat "$TEST_CONFIG"; fi
-}
-mock_systemctl() { return 0; }
-mock_curl() { printf 'App Started'; }
 mock_true() { return 0; }
 """ + script
         env = dict(
             self.env, CLIENT_ID=client, HOSTNAME=hostname, DEPLOY_PATH=deploy,
-            START_PORT=str(port), INSTANCE_COUNT="2", GITHUB_WORKSPACE=str(ROOT),
-            TEST_CONFIG=str(config), TEST_UNIT_DIR=str(self.root / "units"),
+            START_PORT=str(port), INSTANCE_COUNT="2", GITHUB_WORKSPACE=bash_path(ROOT),
+            TEST_CONFIG=bash_path(config), TEST_INVENTORY=bash_path(inventory),
+            TEST_UNIT_DIR=bash_path(self.root / "units"), RUNNER_TEMP=bash_path(self.root),
+            GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
+            LIVEGEN_NGINX_LOCK_FILE=bash_path(lock_file),
+            LIVEGEN_NGINX_CURL_BIN=bash_path(bin_dir / "curl"),
+            PATH=f"{bash_path(bin_dir)}:/usr/bin:/bin",
         )
         return subprocess.run(["bash", "-e", "-o", "pipefail", "-s"],
                               input=script, env=env, text=True, capture_output=True)
 
-    def test_demo_nginx_updates_existing_environment_upstreams(self):
-        initial = (ROOT / "nginx.conf").read_text()
+    def test_demo_nginx_creates_isolated_environment_configs(self):
         targets = (
             ("dev", "dev.livegentechnologies.com", "/var/www/livegen_demo_dev", 7261, "dev"),
             ("qa", "qa.livegentechnologies.com", "/var/www/livegen_demo_qa", 7271, "qa"),
@@ -536,8 +880,7 @@ mock_true() { return 0; }
         )
         for client, hostname, deploy, port, upstream_name in targets:
             with self.subTest(client=client):
-                config = self.root / f"{client}-nginx.conf"
-                config.write_text(initial)
+                config = self.root / f"{client}-configs" / f"{client}.conf"
                 result = self.run_demo_nginx(config, client, hostname, deploy, port)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 upstream = config.read_text().split(
@@ -546,17 +889,16 @@ mock_true() { return 0; }
                 self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
                 self.assertIn(f"127.0.0.1:{port}", upstream)
                 self.assertIn(f"127.0.0.1:{port + 1}", upstream)
+                self.assertIn(f"server_name {hostname};", config.read_text())
 
     def test_demo_nginx_rejects_duplicate_upstream_without_changing_config(self):
-        config = self.root / "nginx.conf"
-        initial = (ROOT / "nginx.conf").read_text()
-        initial += "\nupstream livegen_prd_api {\n}\n"
-        config.write_text(initial)
+        config = self.root / "prod-configs" / "prod.conf"
         result = self.run_demo_nginx(
-            config, "prod", "livegentechnologies.com", "/var/www/livegen_demo_prod", 7291
+            config, "prod", "livegentechnologies.com", "/var/www/livegen_demo_prod", 7291,
+            "upstream livegen_prd_api {\n}\n",
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(config.read_text(), initial)
+        self.assertFalse(config.exists())
 
     def test_demo_production_frontend_link_targets_release_directory(self):
         script = step_script("deploy_livegen_demo_reusable.yml", "Activate Frontend")

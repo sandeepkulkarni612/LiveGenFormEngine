@@ -117,6 +117,66 @@ case "$action" in
     done
     touch "$backup/ready"
     ;;
+  verify-backup)
+    if [ ! -f "$backup/ready" ] ||
+       [ ! -f "$backup/manifest" ] ||
+       [ ! -f "$backup/present" ] ||
+       [ ! -f "$backup/missing" ] ||
+       [ ! -f "$backup/services" ]; then
+      echo "A complete API backup is required."
+      exit 1
+    fi
+    while IFS= read -r -d '' relative; do
+      check_target "$relative"
+      if [ ! -f "$backup/files/$relative" ] ||
+         [ ! -f "$deploy/$relative" ] ||
+         ! cmp -s -- "$backup/files/$relative" "$deploy/$relative"; then
+        echo "API backup verification failed for $relative."
+        exit 1
+      fi
+    done < "$backup/present"
+    while IFS= read -r -d '' relative; do
+      check_target "$relative"
+      if [ -e "$deploy/$relative" ]; then
+        echo "Expected API file to be absent before deployment: $relative"
+        exit 1
+      fi
+    done < "$backup/missing"
+    while read -r service active enabled; do
+      for relative in "$service" "$service.d/livegen-environment.conf"; do
+        check_unit_target "$relative"
+        if [ -f "$backup/units/$relative" ] &&
+           { [ ! -f "$unit_root/$relative" ] ||
+             ! cmp -s -- "$backup/units/$relative" "$unit_root/$relative"; }; then
+          echo "Service backup verification failed for $relative."
+          exit 1
+        elif [ ! -f "$backup/units/$relative" ] && [ -e "$unit_root/$relative" ]; then
+          echo "Service unit was added after the API backup: $relative."
+          exit 1
+        fi
+      done
+      current_active=false
+      current_enabled=false
+      if systemctl is-active --quiet "$service"; then current_active=true; fi
+      if systemctl is-enabled --quiet "$service"; then current_enabled=true; fi
+      if [ "$current_active" != "$active" ] || [ "$current_enabled" != "$enabled" ]; then
+        echo "Service state changed after the API backup: $service."
+        exit 1
+      fi
+    done < "$backup/services"
+    ;;
+  stop)
+    if [ ! -f "$backup/ready" ]; then
+      echo "A completed API backup is required before stopping client services."
+      exit 1
+    fi
+    while read -r service active enabled; do
+      if systemctl is-active --quiet "$service"; then
+        systemctl stop "$service"
+      fi
+    done < "$backup/services"
+    echo "Client API services are stopped for rollback."
+    ;;
   deploy)
     if [ ! -f "$backup/ready" ]; then
       echo "A completed API backup is required before deployment."
@@ -127,7 +187,11 @@ case "$action" in
       atomic_copy "$publish/$relative" "$deploy/$relative"
     done < "$backup/manifest"
     ;;
-  restore)
+  restore|restore-paused)
+    restart_services=true
+    if [ "$action" = restore-paused ]; then
+      restart_services=false
+    fi
     if [ ! -f "$backup/ready" ]; then
       echo "No completed API backup exists; no API deployment was attempted."
       exit 0
@@ -183,6 +247,91 @@ case "$action" in
       elif systemctl is-enabled --quiet "$service"; then
         systemctl disable "$service"
       fi
+      if [ "$restart_services" = true ] && [ "$active" = true ]; then
+        systemctl restart "$service"
+        [[ "$service" =~ ([0-9]+)[.]service$ ]]
+        port=${BASH_REMATCH[1]}
+        healthy=false
+        for ((attempt = 0; attempt < 30; attempt++)); do
+          if systemctl is-active --quiet "$service" &&
+             curl --noproxy '*' --fail --silent --show-error \
+               --connect-timeout 2 --max-time 3 -H 'X-Forwarded-Proto: https' \
+               "http://127.0.0.1:$port/health" |
+               grep -Eq '"[Ss]tatus"[[:space:]]*:[[:space:]]*"Healthy"'; then
+            healthy=true
+            break
+          fi
+          sleep 2
+        done
+        if [ "$healthy" != true ]; then
+          echo "Restored service $service did not become healthy on port $port."
+          exit 1
+        fi
+      elif systemctl is-active --quiet "$service"; then
+        systemctl stop "$service"
+      fi
+    done < "$backup/services"
+    if [ "$restart_services" = true ]; then
+      echo "Previous API files and service states restored."
+    else
+      echo "Previous API files restored; services remain stopped."
+    fi
+    ;;
+  verify)
+    if [ ! -f "$backup/ready" ]; then
+      echo "A completed API backup is required for rollback verification."
+      exit 1
+    fi
+    while IFS= read -r -d '' relative; do
+      check_target "$relative"
+      if [ ! -f "$deploy/$relative" ] ||
+         ! cmp -s -- "$backup/files/$relative" "$deploy/$relative"; then
+        echo "Restored API file does not match the backup: $relative"
+        exit 1
+      fi
+    done < "$backup/present"
+    while IFS= read -r -d '' relative; do
+      check_target "$relative"
+      if [ -e "$deploy/$relative" ]; then
+        echo "API file absent from the backup still exists after restore: $relative"
+        exit 1
+      fi
+    done < "$backup/missing"
+    while read -r service active enabled; do
+      for relative in "$service" "$service.d/livegen-environment.conf"; do
+        check_unit_target "$relative"
+        if [ -f "$backup/units/$relative" ]; then
+          if [ ! -f "$unit_root/$relative" ] ||
+             ! cmp -s -- "$backup/units/$relative" "$unit_root/$relative"; then
+            echo "Restored service unit does not match the backup: $relative"
+            exit 1
+          fi
+        elif [ -e "$unit_root/$relative" ]; then
+          echo "Service unit absent from backup still exists after restore: $relative"
+          exit 1
+        fi
+      done
+      if systemctl is-active --quiet "$service"; then
+        echo "Service $service must remain stopped until rollback is verified."
+        exit 1
+      fi
+      if [ "$enabled" = true ] && ! systemctl is-enabled --quiet "$service"; then
+        echo "Restored service $service is not enabled as before deployment."
+        exit 1
+      fi
+      if [ "$enabled" = false ] && systemctl is-enabled --quiet "$service"; then
+        echo "Restored service $service is enabled but was not before deployment."
+        exit 1
+      fi
+    done < "$backup/services"
+    echo "Previous API files and service configuration verified; services remain stopped."
+    ;;
+  resume)
+    if [ ! -f "$backup/ready" ]; then
+      echo "A completed API backup is required to restore client traffic."
+      exit 1
+    fi
+    while read -r service active enabled; do
       if [ "$active" = true ]; then
         systemctl restart "$service"
         [[ "$service" =~ ([0-9]+)[.]service$ ]]
@@ -207,7 +356,7 @@ case "$action" in
         systemctl stop "$service"
       fi
     done < "$backup/services"
-    echo "Previous API files and service states restored."
+    echo "Services that were active before deployment are healthy; client traffic restored."
     ;;
   cleanup)
     if [ ! -f "$backup/ready" ]; then

@@ -88,11 +88,63 @@ resolve_sql_file() {
   printf '%s' "$resolved"
 }
 
+validate_inputs() {
+  local sql_file
+  if [ ! -f "$env_file" ]; then
+    echo "The client environment file is missing." >&2
+    exit 1
+  fi
+  if [[ ! "$db_name" =~ ^[a-z][a-z0-9_]*$ ]] ||
+     [[ ! "$client_id" =~ ^[a-z0-9]+$ ]]; then
+    echo "The database name or client ID is invalid." >&2
+    exit 1
+  fi
+
+  connection_string >/dev/null
+
+  if [ -n "$database_script" ]; then
+    sql_file=$(resolve_sql_file "$database_script")
+    validate_transaction "$sql_file"
+  fi
+  if [ -n "$postdeploy_script" ]; then
+    sql_file=$(resolve_sql_file "$postdeploy_script")
+    validate_transaction "$sql_file"
+  fi
+  if { [ -n "$database_script" ] || [ -n "$postdeploy_script" ]; } &&
+     [ -z "$verify_script" ]; then
+    echo "A database verification SQL file is required for database changes." >&2
+    exit 1
+  fi
+  if [ -z "$database_script" ] && [ -z "$postdeploy_script" ] &&
+     [ -n "$verify_script" ]; then
+    echo "A database change SQL file is required when verification is supplied." >&2
+    exit 1
+  fi
+  if [ -n "$verify_script" ]; then
+    resolve_sql_file "$verify_script" >/dev/null
+  fi
+}
+
 validate_transaction() {
   local sql_file=$1
   if ! /usr/bin/grep -Eq '^[[:space:]]*BEGIN([[:space:]]+TRANSACTION)?;' "$sql_file" ||
      ! /usr/bin/grep -Eq '^[[:space:]]*COMMIT;' "$sql_file"; then
     echo "The database change SQL must contain BEGIN and COMMIT." >&2
+    exit 1
+  fi
+}
+
+connectivity() {
+  local connection current_database
+  if ! command -v psql >/dev/null; then
+    echo "psql is required for database connectivity validation." >&2
+    exit 1
+  fi
+  connection=$(connection_string)
+  current_database=$(psql --set=ON_ERROR_STOP=1 --tuples-only --no-align \
+    --dbname="$connection" --command='SELECT current_database();')
+  if [ "$current_database" != "$db_name" ]; then
+    echo "Connected database does not match the selected deployment database." >&2
     exit 1
   fi
 }
@@ -111,22 +163,49 @@ read_backup_path() {
   printf '%s' "$backup"
 }
 
-predeploy() {
-  local connection sql_file
-  if ! command -v psql >/dev/null || ! command -v pg_dump >/dev/null; then
-    echo "psql and pg_dump are required for database deployment." >&2
+mark_database_changed() {
+  printf '%s\n' "$backup_path" > "${state_file}.changed"
+}
+
+create_backup() {
+  local connection temporary_backup temporary_state
+  if ! command -v pg_dump >/dev/null || ! command -v pg_restore >/dev/null; then
+    echo "pg_dump and pg_restore are required for database backups." >&2
     exit 1
   fi
   connection=$(connection_string)
+  if [ -e "$backup_path" ] || [ -L "$backup_path" ] ||
+     [ -e "$state_file" ] || [ -L "$state_file" ]; then
+    echo "A database backup path already exists for this run." >&2
+    exit 1
+  fi
+  temporary_backup="${backup_path}.tmp"
+  temporary_state="${state_file}.tmp"
+  trap 'rm -f -- "$temporary_backup" "$temporary_state"' EXIT
+  pg_dump --format=custom --no-owner --no-privileges \
+    --dbname="$connection" --file="$temporary_backup"
+  pg_restore --list "$temporary_backup" >/dev/null
+  /usr/bin/mv -- "$temporary_backup" "$backup_path"
+  printf '%s\n' "$backup_path" > "$temporary_state"
+  /usr/bin/mv -- "$temporary_state" "$state_file"
+  trap - EXIT
+}
+
+predeploy() {
+  local connection sql_file backup
+  if ! command -v psql >/dev/null; then
+    echo "psql is required for database deployment." >&2
+    exit 1
+  fi
+  connection=$(connection_string)
+  if ! backup=$(read_backup_path) || [ ! -f "$backup" ]; then
+    echo "A completed database backup is required before database changes." >&2
+    exit 1
+  fi
   if [ -n "$database_script" ]; then
     sql_file=$(resolve_sql_file "$database_script")
     validate_transaction "$sql_file"
   fi
-
-  /usr/bin/rm -f -- "$backup_path" "$state_file"
-  pg_dump --format=custom --no-owner --no-privileges \
-    --dbname="$connection" --file="$backup_path"
-  printf '%s\n' "$backup_path" > "$state_file"
 
   if [ -n "$database_script" ]; then
     psql --set=ON_ERROR_STOP=1 \
@@ -134,11 +213,12 @@ predeploy() {
       --set=db_name="$db_name" \
       --dbname="$connection" \
       --file="$sql_file"
+    mark_database_changed
   fi
 }
 
 postdeploy() {
-  local connection sql_file
+  local connection sql_file backup
   if [ -z "$postdeploy_script" ]; then
     echo "A post-deployment database SQL file is required." >&2
     exit 1
@@ -148,6 +228,10 @@ postdeploy() {
     exit 1
   fi
   connection=$(connection_string)
+  if ! backup=$(read_backup_path) || [ ! -f "$backup" ]; then
+    echo "A completed database backup is required before database changes." >&2
+    exit 1
+  fi
   sql_file=$(resolve_sql_file "$postdeploy_script")
   validate_transaction "$sql_file"
   psql --set=ON_ERROR_STOP=1 \
@@ -155,6 +239,7 @@ postdeploy() {
     --set=db_name="$db_name" \
     --dbname="$connection" \
     --file="$sql_file"
+  mark_database_changed
 
   for ((index = 0; index < instance_count; index++)); do
     port=$((start_port + index))
@@ -195,6 +280,7 @@ verify() {
 }
 
 restore() {
+  local restart_services=$1
   local connection backup
   if ! command -v psql >/dev/null || ! command -v pg_restore >/dev/null; then
     echo "psql and pg_restore are required for database rollback." >&2
@@ -208,12 +294,15 @@ restore() {
     echo "The database backup file is missing." >&2
     exit 1
   fi
+  pg_restore --list "$backup" >/dev/null
   connection=$(connection_string)
 
-  for ((index = 0; index < instance_count; index++)); do
-    port=$((start_port + index))
-    systemctl stop "livegen-${client_id}-${port}.service"
-  done
+  if [ "$restart_services" = true ]; then
+    for ((index = 0; index < instance_count; index++)); do
+      port=$((start_port + index))
+      systemctl stop "livegen-${client_id}-${port}.service"
+    done
+  fi
 
   psql --set=ON_ERROR_STOP=1 --dbname="$connection" --command="
     SELECT pg_terminate_backend(pid)
@@ -223,14 +312,49 @@ restore() {
   pg_restore --clean --if-exists --exit-on-error --no-owner --no-privileges \
     --dbname="$connection" "$backup"
 
-  for ((index = 0; index < instance_count; index++)); do
-    port=$((start_port + index))
-    service="livegen-${client_id}-${port}.service"
-    if systemctl list-unit-files --type=service --no-legend |
-       /usr/bin/grep -Fq "$service"; then
-      systemctl restart "$service"
-    fi
-  done
+  if [ "$restart_services" = true ]; then
+    for ((index = 0; index < instance_count; index++)); do
+      port=$((start_port + index))
+      service="livegen-${client_id}-${port}.service"
+      if systemctl list-unit-files --type=service --no-legend |
+         /usr/bin/grep -Fq "$service"; then
+        systemctl restart "$service"
+      fi
+    done
+  fi
+}
+
+verify_backup() {
+  local backup
+  if ! command -v pg_restore >/dev/null; then
+    echo "pg_restore is required to validate the database backup." >&2
+    exit 1
+  fi
+  if ! backup=$(read_backup_path) || [ ! -f "$backup" ]; then
+    echo "A completed database backup is required." >&2
+    exit 1
+  fi
+  pg_restore --list "$backup" >/dev/null
+}
+
+verify_rollback() {
+  local connection current_database backup
+  if ! command -v psql >/dev/null || ! command -v pg_restore >/dev/null; then
+    echo "psql and pg_restore are required to verify database rollback." >&2
+    exit 1
+  fi
+  if ! backup=$(read_backup_path) || [ ! -f "$backup" ]; then
+    echo "The database backup required for rollback verification is missing." >&2
+    exit 1
+  fi
+  pg_restore --list "$backup" >/dev/null
+  connection=$(connection_string)
+  current_database=$(psql --set=ON_ERROR_STOP=1 --tuples-only --no-align \
+    --dbname="$connection" --command='SELECT current_database();')
+  if [ "$current_database" != "$db_name" ]; then
+    echo "Database rollback verification connected to the wrong database." >&2
+    exit 1
+  fi
 }
 
 cleanup() {
@@ -238,14 +362,20 @@ cleanup() {
   if ! backup=$(read_backup_path); then
     return 0
   fi
-  /usr/bin/rm -f -- "$backup" "$state_file"
+  /usr/bin/rm -f -- "$backup" "$state_file" "${state_file}.changed"
 }
 
 case "$mode" in
+  validate) validate_inputs ;;
+  connectivity) connectivity ;;
+  backup) create_backup ;;
+  verify-backup) verify_backup ;;
   pre) predeploy ;;
   post) postdeploy ;;
   verify) verify ;;
-  restore) restore ;;
+  restore) restore true ;;
+  restore-paused) restore false ;;
+  verify-rollback) verify_rollback ;;
   cleanup) cleanup ;;
   *) echo "Unknown database deployment mode: $mode" >&2; exit 2 ;;
 esac
