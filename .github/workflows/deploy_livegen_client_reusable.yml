@@ -975,4 +975,5 @@ jobs:
 
       - name: Complete job
         if: ${{ always() }}
-        run: echo "Deployment job finished with status: ${{ job.status }}"
+        run: |
+          echo "Deployment job finished with status: ${{ job.status }}"
