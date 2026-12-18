@@ -70,7 +70,6 @@ jobs:
       ENV_FILE: ${{ inputs.env_file }}
       STORAGE_PATH: ${{ inputs.storage_path }}
       START_PORT: ${{ inputs.start_port }}
-      INSTANCE_COUNT: "2"
       DATABASE_SCRIPT: ${{ inputs.database_script }}
       DATABASE_VERIFY_SCRIPT: ${{ inputs.database_verify_script }}
       DATABASE_POSTDEPLOY_SCRIPT: ${{ inputs.database_postdeploy_script }}
@@ -87,6 +86,19 @@ jobs:
             FrontendActivationTests.test_demo_refuses_legacy_directory_containing_symlinks \
             FrontendActivationTests.test_demo_preserves_previous_release_files \
             FrontendActivationTests.test_demo_production_frontend_uses_current_release_link
+
+      - name: Resolve API Instance Count
+        run: |
+          upstream_id="$CLIENT_ID"
+          if [ "$CLIENT_ID" = prod ]; then
+            upstream_id=prd
+          fi
+          instance_count=$(
+            python3 "$GITHUB_WORKSPACE/.github/scripts/resolve-nginx-upstream-instance-count.py" \
+              "$GITHUB_WORKSPACE/nginx.conf" "livegen_${upstream_id}_api" "$START_PORT"
+          )
+          printf 'INSTANCE_COUNT=%s\n' "$instance_count" >> "$GITHUB_ENV"
+          echo "Resolved $instance_count API instances from upstream livegen_${upstream_id}_api."
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -125,7 +137,7 @@ jobs:
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
-          for ((index = 0; index < 4; index++)); do
+          for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
             for service in "livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service"; do
               fragment=$(systemctl show --property=FragmentPath --value "$service")
@@ -149,7 +161,8 @@ jobs:
              ! [[ "$HOSTNAME" =~ ^[A-Za-z0-9.-]+$ ]] ||
              ! [[ "$DB_NAME" =~ ^[a-z][a-z0-9_]*$ ]] ||
              ! [[ "$START_PORT" =~ ^[0-9]{4,5}$ ]] ||
-             [ "$START_PORT" -lt 1024 ] || [ "$START_PORT" -gt 65532 ] ||
+             ! [[ "$INSTANCE_COUNT" =~ ^([1-9]|10)$ ]] ||
+             [ "$START_PORT" -lt 1024 ] || [ "$START_PORT" -gt 65526 ] ||
              [[ "$DEPLOY_PATH" != /* ]] || [[ "$STORAGE_PATH" != /* ]] ||
              [[ "$ENV_FILE" != /* ]]; then
             echo "One or more client deployment inputs are invalid."
@@ -227,7 +240,7 @@ jobs:
           backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           services=()
-          for ((index = 0; index < 4; index++)); do
+          for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
             services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
           done
@@ -256,7 +269,7 @@ jobs:
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           api_backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           services=()
-          for ((index = 0; index < 4; index++)); do
+          for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
             services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
           done
@@ -307,7 +320,7 @@ jobs:
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           services=()
-          for ((index = 0; index < 4; index++)); do
+          for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
             services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
           done
@@ -654,7 +667,7 @@ jobs:
             activate "$nginx_config" "$state_file" "$candidate" "$HOSTNAME"
           candidate=''
           restore_required=false
-          for ((index = INSTANCE_COUNT; index < 4; index++)); do
+          for ((index = INSTANCE_COUNT; index < 10; index++)); do
             port=$((START_PORT + index))
             for service in "livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service"; do
               if sudo_with_password /usr/bin/test -f "/etc/systemd/system/$service"; then
@@ -895,7 +908,7 @@ jobs:
           backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           services=()
-          for ((index = 0; index < 4; index++)); do
+          for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
             services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
           done
@@ -930,7 +943,7 @@ jobs:
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
           services=()
-          for ((index = 0; index < 4; index++)); do
+          for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
             services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
           done
@@ -967,7 +980,7 @@ jobs:
           backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           services=()
-          for ((index = 0; index < 4; index++)); do
+          for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
             services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
           done
@@ -995,7 +1008,7 @@ jobs:
           backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           services=()
-          for ((index = 0; index < 4; index++)); do
+          for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
             services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
           done
@@ -1042,7 +1055,7 @@ jobs:
           backup_path="$RUNNER_TEMP/livegen-api-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           services=()
-          for ((index = 0; index < 4; index++)); do
+          for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
             services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
           done

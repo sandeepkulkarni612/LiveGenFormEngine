@@ -42,6 +42,8 @@ Do not replace the main Nginx configuration with a partially migrated version. I
 
 The repository's [`nginx.conf`](../nginx.conf) remains the workflow's source template for creating a missing client file. It still contains the legacy combined routes; do not copy it wholesale over the migrated live main configuration.
 
+For each deployment, the active `server 127.0.0.1:<port>` entries in that repository upstream block determine the API instance count. The entries must be consecutive, start at the wrapper's configured `start_port`, and contain between one and ten servers. The workflow creates, starts, and health-checks the matching API services, and writes the same ports into that client's `livegen-clients/<client_id>.conf`. For example, adding port `7313` to `livegen_sand_api` makes the next SAND deployment create and route to ports `7311`, `7312`, and `7313`. Missing, duplicate, non-consecutive, or over-ten upstream entries fail before backups or deployment changes.
+
 ## Editing after migration
 
 The workflows take a per-client backup, check that the file has not changed before installation, and restore only if the live file still matches the version deployed by that run. If a manual edit is detected, deployment or rollback stops and retains the backup rather than overwriting the edit.

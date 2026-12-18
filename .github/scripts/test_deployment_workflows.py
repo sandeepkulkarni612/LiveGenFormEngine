@@ -97,39 +97,69 @@ class ClientServiceNamingTests(unittest.TestCase):
             ("deploy_livegen_client_reusable.yml", "shri", 7351),
             ("deploy_livegen_demo_reusable.yml", "dev", 7261),
         ):
-            with self.subTest(workflow=filename), tempfile.TemporaryDirectory() as temp:
-                script = without_sudo(step_script(filename, "Configure and Restart Client APIs"))
-                for command in ("install", "rm", "systemctl", "curl"):
-                    script = script.replace(f"/usr/bin/{command}", f"mock_{command}")
-                script = """mock_install() { printf 'install %s\\n' "$4" >> "$TEST_LOG"; }
+            for instance_count in (2, 3, 10):
+                with self.subTest(workflow=filename, instance_count=instance_count), tempfile.TemporaryDirectory() as temp:
+                    script = without_sudo(step_script(filename, "Configure and Restart Client APIs"))
+                    for command in ("install", "rm", "systemctl", "curl"):
+                        script = script.replace(f"/usr/bin/{command}", f"mock_{command}")
+                    script = """mock_install() { printf 'install %s\\n' "$4" >> "$TEST_LOG"; }
 mock_rm() { printf 'remove %s\\n' "$3" >> "$TEST_LOG"; }
 mock_systemctl() { printf 'systemctl %s\\n' "$*" >> "$TEST_LOG"; }
 systemctl() { return 0; }
 mock_curl() { printf '{"Status":"Healthy"}'; }
 """ + script
-                log = Path(temp) / "commands"
-                env = dict(os.environ, CLIENT_ID=client, START_PORT=str(port),
-                           INSTANCE_COUNT="2", RUNNER_TEMP=temp, TEST_LOG=str(log),
-                           SUDO_PASSWORD="unused", DEPLOY_PATH="/tmp/livegen-test",
-                           ENV_FILE="/tmp/livegen-test.env", STORAGE_PATH="/tmp/livegen-storage")
-                result = subprocess.run(
-                    ["bash", "-e", "-o", "pipefail", "-s"], input=script,
-                    env=env, text=True, capture_output=True,
-                )
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                commands = log.read_text()
-                for current in (port, port + 1):
-                    named = f"livegen-{client}-{current}.service"
-                    self.assertIn(f"install /etc/systemd/system/{named}\n", commands)
-                    self.assertIn(f"systemctl restart {named}\n", commands)
-                    self.assertIn(f"systemctl disable --now livegen{current}.service\n", commands)
-                    self.assertIn(f"remove /etc/systemd/system/{named}.d/livegen-environment.conf\n", commands)
+                    log = Path(temp) / "commands"
+                    env = dict(os.environ, CLIENT_ID=client, START_PORT=str(port),
+                               INSTANCE_COUNT=str(instance_count), RUNNER_TEMP=temp, TEST_LOG=str(log),
+                               SUDO_PASSWORD="unused", DEPLOY_PATH="/tmp/livegen-test",
+                               ENV_FILE="/tmp/livegen-test.env", STORAGE_PATH="/tmp/livegen-storage")
+                    result = subprocess.run(
+                        ["bash", "-e", "-o", "pipefail", "-s"], input=script,
+                        env=env, text=True, capture_output=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    commands = log.read_text()
+                    for current in range(port, port + instance_count):
+                        named = f"livegen-{client}-{current}.service"
+                        self.assertIn(f"install /etc/systemd/system/{named}\n", commands)
+                        self.assertIn(f"systemctl restart {named}\n", commands)
+                        self.assertIn(f"systemctl disable --now livegen{current}.service\n", commands)
+                        self.assertIn(f"remove /etc/systemd/system/{named}.d/livegen-environment.conf\n", commands)
+                    extra_port = port + instance_count
+                    self.assertNotIn(
+                        f"install /etc/systemd/system/livegen-{client}-{extra_port}.service\n",
+                        commands,
+                    )
+
+
+class UpstreamInstanceCountWorkflowTests(unittest.TestCase):
+    def test_both_workflows_resolve_count_from_repository_upstream(self):
+        for filename in (
+            "deploy_livegen_client_reusable.yml",
+            "deploy_livegen_demo_reusable.yml",
+        ):
+            with self.subTest(workflow=filename):
+                workflow = (WORKFLOWS / filename).read_text()
+                step = step_script(filename, "Resolve API Instance Count")
+                self.assertIn("resolve-nginx-upstream-instance-count.py", step)
+                self.assertIn('"$GITHUB_WORKSPACE/nginx.conf"', step)
+                self.assertIn('>> "$GITHUB_ENV"', step)
+                self.assertNotIn('INSTANCE_COUNT: "2"', workflow)
+                self.assertIn('! [[ "$INSTANCE_COUNT" =~ ^([1-9]|10)$ ]]', workflow)
+                self.assertIn("for ((index = 0; index < 10; index++)); do", workflow)
+                self.assertIn("for ((index = INSTANCE_COUNT; index < 10; index++)); do", workflow)
+
+        demo_step = step_script(
+            "deploy_livegen_demo_reusable.yml", "Resolve API Instance Count"
+        )
+        self.assertIn("upstream_id=prd", demo_step)
 
 
 class DeploymentSequenceTests(unittest.TestCase):
     def test_client_and_demo_workflows_follow_backup_and_activation_gates(self):
         success_order = (
             "Checkout Source",
+            "Resolve API Instance Count",
             "Setup Node.js",
             "Validate Build Tools",
             "Install Frontend Dependencies",
@@ -761,10 +791,11 @@ mock_true() { return 0; }
                     env=helper_env, text=True, capture_output=True,
                 )
                 self.assertEqual(created.returncode, 0, created.stderr)
+                instance_count = 10 if client == "shri" else 3 if client == "sand" else 2
                 env = dict(
                     self.env, CLIENT_ID=client, HOSTNAME=f"{client}.livegentechnologies.com",
                     DEPLOY_PATH=f"/var/www/livegen_{client}_prod", START_PORT=str(port),
-                    INSTANCE_COUNT="2", GITHUB_WORKSPACE=bash_path(ROOT), TEST_CONFIG=bash_path(config),
+                    INSTANCE_COUNT=str(instance_count), GITHUB_WORKSPACE=bash_path(ROOT), TEST_CONFIG=bash_path(config),
                     TEST_INVENTORY=bash_path(inventory),
                     TEST_UNIT_DIR=bash_path(self.root / "units"), RUNNER_TEMP=bash_path(self.root),
                     GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
@@ -778,9 +809,9 @@ mock_true() { return 0; }
                 )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 upstream = config.read_text().split(f"upstream livegen_{client}_api {{", 1)[1].split("}", 1)[0]
-                self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
-                self.assertIn(f"127.0.0.1:{port}", upstream)
-                self.assertIn(f"127.0.0.1:{port + 1}", upstream)
+                self.assertEqual(upstream.count("server 127.0.0.1:"), instance_count)
+                for instance_port in range(port, port + instance_count):
+                    self.assertIn(f"127.0.0.1:{instance_port}", upstream)
                 self.assertIn(f"server_name {client}.livegentechnologies.com;", config.read_text())
                 self.assertEqual(state.read_text().splitlines()[0], "absent")
 
@@ -807,10 +838,14 @@ mock_true() { return 0; }
                 updated_upstream = config.read_text().split(
                     f"upstream livegen_{client}_api {{", 1
                 )[1].split("}", 1)[0]
-                self.assertIn(f"127.0.0.1:{updated_port}", updated_upstream)
-                self.assertIn(f"127.0.0.1:{updated_port + 1}", updated_upstream)
+                self.assertEqual(updated_upstream.count("server 127.0.0.1:"), instance_count)
+                for instance_port in range(updated_port, updated_port + instance_count):
+                    self.assertIn(f"127.0.0.1:{instance_port}", updated_upstream)
 
-    def run_demo_nginx(self, config, client, hostname, deploy, port, inventory_text="http {\n}\n"):
+    def run_demo_nginx(
+        self, config, client, hostname, deploy, port,
+        inventory_text="http {\n}\n", instance_count=2,
+    ):
         config.parent.mkdir(parents=True, exist_ok=True)
         bin_dir = self.root / "demo-nginx-bin"
         bin_dir.mkdir(exist_ok=True)
@@ -860,7 +895,7 @@ mock_true() { return 0; }
 """ + script
         env = dict(
             self.env, CLIENT_ID=client, HOSTNAME=hostname, DEPLOY_PATH=deploy,
-            START_PORT=str(port), INSTANCE_COUNT="2", GITHUB_WORKSPACE=bash_path(ROOT),
+            START_PORT=str(port), INSTANCE_COUNT=str(instance_count), GITHUB_WORKSPACE=bash_path(ROOT),
             TEST_CONFIG=bash_path(config), TEST_INVENTORY=bash_path(inventory),
             TEST_UNIT_DIR=bash_path(self.root / "units"), RUNNER_TEMP=bash_path(self.root),
             GITHUB_RUN_ID="123", GITHUB_RUN_ATTEMPT="1",
@@ -873,22 +908,24 @@ mock_true() { return 0; }
 
     def test_demo_nginx_creates_isolated_environment_configs(self):
         targets = (
-            ("dev", "dev.livegentechnologies.com", "/var/www/livegen_demo_dev", 7261, "dev"),
-            ("qa", "qa.livegentechnologies.com", "/var/www/livegen_demo_qa", 7271, "qa"),
-            ("uat", "uat.livegentechnologies.com", "/var/www/livegen_demo_uat", 7281, "uat"),
-            ("prod", "livegentechnologies.com", "/var/www/livegen_demo_prod", 7291, "prd"),
+            ("dev", "dev.livegentechnologies.com", "/var/www/livegen_demo_dev", 7261, "dev", 2),
+            ("qa", "qa.livegentechnologies.com", "/var/www/livegen_demo_qa", 7271, "qa", 2),
+            ("uat", "uat.livegentechnologies.com", "/var/www/livegen_demo_uat", 7281, "uat", 2),
+            ("prod", "livegentechnologies.com", "/var/www/livegen_demo_prod", 7291, "prd", 10),
         )
-        for client, hostname, deploy, port, upstream_name in targets:
+        for client, hostname, deploy, port, upstream_name, instance_count in targets:
             with self.subTest(client=client):
                 config = self.root / f"{client}-configs" / f"{client}.conf"
-                result = self.run_demo_nginx(config, client, hostname, deploy, port)
+                result = self.run_demo_nginx(
+                    config, client, hostname, deploy, port, instance_count=instance_count
+                )
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 upstream = config.read_text().split(
                     f"upstream livegen_{upstream_name}_api {{", 1
                 )[1].split("}", 1)[0]
-                self.assertEqual(upstream.count("server 127.0.0.1:"), 2)
-                self.assertIn(f"127.0.0.1:{port}", upstream)
-                self.assertIn(f"127.0.0.1:{port + 1}", upstream)
+                self.assertEqual(upstream.count("server 127.0.0.1:"), instance_count)
+                for instance_port in range(port, port + instance_count):
+                    self.assertIn(f"127.0.0.1:{instance_port}", upstream)
                 self.assertIn(f"server_name {hostname};", config.read_text())
 
     def test_demo_nginx_rejects_duplicate_upstream_without_changing_config(self):
