@@ -1,6 +1,24 @@
 name: LIVEGEN_TEST_PROD
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "ClientApplicationV3/**"
+      - "**/*.cs"
+      - "**/*.csproj"
+      - "**/*.sln"
+      - "**/*.slnx"
+      - "**/Directory.Build.*"
+      - "**/Directory.Packages.props"
+      - "global.json"
+      - "NuGet.Config"
+      - "**/appsettings*.json"
+      - "nginx.conf"
+      - ".github/scripts/**"
+      - ".github/workflows/deploy_livegen_client_reusable.yml"
+      - ".github/workflows/deploy_livegen_test_prod.yml"
   workflow_dispatch:
     inputs:
       database_script:
