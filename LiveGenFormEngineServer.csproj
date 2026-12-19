@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -39,6 +39,7 @@
     <Compile Remove="tests\**\*.cs" />
     <Content Remove="tests\**\*" />
     <None Remove="tests\**\*" />
+    <Folder Include="NewClientSetup\" />
     <Folder Include="wwwroot\" />
   </ItemGroup>
 
@@ -48,10 +49,10 @@
       <NodeSymlinkPath Condition="'$(NodeSymlinkPath)' == '' and Exists('C:\nvm4w\nodejs')">C:\nvm4w\nodejs</NodeSymlinkPath>
       <NpmExecutable Condition="'$(NodeSymlinkPath)' != '' and Exists('$(NodeSymlinkPath)\npm.cmd')">$(NodeSymlinkPath)\npm.cmd</NpmExecutable>
       <NpmExecutable Condition="'$(NpmExecutable)' == ''">npm</NpmExecutable>
-      <NpmInstallCommand Condition="'$(OS)' == 'Windows_NT' and '$(NodeSymlinkPath)' != ''">cmd /c &quot;set PATH=$(NodeSymlinkPath);%PATH% &amp;&amp; npm install --legacy-peer-deps&quot;</NpmInstallCommand>
-      <NpmBuildCommand Condition="'$(OS)' == 'Windows_NT' and '$(NodeSymlinkPath)' != ''">cmd /c &quot;set PATH=$(NodeSymlinkPath);%PATH% &amp;&amp; npm run build -- --configuration production&quot;</NpmBuildCommand>
-      <NpmInstallCommand Condition="'$(NpmInstallCommand)' == ''">&quot;$(NpmExecutable)&quot; install --legacy-peer-deps</NpmInstallCommand>
-      <NpmBuildCommand Condition="'$(NpmBuildCommand)' == ''">&quot;$(NpmExecutable)&quot; run build -- --configuration production</NpmBuildCommand>
+      <NpmInstallCommand Condition="'$(OS)' == 'Windows_NT' and '$(NodeSymlinkPath)' != ''">cmd /c "set PATH=$(NodeSymlinkPath);%PATH% &amp;&amp; npm install --legacy-peer-deps"</NpmInstallCommand>
+      <NpmBuildCommand Condition="'$(OS)' == 'Windows_NT' and '$(NodeSymlinkPath)' != ''">cmd /c "set PATH=$(NodeSymlinkPath);%PATH% &amp;&amp; npm run build -- --configuration production"</NpmBuildCommand>
+      <NpmInstallCommand Condition="'$(NpmInstallCommand)' == ''">"$(NpmExecutable)" install --legacy-peer-deps</NpmInstallCommand>
+      <NpmBuildCommand Condition="'$(NpmBuildCommand)' == ''">"$(NpmExecutable)" run build -- --configuration production</NpmBuildCommand>
     </PropertyGroup>
 
     <Exec WorkingDirectory="$(SpaRoot)" Command="$(NpmInstallCommand)" />

@@ -82,7 +82,7 @@ import { normalizeRoleFormCode } from '../settings/role-management/role-manageme
                 Welcome Back,
                 <span
                     class="bg-linear-to-r from-indigo-600 via-violet-600 to-blue-600 bg-clip-text text-transparent">
-                    LiveGen Dashboard
+                    Your Dashboard
                 </span>
 
                 <mat-icon class="align-middle text-amber-500" style="font-size:32px;width:32px;height:32px;line-height:32px;">emoji_people</mat-icon>

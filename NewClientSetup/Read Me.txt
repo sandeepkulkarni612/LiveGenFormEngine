@@ -1,0 +1,39 @@
+Step 1
+Connect to the ssh port
+
+Step 2
+this is our structure
+give the client 4 characters new name for db
+TARGET_DATABASES=(
+    "livegen_test_prod"
+    "livegen_demo_vasu"
+    "livegen_demo_shri"
+)
+
+Step 3
+sudo -u postgres psql -d postgres -c "SELECT current_user, current_database();"
+execute above command
+
+Step 4
+execute below command
+sudo -u postgres bash /mnt/RunInstanceServiceScript/DatabaseNewClientSetupScript/Clone_LiveGen_Databases.sh
+
+Step 5
+If you see this message then it successfully
+============================================
+ LIVEGEN DATABASE CLONING COMPLETED
+============================================
+
+Step 6
+Connect Each database and change the client details
+and rename with client code for folder name for uploaded file storage
+
+Step 7
+Go to /etc/livegen path and copy any client env file and rename the database and also file give the client name for example (test.env)
+
+Step 8
+create a client deployment yml file
+conform the port number for instances running
+
+step 9
+Go to cloudfire and add the routing
