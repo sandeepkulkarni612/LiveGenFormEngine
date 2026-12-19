@@ -203,6 +203,8 @@ jobs:
             echo "Creating client deployment directory: $DEPLOY_PATH"
             sudo_with_password /usr/bin/mkdir -p -- "$DEPLOY_PATH"
           fi
+          sudo_with_password /usr/bin/chown www-data:www-data -- "$DEPLOY_PATH"
+          sudo_with_password /usr/bin/chmod 755 -- "$DEPLOY_PATH"
           sudo_with_password /usr/bin/test -d "$DEPLOY_PATH"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}

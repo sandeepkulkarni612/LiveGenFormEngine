@@ -232,6 +232,14 @@ class DeploymentSequenceTests(unittest.TestCase):
                         'sudo_with_password /usr/bin/test -d "$DEPLOY_PATH"',
                         ensure_directory,
                     )
+                    self.assertIn(
+                        'sudo_with_password /usr/bin/chown www-data:www-data -- "$DEPLOY_PATH"',
+                        ensure_directory,
+                    )
+                    self.assertIn(
+                        'sudo_with_password /usr/bin/chmod 755 -- "$DEPLOY_PATH"',
+                        ensure_directory,
+                    )
                 failure_positions = [names.index(name) for name in failure_order]
                 self.assertEqual(failure_positions, sorted(failure_positions))
                 self.assertLess(names.index("Deployment Smoke Test"), failure_positions[0])
