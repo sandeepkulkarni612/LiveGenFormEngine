@@ -211,6 +211,27 @@ class DeploymentSequenceTests(unittest.TestCase):
                 names = step_names(filename)
                 positions = [names.index(name) for name in success_order]
                 self.assertEqual(positions, sorted(positions))
+                if filename == "deploy_livegen_client_reusable.yml":
+                    ensure_position = names.index("Ensure Client Deployment Directory")
+                    self.assertLess(
+                        names.index("Validate Database Connectivity"),
+                        ensure_position,
+                    )
+                    self.assertLess(
+                        ensure_position,
+                        names.index("Validate Rollback Configuration"),
+                    )
+                    ensure_directory = step_script(
+                        filename, "Ensure Client Deployment Directory"
+                    )
+                    self.assertIn(
+                        'sudo_with_password /usr/bin/mkdir -p -- "$DEPLOY_PATH"',
+                        ensure_directory,
+                    )
+                    self.assertIn(
+                        'sudo_with_password /usr/bin/test -d "$DEPLOY_PATH"',
+                        ensure_directory,
+                    )
                 failure_positions = [names.index(name) for name in failure_order]
                 self.assertEqual(failure_positions, sorted(failure_positions))
                 self.assertLess(names.index("Deployment Smoke Test"), failure_positions[0])

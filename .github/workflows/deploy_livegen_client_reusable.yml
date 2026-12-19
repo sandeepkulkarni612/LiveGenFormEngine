@@ -185,6 +185,28 @@ jobs:
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
+      - name: Ensure Client Deployment Directory
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          sudo_with_password() {
+            printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
+          }
+          if sudo_with_password /usr/bin/test -e "$DEPLOY_PATH"; then
+            if ! sudo_with_password /usr/bin/test -d "$DEPLOY_PATH"; then
+              echo "The client deployment path exists but is not a directory: $DEPLOY_PATH"
+              exit 1
+            fi
+          else
+            echo "Creating client deployment directory: $DEPLOY_PATH"
+            sudo_with_password /usr/bin/mkdir -p -- "$DEPLOY_PATH"
+          fi
+          sudo_with_password /usr/bin/test -d "$DEPLOY_PATH"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
       - name: Validate Rollback Configuration
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
