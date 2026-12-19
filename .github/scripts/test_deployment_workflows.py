@@ -806,6 +806,10 @@ mock_true() { return 0; }
                 config_dir = self.root / f"{client}-configs"
                 config_dir.mkdir()
                 config = config_dir / f"{client}.conf"
+                if client == "test":
+                    config.write_text(
+                        (ROOT / "NginxConfigUpdate" / "livegen-clients" / "test.conf").read_text()
+                    )
                 state = self.root / f"livegen-client-nginx-{client}-123-1.state"
                 created = subprocess.run(
                     ["bash", bash_path(nginx_backup_script), "backup",
@@ -835,7 +839,8 @@ mock_true() { return 0; }
                 for instance_port in range(port, port + instance_count):
                     self.assertIn(f"127.0.0.1:{instance_port}", upstream)
                 self.assertIn(f"server_name {client}.livegentechnologies.com;", config.read_text())
-                self.assertEqual(state.read_text().splitlines()[0], "absent")
+                expected_state = "present" if client == "test" else "absent"
+                self.assertEqual(state.read_text().splitlines()[0], expected_state)
 
                 cleaned = subprocess.run(
                     ["bash", bash_path(nginx_backup_script), "cleanup",
