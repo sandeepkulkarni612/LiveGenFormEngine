@@ -38,3 +38,96 @@ jobs:
       database_verify_script: ${{ inputs.database_verify_script }}
       database_postdeploy_script: ${{ inputs.database_postdeploy_script }}
     secrets: inherit
+
+  qa_tests:
+    name: QA post-deployment smoke tests
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      smoke_result: ${{ steps.run_qa_smoke.outcome }}
+    env:
+      PLAYWRIGHT_BASE_URL: https://qa.livegentechnologies.com
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.15.0
+          cache: npm
+
+      - name: Install Playwright
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run QA smoke tests
+        id: run_qa_smoke
+        run: npx playwright test
+
+      - name: Upload QA test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-playwright-results
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  report_qa_failure:
+    name: Report QA test failure
+    needs: qa_tests
+    if: ${{ always() && needs.qa_tests.outputs.smoke_result == 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Create or update QA failure issue
+        uses: actions/github-script@v7
+        env:
+          QA_URL: https://qa.livegentechnologies.com
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          script: |
+            const title = `[QA automated test failure] ${context.sha.slice(0, 7)}`;
+            const query = `repo:${context.repo.owner}/${context.repo.repo} is:issue is:open in:title "${title}"`;
+            const { data } = await github.rest.search.issuesAndPullRequests({
+              q: query,
+              per_page: 100
+            });
+            const existing = data.items.find(issue =>
+              !issue.pull_request && issue.title === title
+            );
+            const body = [
+              'Automated post-deployment QA smoke tests failed.',
+              '',
+              `- Environment: QA (${process.env.QA_URL})`,
+              `- Commit: \`${context.sha}\``,
+              `- Workflow run: ${process.env.RUN_URL}`,
+              '- Download the `qa-playwright-results` artifact from the workflow run for failure traces.',
+              '',
+              'Review the failed Playwright test and workflow logs, fix the issue, and rerun QA deployment tests.'
+            ].join('\n');
+
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body
+              });
+              core.notice(`Updated existing QA failure issue #${existing.number}.`);
+              return;
+            }
+
+            const { data: issue } = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title,
+              body
+            });
+            core.notice(`Created QA failure issue #${issue.number}.`);

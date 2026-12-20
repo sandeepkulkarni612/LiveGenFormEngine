@@ -129,6 +129,27 @@ class DemoServiceConfigurationTests(unittest.TestCase):
         self.assertLess(migrate_nginx, api_backup)
 
 
+class QAPostDeploymentWorkflowTests(unittest.TestCase):
+    def test_qa_smoke_tests_follow_successful_deployment_and_report_failures(self):
+        workflow = (WORKFLOWS / "deploy_livegen_demo_qa.yml").read_text()
+
+        self.assertIn("qa_tests:\n", workflow)
+        self.assertIn("    needs: deploy\n", workflow)
+        self.assertIn("PLAYWRIGHT_BASE_URL: https://qa.livegentechnologies.com", workflow)
+        self.assertIn("npx playwright test\n", workflow)
+        self.assertIn("qa-playwright-results", workflow)
+        self.assertIn("report_qa_failure:\n", workflow)
+        self.assertIn("needs.qa_tests.outputs.smoke_result == 'failure'", workflow)
+        self.assertIn("      issues: write\n", workflow)
+        self.assertIn("actions/github-script@v7", workflow)
+        self.assertIn("is:open in:title", workflow)
+
+        smoke_test = (ROOT / "e2e" / "qa-smoke.spec.ts").read_text()
+        self.assertIn("request.get('/api/status')", smoke_test)
+        self.assertIn("page.goto('/')", smoke_test)
+        self.assertIn("app-root", smoke_test)
+
+
 class ClientServiceNamingTests(unittest.TestCase):
     def test_client_uses_client_and_port_service_names_and_preserves_legacy_lookup(self):
         workflow = (WORKFLOWS / "deploy_livegen_client_reusable.yml").read_text()
