@@ -316,6 +316,63 @@ public static class AIFormSchemaValidator
             .ToArray();
     }
 
+    public static IReadOnlyList<string> ValidateRequestedContainerHierarchy(
+        JsonElement schema,
+        string instruction)
+    {
+        var errors = new List<string>();
+        foreach (var (childLabel, parentLabel) in FindNestedContainerRequirements(instruction))
+        {
+            if (!TryFindContainer(schema, parentLabel, out var parentContainer))
+            {
+                errors.Add(
+                    $"$ must contain the requested '{parentLabel}' container so '{childLabel}' can be nested inside it.");
+                continue;
+            }
+
+            if (!TryFindContainer(schema, childLabel, out _))
+            {
+                errors.Add(
+                    $"$ must contain the requested '{childLabel}' container.");
+                continue;
+            }
+
+            if (!ContainsContainer(parentContainer, childLabel))
+            {
+                errors.Add(
+                    $"$ must nest the requested '{childLabel}' section inside the '{parentLabel}' section.");
+            }
+        }
+
+        return errors;
+    }
+
+    public static IReadOnlyList<string> ValidateRequestedContainerFields(
+        JsonElement schema,
+        string instruction)
+    {
+        var errors = new List<string>();
+        foreach (var (containerLabel, fieldLabels) in FindRequestedContainerFields(instruction))
+        {
+            if (!TryFindContainer(schema, containerLabel, out var container))
+            {
+                errors.Add($"$ must contain the requested '{containerLabel}' container.");
+                continue;
+            }
+
+            foreach (var fieldLabel in fieldLabels)
+            {
+                if (!TryFindDirectField(container, fieldLabel))
+                {
+                    errors.Add(
+                        $"$ must contain the requested '{fieldLabel}' field inside the '{containerLabel}' container.");
+                }
+            }
+        }
+
+        return errors;
+    }
+
     public static IReadOnlyList<string> ValidateRequestedControlTypes(
         JsonElement schema,
         IEnumerable<(string Label, string Type)> requestedControls)
@@ -473,6 +530,241 @@ public static class AIFormSchemaValidator
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
     }
+
+    public static IReadOnlyList<(string ChildLabel, string ParentLabel)> FindNestedContainerRequirements(
+        string instruction)
+    {
+        const string labelPattern =
+            @"(?:[A-Z][\p{L}\p{N}]*(?:\s+|&|/|-))*[A-Z][\p{L}\p{N}]*";
+        var patterns = new[]
+        {
+            new Regex(
+                $@"(?<parent>{labelPattern})\s+(?i:section)\s+(?i:for)\s+.+?\s+" +
+                $@"(?i:and)\s+(?i:a)\s+(?i:nested)\s+(?<child>{labelPattern})\s+(?i:section)",
+                RegexOptions.CultureInvariant),
+            new Regex(
+                $@"(?i:nest|place|put)\s+(?i:the\s+)?(?<child>{labelPattern})\s+" +
+                $@"(?i:section|group)\s+(?i:inside|within|under)\s+(?i:the\s+)?" +
+                $@"(?<parent>{labelPattern})\s+(?i:section|group)",
+                RegexOptions.CultureInvariant),
+            new Regex(
+                $@"(?<child>{labelPattern})\s+(?i:section|group)\s+(?i:is\s+)?(?i:nested|placed)\s+" +
+                $@"(?i:inside|within|under)\s+(?i:the\s+)?(?<parent>{labelPattern})\s+" +
+                $"(?i:section|group)",
+                RegexOptions.CultureInvariant),
+            new Regex(
+                $@"(?<parent>{labelPattern})\s+(?i:section|group)\s+" +
+                $@"(?i:contains|includes|has|with)\s+(?i:the\s+)?" +
+                $@"(?<child>{labelPattern})\s+(?i:section|group)",
+                RegexOptions.CultureInvariant)
+        };
+        var requirements = new List<(string ChildLabel, string ParentLabel)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var pattern in patterns)
+        {
+            foreach (Match match in pattern.Matches(instruction))
+            {
+                var childLabel = match.Groups["child"].Value.Trim();
+                var parentLabel = match.Groups["parent"].Value.Trim();
+                if (!string.IsNullOrWhiteSpace(childLabel) &&
+                    !string.IsNullOrWhiteSpace(parentLabel) &&
+                    seen.Add($"{childLabel}\0{parentLabel}"))
+                {
+                    requirements.Add((childLabel, parentLabel));
+                }
+            }
+        }
+
+        return requirements;
+    }
+
+    public static IReadOnlyList<(string ContainerLabel, IReadOnlyList<string> FieldLabels)>
+        FindRequestedContainerFields(string instruction)
+    {
+        const string labelPattern =
+            @"(?:[A-Z][\p{L}\p{N}]*(?:\s+|&|/|-))*[A-Z][\p{L}\p{N}]*";
+        var containerPatterns = new[]
+        {
+            new Regex(
+                $@"(?<container>{labelPattern})\s+(?i:section)\s+(?i:for)\s+" +
+                @"(?<fields>.+?)(?=\s+(?i:and)\s+(?i:a)\s+(?i:nested)\s+|$)",
+                RegexOptions.CultureInvariant),
+            new Regex(
+                $@"(?i:(?:a\s+)?nested)\s+(?<container>{labelPattern})\s+(?i:section)\s+(?i:for)\s+" +
+                @"(?<fields>.+)$",
+                RegexOptions.CultureInvariant)
+        };
+        var requirements = new List<(string ContainerLabel, IReadOnlyList<string> FieldLabels)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var pattern in containerPatterns)
+        {
+            foreach (Match match in pattern.Matches(instruction))
+            {
+                var containerLabel = match.Groups["container"].Value.Trim();
+                var fieldsText = match.Groups["fields"].Value.Trim();
+                var fieldLabels = ParseRequestedFieldLabels(fieldsText);
+                var key = $"{containerLabel}\0{string.Join("\0", fieldLabels)}";
+                if (!string.IsNullOrWhiteSpace(containerLabel) &&
+                    fieldLabels.Count > 0 &&
+                    seen.Add(key))
+                {
+                    requirements.Add((containerLabel, fieldLabels));
+                }
+            }
+        }
+
+        return requirements;
+    }
+
+    public static IReadOnlyList<string> FindRequestedFieldOptions(
+        string instruction,
+        string fieldLabel)
+    {
+        var escapedLabel = Regex.Escape(fieldLabel);
+        var pattern = new Regex(
+            $@"(?i:{escapedLabel})\s+(?i:dropdown|drop\s+down)\s+(?i:with\s+options)\s+" +
+            @"(?<options>.+?)(?=,\s*(?i:email|phone|date|relationship|contact|full|gender)\b|$)",
+            RegexOptions.CultureInvariant);
+        var match = pattern.Match(instruction);
+        if (!match.Success)
+            return Array.Empty<string>();
+
+        return Regex.Split(match.Groups["options"].Value, @"\s*,\s*|\s+\band\b\s+", RegexOptions.IgnoreCase)
+            .Select(value => value.Trim().TrimEnd('.', '!', '?'))
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static IReadOnlyList<string> ParseRequestedFieldLabels(string fieldsText)
+    {
+        var normalized = Regex.Replace(
+            fieldsText,
+            @"(?<field>[\p{L}][\p{L}\p{N}]*(?:\s+[\p{L}\p{N}]+)*?)\s+" +
+            @"(?:dropdown|drop\s+down)\s+with\s+options\s+.+?\s+and\s+[^,]+(?=,\s*|$)",
+            "${field}",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return normalized
+            .Split([','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .SelectMany(value => Regex.Split(value, @"\s+\band\b\s+", RegexOptions.IgnoreCase))
+            .Select(value => Regex.Replace(
+                value,
+                @"^\s*and\s+",
+                "",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            .Select(value => Regex.Replace(
+                value,
+                @"\s+(?:dropdown|drop\s+down|text\s+area|multi-line\s+text)\s*$",
+                "",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            .Select(value => Regex.Replace(value.Trim(), @"[.!?]+$", ""))
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static bool TryFindContainer(
+        JsonElement element,
+        string label,
+        out JsonElement container)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            if (TryGetProperty(element, "type", out var type) &&
+                type.ValueKind == JsonValueKind.String &&
+                IsContainerType(type.GetString() ?? string.Empty) &&
+                MatchesContainerLabel(element, label))
+            {
+                container = element;
+                return true;
+            }
+
+            foreach (var property in element.EnumerateObject())
+            {
+                if (TryFindContainer(property.Value, label, out container))
+                    return true;
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in element.EnumerateArray())
+            {
+                if (TryFindContainer(item, label, out container))
+                    return true;
+            }
+        }
+
+        container = default;
+        return false;
+    }
+
+    private static bool ContainsContainer(JsonElement parent, string childLabel)
+    {
+        if (parent.ValueKind != JsonValueKind.Object)
+            return false;
+
+        foreach (var property in parent.EnumerateObject())
+        {
+            if (property.NameEquals("fields") ||
+                property.NameEquals("sections") ||
+                property.NameEquals("children"))
+            {
+                if (TryFindContainer(property.Value, childLabel, out _))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryFindDirectField(JsonElement container, string label)
+    {
+        if (container.ValueKind != JsonValueKind.Object)
+            return false;
+
+        foreach (var propertyName in new[] { "fields", "sections", "children" })
+        {
+            if (!TryGetProperty(container, propertyName, out var fields) ||
+                fields.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            foreach (var field in fields.EnumerateArray())
+            {
+                if (field.ValueKind == JsonValueKind.Object &&
+                    MatchesContainerLabel(field, label))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool MatchesContainerLabel(JsonElement container, string label)
+    {
+        foreach (var propertyName in new[] { "label", "title", "name" })
+        {
+            if (TryGetProperty(container, propertyName, out var value) &&
+                value.ValueKind == JsonValueKind.String &&
+                NormalizeLabel(value.GetString()) == NormalizeLabel(label))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string NormalizeLabel(string? label) =>
+        new((label ?? string.Empty)
+            .Where(char.IsLetterOrDigit)
+            .Select(char.ToLowerInvariant)
+            .ToArray());
 
     private static void ValidateFieldArray(
         JsonElement fields,

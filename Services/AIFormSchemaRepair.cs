@@ -300,6 +300,8 @@ public static class AIFormSchemaRepair
             schema.Remove("label");
         }
 
+        RemoveUnsupportedRootProperties(schema, changes);
+
         if (string.IsNullOrWhiteSpace(GetString(schema["title"])) &&
             !string.IsNullOrWhiteSpace(fallbackTitle))
         {
@@ -309,6 +311,259 @@ public static class AIFormSchemaRepair
 
         NormalizeLegacyChildren(schema["fields"] as JsonArray, "fields", changes);
         return changes;
+    }
+
+    public static IReadOnlyList<string> RepairRequestedContainerFields(
+        JsonObject schema,
+        string instruction,
+        IEnumerable<(string Label, string Type)> databaseControls)
+    {
+        var requirements = AIFormSchemaValidator.FindRequestedContainerFields(instruction);
+        var nestedRequirements = AIFormSchemaValidator.FindNestedContainerRequirements(instruction);
+        if (requirements.Count == 0)
+            return Array.Empty<string>();
+
+        var supportedTypes = databaseControls
+            .Select(control => control.Type)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var changes = new List<string>();
+        var rootFields = schema["fields"] as JsonArray;
+        if (rootFields is null)
+            return changes;
+
+        var parentLabel = nestedRequirements.FirstOrDefault().ParentLabel;
+        if (string.IsNullOrWhiteSpace(parentLabel))
+            parentLabel = requirements[0].ContainerLabel;
+
+        var parentContainer = FindContainer(rootFields, parentLabel);
+        if (parentContainer is null)
+        {
+            parentContainer = CreateContainer(parentLabel);
+            parentContainer["fields"] = rootFields.DeepClone();
+            schema["fields"] = new JsonArray(parentContainer);
+            rootFields = schema["fields"]!.AsArray();
+            changes.Add($"Created the requested '{parentLabel}' container.");
+        }
+
+        foreach (var (containerLabel, fieldLabels) in requirements)
+        {
+            var container = string.Equals(containerLabel, parentLabel, StringComparison.OrdinalIgnoreCase)
+                ? parentContainer
+                : FindContainer(rootFields, containerLabel);
+
+            if (container is null)
+            {
+                container = CreateContainer(containerLabel);
+                AddContainerToParent(parentContainer, container);
+                changes.Add($"Created the requested '{containerLabel}' container.");
+            }
+            else if (!string.Equals(containerLabel, parentLabel, StringComparison.OrdinalIgnoreCase))
+            {
+                MoveContainerIntoParent(parentContainer, container, rootFields);
+            }
+
+            var nestedFields = container["fields"] as JsonArray ?? new JsonArray();
+            container["fields"] = nestedFields;
+            foreach (var fieldLabel in fieldLabels)
+            {
+                if (ContainsDirectField(nestedFields, fieldLabel))
+                    continue;
+
+                var field = CreateRequestedField(
+                    fieldLabel,
+                    instruction,
+                    supportedTypes,
+                    string.Equals(containerLabel, parentLabel, StringComparison.OrdinalIgnoreCase)
+                        ? null
+                        : containerLabel);
+                if (field is null)
+                    continue;
+
+                nestedFields.Add(field);
+                changes.Add(
+                    $"Added the requested '{fieldLabel}' field to '{containerLabel}'.");
+            }
+        }
+
+        return changes;
+    }
+
+    private static void RemoveUnsupportedRootProperties(
+        JsonObject schema,
+        List<string> changes)
+    {
+        var allowedProperties = new HashSet<string>(
+            ["id", "title", "formTitle", "description", "type", "layout", "fields", "sections"],
+            StringComparer.OrdinalIgnoreCase);
+        foreach (var property in schema.ToArray())
+        {
+            if (allowedProperties.Contains(property.Key))
+                continue;
+
+            schema.Remove(property.Key);
+            changes.Add($"Removed unsupported root property '{property.Key}'.");
+        }
+    }
+
+    private static JsonObject CreateContainer(string label)
+    {
+        return new JsonObject
+        {
+            ["type"] = "section",
+            ["name"] = CreateFieldName(label),
+            ["label"] = label,
+            ["fields"] = new JsonArray()
+        };
+    }
+
+    private static JsonObject? CreateRequestedField(
+        string label,
+        string instruction,
+        HashSet<string> supportedTypes,
+        string? containerLabel)
+    {
+        var normalizedLabel = NormalizeFieldLabel(label);
+        var type = normalizedLabel switch
+        {
+            var value when value.Contains("dateofbirth", StringComparison.Ordinal) &&
+                supportedTypes.Contains("date") => "date",
+            var value when value.Contains("gender", StringComparison.Ordinal) &&
+                supportedTypes.Contains("select") => "select",
+            var value when value.Contains("email", StringComparison.Ordinal) &&
+                supportedTypes.Contains("email") => "email",
+            var value when value.Contains("phone", StringComparison.Ordinal) &&
+                supportedTypes.Contains("tel") => "tel",
+            _ when supportedTypes.Contains("text") => "text",
+            _ => null
+        };
+        if (type is null)
+            return null;
+
+        var field = new JsonObject
+        {
+            ["type"] = type,
+            ["name"] = containerLabel is null
+                ? CreateFieldName(label)
+                : CreateFieldName($"{containerLabel} {label}"),
+            ["label"] = HumanizeFieldName(label)
+        };
+        if (type == "select")
+        {
+            var optionItems = new JsonArray();
+            foreach (var option in AIFormSchemaValidator.FindRequestedFieldOptions(
+                         instruction,
+                         label))
+            {
+                optionItems.Add(new JsonObject
+                {
+                    ["text"] = option,
+                    ["value"] = option.ToLowerInvariant()
+                });
+            }
+            field["optionItems"] = optionItems;
+        }
+
+        return field;
+    }
+
+    private static JsonObject? FindContainer(JsonArray fields, string label)
+    {
+        foreach (var field in fields)
+        {
+            if (field is not JsonObject fieldObject)
+                continue;
+            if (IsContainer(fieldObject) &&
+                MatchesLabel(fieldObject, label))
+            {
+                return fieldObject;
+            }
+
+            if (fieldObject["fields"] is JsonArray nestedFields &&
+                FindContainer(nestedFields, label) is JsonObject nestedContainer)
+            {
+                return nestedContainer;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsContainer(JsonObject field) =>
+        field["type"]?.GetValue<string>() is string type &&
+        (type.Equals("section", StringComparison.OrdinalIgnoreCase) ||
+         type.Equals("repeater", StringComparison.OrdinalIgnoreCase) ||
+         type.Equals("repeatable-section", StringComparison.OrdinalIgnoreCase));
+
+    private static bool MatchesLabel(JsonObject field, string label) =>
+        new[] { "label", "title", "name" }
+            .Select(property => GetString(field[property]))
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Any(value => NormalizeFieldLabel(value!) == NormalizeFieldLabel(label));
+
+    private static bool ContainsDirectField(JsonArray fields, string label) =>
+        fields.OfType<JsonObject>().Any(field => MatchesLabel(field, label));
+
+    private static void AddContainerToParent(JsonObject parent, JsonObject container)
+    {
+        var fields = parent["fields"] as JsonArray ?? new JsonArray();
+        parent["fields"] = fields;
+        fields.Add(container);
+    }
+
+    private static void MoveContainerIntoParent(
+        JsonObject parent,
+        JsonObject container,
+        JsonArray rootFields)
+    {
+        if (parent["fields"] is JsonArray parentFields &&
+            parentFields.Any(field => ReferenceEquals(field, container)))
+        {
+            return;
+        }
+
+        RemoveContainerReference(rootFields, container);
+        AddContainerToParent(parent, container);
+    }
+
+    private static bool RemoveContainerReference(JsonArray fields, JsonObject container)
+    {
+        for (var index = 0; index < fields.Count; index++)
+        {
+            if (ReferenceEquals(fields[index], container))
+            {
+                fields.RemoveAt(index);
+                return true;
+            }
+
+            if (fields[index] is JsonObject field &&
+                field["fields"] is JsonArray nestedFields &&
+                RemoveContainerReference(nestedFields, container))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string NormalizeFieldLabel(string? label) =>
+        new((label ?? string.Empty)
+            .Where(char.IsLetterOrDigit)
+            .Select(char.ToLowerInvariant)
+            .ToArray());
+
+    private static string CreateFieldName(string label)
+    {
+        var words = Regex.Split(label, @"[^A-Za-z0-9]+")
+            .Where(word => !string.IsNullOrWhiteSpace(word))
+            .ToArray();
+        if (words.Length == 0)
+            return "field";
+
+        var name = words[0].ToLowerInvariant();
+        foreach (var word in words.Skip(1))
+            name += char.ToUpperInvariant(word[0]) + word[1..].ToLowerInvariant();
+        return name;
     }
 
     private static bool TryNormalizeFieldMap(JsonObject schema, List<string> changes)
@@ -401,6 +656,39 @@ public static class AIFormSchemaRepair
         return changes;
     }
 
+    public static IReadOnlyList<string> NormalizeValidationPatterns(
+        JsonObject schema,
+        IEnumerable<(string Type, string Pattern)> validationPatterns)
+    {
+        var patterns = validationPatterns
+            .Where(item => !string.IsNullOrWhiteSpace(item.Pattern))
+            .ToArray();
+        var customMarker = patterns
+            .FirstOrDefault(item =>
+                string.Equals(item.Type, "Custom", StringComparison.OrdinalIgnoreCase))
+            .Pattern;
+        var allowedPatterns = patterns
+            .Where(item => !string.Equals(item.Pattern, customMarker, StringComparison.Ordinal))
+            .Select(item => item.Pattern)
+            .ToHashSet(StringComparer.Ordinal);
+        var changes = new List<string>();
+
+        NormalizeValidationPatterns(
+            schema["fields"] as JsonArray,
+            "fields",
+            allowedPatterns,
+            customMarker,
+            changes);
+        NormalizeValidationPatterns(
+            schema["sections"] as JsonArray,
+            "sections",
+            allowedPatterns,
+            customMarker,
+            changes);
+
+        return changes;
+    }
+
     public static IReadOnlyList<string> NormalizeExplicitSignatureFallbacks(
         JsonObject schema,
         IEnumerable<(string Label, string Type)> explicitlyRequestedControls)
@@ -482,6 +770,68 @@ public static class AIFormSchemaRepair
             NormalizeFieldDefaults(field, type, fieldPath, changes, fieldNames);
             NormalizeFields(field["fields"] as JsonArray, databaseControls, $"{fieldPath}.fields", changes, fieldNames);
             NormalizeFields(field["children"] as JsonArray, databaseControls, $"{fieldPath}.children", changes, fieldNames);
+        }
+    }
+
+    private static void NormalizeValidationPatterns(
+        JsonArray? fields,
+        string path,
+        HashSet<string> allowedPatterns,
+        string? customMarker,
+        List<string> changes)
+    {
+        if (fields is null)
+            return;
+
+        for (var index = 0; index < fields.Count; index++)
+        {
+            if (fields[index] is not JsonObject field)
+                continue;
+
+            var fieldPath = $"{path}[{index}]";
+            if (field["regexPattern"] is JsonValue regexPattern &&
+                regexPattern.TryGetValue<string>(out var pattern) &&
+                !string.IsNullOrWhiteSpace(pattern) &&
+                (string.Equals(pattern, customMarker, StringComparison.Ordinal) ||
+                 !allowedPatterns.Contains(pattern)))
+            {
+                field["regexPattern"] = string.Empty;
+                changes.Add(
+                    $"Replaced unsupported '{fieldPath}.regexPattern' with an empty pattern.");
+            }
+
+            if (field["validations"] is JsonArray validations)
+            {
+                for (var validationIndex = 0; validationIndex < validations.Count; validationIndex++)
+                {
+                    if (validations[validationIndex] is not JsonObject validation ||
+                        validation["pattern"] is not JsonValue validationPattern ||
+                        !validationPattern.TryGetValue<string>(out var validationValue) ||
+                        string.IsNullOrWhiteSpace(validationValue) ||
+                        (!string.Equals(validationValue, customMarker, StringComparison.Ordinal) &&
+                         allowedPatterns.Contains(validationValue)))
+                    {
+                        continue;
+                    }
+
+                    validation["pattern"] = string.Empty;
+                    changes.Add(
+                        $"Replaced unsupported '{fieldPath}.validations[{validationIndex}].pattern' with an empty pattern.");
+                }
+            }
+
+            NormalizeValidationPatterns(
+                field["fields"] as JsonArray,
+                $"{fieldPath}.fields",
+                allowedPatterns,
+                customMarker,
+                changes);
+            NormalizeValidationPatterns(
+                field["children"] as JsonArray,
+                $"{fieldPath}.children",
+                allowedPatterns,
+                customMarker,
+                changes);
         }
     }
 

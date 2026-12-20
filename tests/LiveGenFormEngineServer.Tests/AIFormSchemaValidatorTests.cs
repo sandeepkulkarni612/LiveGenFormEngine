@@ -334,6 +334,189 @@ public sealed class AIFormSchemaValidatorTests
     }
 
     [Test]
+    public void RejectsRequestedSectionWhenItIsNotNestedInsideParentSection()
+    {
+        using var document = Parse("""
+            {
+              "title": "Patient Intake",
+              "fields": [
+                {
+                  "type": "section",
+                  "name": "personalDetails",
+                  "label": "Personal Details",
+                  "fields": [
+                    {"type":"text","name":"fullName","label":"Full Name"}
+                  ]
+                },
+                {
+                  "type": "section",
+                  "name": "emergencyContact",
+                  "label": "Emergency Contact",
+                  "fields": [
+                    {"type":"text","name":"contactName","label":"Contact Name"}
+                  ]
+                }
+              ]
+            }
+            """);
+
+        var errors = AIFormSchemaValidator.ValidateRequestedContainerHierarchy(
+            document.RootElement,
+            "Nest the Emergency Contact section within the Personal Details section.");
+
+        Assert.That(errors, Has.Some.Contains("Emergency Contact"));
+        Assert.That(errors, Has.Some.Contains("Personal Details"));
+    }
+
+    [Test]
+    public void AcceptsRequestedSectionNestedInsideParentSection()
+    {
+        using var document = Parse("""
+            {
+              "title": "Patient Intake",
+              "fields": [{
+                "type": "section",
+                "name": "personalDetails",
+                "label": "Personal Details",
+                "fields": [
+                  {"type":"text","name":"fullName","label":"Full Name"},
+                  {
+                    "type": "section",
+                    "name": "emergencyContact",
+                    "label": "Emergency Contact",
+                    "fields": [
+                      {"type":"text","name":"contactName","label":"Contact Name"}
+                    ]
+                  }
+                ]
+              }]
+            }
+            """);
+
+        var errors = AIFormSchemaValidator.ValidateRequestedContainerHierarchy(
+            document.RootElement,
+            "Emergency Contact section is nested within Personal Details section.");
+
+        Assert.That(errors, Is.Empty);
+    }
+
+    [Test]
+    public void RejectsNestedEmergencyContactWhenItIsASiblingOfPersonalDetails()
+    {
+        using var document = Parse("""
+            {
+              "title": "Patient Intake",
+              "fields": [
+                {
+                  "type": "section",
+                  "name": "personalDetails",
+                  "label": "Personal Details",
+                  "fields": [
+                    {"type":"text","name":"fullName","label":"Full Name"}
+                  ]
+                },
+                {
+                  "type": "section",
+                  "name": "emergencyContact",
+                  "label": "Emergency Contact",
+                  "fields": [
+                    {"type":"text","name":"contactName","label":"Contact Name"}
+                  ]
+                }
+              ]
+            }
+            """);
+
+        var errors = AIFormSchemaValidator.ValidateRequestedContainerHierarchy(
+            document.RootElement,
+            "Create a patient intake form with a Personal Details section for full name, date of birth, " +
+            "gender dropdown with options Female, Male, and Prefer not to say, email, phone, and a nested " +
+            "Emergency Contact section for contact name, relationship, and phone.");
+
+        Assert.That(errors, Has.Some.Contains("Emergency Contact"));
+        Assert.That(errors, Has.Some.Contains("Personal Details"));
+    }
+
+    [Test]
+    public void RejectsMissingFieldsInsideRequestedContainerSections()
+    {
+        using var document = Parse("""
+            {
+              "title": "Patient Intake",
+              "fields": [{
+                "type": "section",
+                "name": "personalDetails",
+                "label": "Personal Details",
+                "fields": [
+                  {
+                    "type":"section",
+                    "name":"emergencyContact",
+                    "label":"Emergency Contact",
+                    "fields":[
+                      {"type":"text","name":"contactName","label":"Contact Name"}
+                    ]
+                  }
+                ]
+              }]
+            }
+            """);
+
+        var errors = AIFormSchemaValidator.ValidateRequestedContainerFields(
+            document.RootElement,
+            "Create a patient intake form with a Personal Details section for full name, date of birth, " +
+            "gender dropdown with options Female, Male, and Prefer not to say, email, phone, and a nested " +
+            "Emergency Contact section for contact name, relationship, and phone.");
+
+        Assert.That(errors, Has.Some.Contains("Emergency Contact"));
+        Assert.That(errors, Has.Some.Contains("full name"));
+        Assert.That(errors, Has.Some.Contains("date of birth"));
+        Assert.That(errors, Has.Some.Contains("gender"));
+        Assert.That(errors, Has.Some.Contains("email"));
+        Assert.That(errors, Has.Some.Contains("relationship"));
+        Assert.That(errors, Has.Some.Contains("phone"));
+    }
+
+    [Test]
+    public void AcceptsFieldsInsideRequestedContainerSections()
+    {
+        using var document = Parse("""
+            {
+              "title": "Patient Intake",
+              "fields": [{
+                "type": "section",
+                "name": "personalDetails",
+                "label": "Personal Details",
+                "fields": [
+                  {"type":"text","name":"fullName","label":"Full Name"},
+                  {"type":"date","name":"dateOfBirth","label":"Date of Birth"},
+                  {"type":"select","name":"gender","label":"Gender"},
+                  {"type":"email","name":"email","label":"Email"},
+                  {"type":"tel","name":"phone","label":"Phone"},
+                  {
+                    "type":"section",
+                    "name":"emergencyContact",
+                    "label":"Emergency Contact",
+                    "fields":[
+                      {"type":"text","name":"contactName","label":"Contact Name"},
+                      {"type":"text","name":"relationship","label":"Relationship"},
+                      {"type":"tel","name":"phone","label":"Phone"}
+                    ]
+                  }
+                ]
+              }]
+            }
+            """);
+
+        var errors = AIFormSchemaValidator.ValidateRequestedContainerFields(
+            document.RootElement,
+            "Create a patient intake form with a Personal Details section for full name, date of birth, " +
+            "gender dropdown with options Female, Male, and Prefer not to say, email, phone, and a nested " +
+            "Emergency Contact section for contact name, relationship, and phone.");
+
+        Assert.That(errors, Is.Empty);
+    }
+
+    [Test]
     public void RejectsPatternsNotFoundInDatabaseCatalog()
     {
         using var document = Parse("""
@@ -604,6 +787,86 @@ public sealed class AIFormSchemaValidatorTests
         Assert.That(schema["fields"]![0]!["name"]!.GetValue<string>(), Is.EqualTo("photoRequired"));
         Assert.That(schema["fields"]![1]!["name"]!.GetValue<string>(), Is.EqualTo("incidentPhotos"));
         Assert.That(errors, Is.Empty, string.Join(Environment.NewLine, errors));
+    }
+
+    [Test]
+    public void RepairsExampleWrapperRootAndMissingRequestedContainerFields()
+    {
+        var schema = AIFormSchemaRepair.ParseObject("""
+            {
+              "approvedPrompt": "Create a patient intake form",
+              "name": "Patient intake",
+              "dataType": "varchar",
+              "isEnable": true,
+              "fieldLock": false,
+              "isVisible": true,
+              "controlCss": "form-control",
+              "isRequired": true,
+              "placeholder": "",
+              "errorMessage": "",
+              "regexPattern": "",
+              "fields": [{
+                "type": "text",
+                "name": "fullName",
+                "label": "Full Name"
+              }]
+            }
+            """)!;
+        var instruction =
+            "Create a patient intake form with a Personal Details section for full name, date of birth, " +
+            "gender dropdown with options Female, Male, and Prefer not to say, email, phone, and a nested " +
+            "Emergency Contact section for contact name, relationship, and phone.";
+
+        AIFormSchemaRepair.NormalizeRootStructure(schema, instruction);
+        AIFormSchemaRepair.RepairRequestedContainerFields(
+            schema,
+            instruction,
+            ControlTypes.Select(type => (Label: type, Type: type)));
+
+        using var document = JsonDocument.Parse(schema.ToJsonString());
+        var errors = AIFormSchemaValidator.Validate(
+                document.RootElement,
+                ControlTypes,
+                ValidationPatterns,
+                _sampleSchemas,
+                ["section"],
+                requireFormTitle: true)
+            .Concat(AIFormSchemaValidator.ValidateRequestedContainerFields(
+                document.RootElement,
+                instruction))
+            .Concat(AIFormSchemaValidator.ValidateRequestedContainerHierarchy(
+                document.RootElement,
+                instruction))
+            .ToArray();
+
+        Assert.That(schema["approvedPrompt"], Is.Null);
+        Assert.That(schema["name"], Is.Null);
+        Assert.That(schema["fields"]!.AsArray(), Has.Count.EqualTo(1));
+        Assert.That(schema["fields"]![0]!["label"]!.GetValue<string>(), Is.EqualTo("Personal Details"));
+        Assert.That(errors, Is.Empty, string.Join(Environment.NewLine, errors));
+    }
+
+    [Test]
+    public void ReplacesUnsupportedGeneratedRegexPatternsWithEmptyPatterns()
+    {
+        var schema = AIFormSchemaRepair.ParseObject("""
+            {
+              "title": "Patient Intake",
+              "fields": [
+                {"type":"text","name":"fullName","label":"Full Name","regexPattern":""},
+                {"type":"email","name":"email","label":"Email","regexPattern":"^[^@]+@[^@]+$"},
+                {"type":"tel","name":"phone","label":"Phone","regexPattern":"^[0-9]{10}$"}
+              ]
+            }
+            """)!;
+
+        var repairs = AIFormSchemaRepair.NormalizeValidationPatterns(
+            schema,
+            [("Email", "email-pattern"), ("Phone", "phone-pattern")]);
+
+        Assert.That(schema["fields"]![1]!["regexPattern"]!.GetValue<string>(), Is.Empty);
+        Assert.That(schema["fields"]![2]!["regexPattern"]!.GetValue<string>(), Is.Empty);
+        Assert.That(repairs, Has.Count.EqualTo(2));
     }
 
     [Test]

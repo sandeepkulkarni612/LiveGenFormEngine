@@ -370,6 +370,9 @@ CRITICAL RULES:
                     .Concat(AIFormSchemaRepair.NormalizeControlTypes(
                         generatedSchema,
                         databaseControlReferences))
+                    .Concat(AIFormSchemaRepair.NormalizeValidationPatterns(
+                        generatedSchema,
+                        validationPatterns))
                     .Concat(AIFormSchemaRepair.NormalizeExplicitSignatureFallbacks(
                         generatedSchema,
                         explicitlyRequestedControls))
@@ -387,6 +390,12 @@ CRITICAL RULES:
                 repairs = repairs
                     .Concat(AIFormSchemaRepair.NormalizeContainerNames(generatedSchema))
                     .ToArray();
+                repairs = repairs
+                    .Concat(AIFormSchemaRepair.RepairRequestedContainerFields(
+                        generatedSchema,
+                        request.Description,
+                        databaseControlReferences))
+                    .ToArray();
 
                 if (repairs.Length > 0)
                     _logger.LogInformation("AI form schema helper applied repairs: {Repairs}", repairs);
@@ -403,6 +412,12 @@ CRITICAL RULES:
                         .Concat(AIFormSchemaValidator.ValidateRequestedControlTypes(
                             document.RootElement,
                             explicitlyRequestedControls))
+                        .Concat(AIFormSchemaValidator.ValidateRequestedContainerHierarchy(
+                            document.RootElement,
+                            request.Description))
+                        .Concat(AIFormSchemaValidator.ValidateRequestedContainerFields(
+                            document.RootElement,
+                            request.Description))
                         .ToArray();
                     if (validationErrors.Length > 0)
                     {
@@ -473,9 +488,7 @@ Return only valid JSON with no markdown or explanation.
                     }
                 }
 
-                if (request.ExistingSchema.HasValue ||
-                    explicitlyRequestedControls.Count > 0 ||
-                    requiredContainerTypes.Count > 0)
+                if (request.ExistingSchema.HasValue)
                 {
                     var verificationPrompt = @"
 You are a strict verifier of requested LiveGen form requirements.
@@ -997,7 +1010,8 @@ Current document content:
                 ["model"] = model,
                 ["messages"] = allMessages,
                 ["temperature"] = settings.Temperature,
-                ["max_tokens"] = settings.MaxTokens
+                ["max_tokens"] = settings.MaxTokens,
+                ["think"] = false
             };
             if (requireJsonResponse)
                 payload["response_format"] = new { type = "json_object" };
@@ -1033,13 +1047,14 @@ Current document content:
                 }
 
                 using var doc = JsonDocument.Parse(responseBody);
-                var content   = doc.RootElement
-                    .GetProperty("choices")[0]
-                    .GetProperty("message")
-                    .GetProperty("content")
-                    .GetString();
+                var content = ExtractChatCompletionContent(doc.RootElement, requireJsonResponse);
+                if (string.IsNullOrWhiteSpace(content))
+                {
+                    _logger.LogWarning(
+                        "LiveGenAI returned a chat completion without usable content.");
+                }
 
-                return (content?.Trim(), null);
+                return (content, null);
             }
             catch (TaskCanceledException)
             {
@@ -1051,6 +1066,74 @@ Current document content:
                 _logger.LogError(ex, "Exception calling LiveGenAI.");
                 return (null, $"LiveGenAI connection error: {ex.Message}");
             }
+        }
+
+        public static string? ExtractChatCompletionContent(
+            JsonElement response,
+            bool requireJsonResponse = false)
+        {
+            if (response.ValueKind != JsonValueKind.Object ||
+                !response.TryGetProperty("choices", out var choices) ||
+                choices.ValueKind != JsonValueKind.Array ||
+                choices.GetArrayLength() == 0)
+            {
+                return null;
+            }
+
+            var choice = choices[0];
+            if (choice.ValueKind != JsonValueKind.Object)
+                return null;
+
+            if (choice.TryGetProperty("message", out var fallbackMessage) &&
+                fallbackMessage.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var propertyName in new[] { "content", "reasoning_content", "reasoning" })
+                {
+                    if (TryGetNonEmptyString(fallbackMessage, propertyName, out var value))
+                    {
+                        if (!requireJsonResponse || CanParseJsonObject(value))
+                            return value;
+                    }
+                }
+            }
+
+            if (TryGetNonEmptyString(choice, "text", out var choiceText) &&
+                (!requireJsonResponse || CanParseJsonObject(choiceText)))
+            {
+                return choiceText;
+            }
+
+            return null;
+        }
+
+        private static bool CanParseJsonObject(string value)
+        {
+            try
+            {
+                AIFormSchemaRepair.ParseObject(value);
+                return true;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryGetNonEmptyString(
+            JsonElement element,
+            string propertyName,
+            out string value)
+        {
+            if (element.TryGetProperty(propertyName, out var property) &&
+                property.ValueKind == JsonValueKind.String)
+            {
+                value = property.GetString()?.Trim() ?? string.Empty;
+                if (!string.IsNullOrWhiteSpace(value))
+                    return true;
+            }
+
+            value = string.Empty;
+            return false;
         }
 
         private static string SanitizeFileName(string raw)

@@ -174,6 +174,9 @@ public class RegisterServices
         services.AddScoped<IEmployeeDocumentService, EmployeeDocumentService>();
         services.AddScoped<IFormHelpStepService, FormHelpStepService>();
         services.AddScoped<IAIFormTrainerService, AIFormTrainerService>();
+        services.AddScoped<LiveGenFormEngineServer.Controllers.AIController>();
+        services.AddScoped<IAIFormGenerationService, AIFormGenerationService>();
+        services.AddSingleton<IAIFormTrainerAutomationService, AIFormTrainerAutomationService>();
         services.AddScoped<ILeaveManagementService, LeaveManagementService>();
 
         services.AddScoped<IMobileUsersService, MobileUsersService>();

@@ -8,7 +8,10 @@ namespace LiveGenFormEngineServer.Controllers;
 [Authorize]
 [ApiController]
 [Route("api/[controller]")]
-public sealed class AIFormTrainerController(IAIFormTrainerService service) : ControllerBase
+public sealed class AIFormTrainerController(
+    IAIFormTrainerService service,
+    IAIFormTrainerAutomationService automationService,
+    IHeaderTokenValidationService tokenService) : ControllerBase
 {
     [HttpGet("state")]
     [EndpointSummary("Get saved AI trainer state")]
@@ -77,5 +80,33 @@ public sealed class AIFormTrainerController(IAIFormTrainerService service) : Con
         {
             return BadRequest(new ProblemDetails { Title = "Invalid reviewed example", Detail = exception.Message });
         }
+    }
+
+    [HttpPost("build-all")]
+    [EndpointSummary("Automatically build all approved AI trainer examples")]
+    [EndpointDescription("Starts background generation and persistence for all 100 trainer prompts.")]
+    [ProducesResponseType(typeof(AIFormTrainerAutomationStatusResponse), StatusCodes.Status202Accepted)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public ActionResult<AIFormTrainerAutomationStatusResponse> BuildAll()
+    {
+        var schema = tokenService.GetUserSchemaName()?.Trim();
+        var email = tokenService.GetUserEmail()?.Trim();
+        if (string.IsNullOrWhiteSpace(schema) || string.IsNullOrWhiteSpace(email))
+            return Unauthorized();
+
+        if (!automationService.StartBuildAll(schema, email))
+        {
+            return Conflict(automationService.GetStatus());
+        }
+
+        return Accepted(automationService.GetStatus());
+    }
+
+    [HttpGet("automation-status")]
+    [EndpointSummary("Get automatic AI trainer build status")]
+    [ProducesResponseType(typeof(AIFormTrainerAutomationStatusResponse), StatusCodes.Status200OK)]
+    public ActionResult<AIFormTrainerAutomationStatusResponse> GetAutomationStatus()
+    {
+        return Ok(automationService.GetStatus());
     }
 }
