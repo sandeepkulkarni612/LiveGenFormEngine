@@ -24,7 +24,7 @@ include /etc/nginx/conf.d/livegen-clients/*.conf;
 3. Add the include directive above inside the `http {}` block of `/etc/nginx/nginx.conf`.
 4. Move each existing client's API `upstream`, HTTP-to-HTTPS redirect server block, and HTTPS server block from the main configuration into its own file. Preserve its current hostname, document root, certificates, headers, and proxy settings. Remove those moved blocks from the main configuration.
 5. Remove each migrated hostname from any shared HTTP redirect `server_name` list. A client hostname must not remain in the main configuration as well as its client file.
-6. Use `<client_id>.conf` as the file name. The current repository environments are `dev`, `qa`, `uat`, `prod`, `dnya`, `sand`, `sart`, `sneh`, `vasu`, and `shri`. The demo `prod` client uses the `livegen_prd_api` upstream; the other current clients use their matching client ID in the upstream name.
+6. Use `<client_id>.conf` as the file name, except Demo PROD uses `demo.conf` while its workflow client ID remains `prod`. The current repository environments are `dev`, `qa`, `uat`, `demo` (Demo PROD), `dnya`, `sand`, `sart`, `sneh`, `vasu`, and `shri`. Demo PROD uses the `livegen_prd_api` upstream and `/etc/livegen/demo.env`; the other current clients use their matching client ID in the upstream name and environment file.
 7. Validate the complete combined configuration and check that each hostname/upstream is defined only once:
 
    ```bash

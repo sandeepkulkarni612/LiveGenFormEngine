@@ -7,7 +7,7 @@ readonly PRODUCTION_PORT_MAX=7267
 readonly MAX_INSTANCE_COUNT=11
 readonly APP_DIR="/var/www/livegen_demo_prod"
 readonly DLL_PATH="${APP_DIR}/LiveGenFormEngineServer.dll"
-readonly ENV_FILE="/etc/livegen/prod.env"
+readonly ENV_FILE="/etc/livegen/demo.env"
 readonly NGINX_CONF="/etc/nginx/nginx.conf"
 readonly CLOUD_STORAGE_PATH="/mnt/CloudStorage/DB_Files"
 
@@ -53,8 +53,8 @@ for command_name in awk cat chmod chown grep install mktemp mv nginx rm systemct
 done
 
 if [[ ! -r "$ENV_FILE" ]]; then
-    echo "Required production environment file is missing or unreadable: $ENV_FILE" >&2
-    echo "Create it with the production settings before running this script." >&2
+    echo "Required demo environment file is missing or unreadable: $ENV_FILE" >&2
+    echo "Create it with the demo production settings before running this script." >&2
     exit 1
 fi
 

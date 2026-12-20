@@ -64,6 +64,7 @@ jobs:
 
     env:
       CLIENT_ID: ${{ inputs.client_id }}
+      NGINX_CONFIG_ID: ${{ inputs.client_id == 'prod' && 'demo' || inputs.client_id }}
       HOSTNAME: ${{ inputs.hostname }}
       DEPLOY_PATH: ${{ inputs.deploy_path }}
       DB_NAME: ${{ inputs.db_name }}
@@ -256,7 +257,7 @@ jobs:
           state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            backup "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$state_file"
+            backup "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$state_file"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -277,7 +278,7 @@ jobs:
             verify-backup "$publish_path" "$DEPLOY_PATH" "$api_backup_path" /etc/systemd/system "${services[@]}"
           nginx_state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            verify "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$nginx_state_file"
+            verify "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$nginx_state_file"
           if [ -n "$DATABASE_SCRIPT" ] || [ -n "$DATABASE_POSTDEPLOY_SCRIPT" ]; then
             db_state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
             db_backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
@@ -568,7 +569,7 @@ jobs:
               }
             ' "$1"
           }
-          nginx_config="/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf"
+          nginx_config="/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf"
           candidate=''
           source_file=''
           input_file=''
@@ -955,7 +956,7 @@ jobs:
           }
           sudo_with_password /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            restore "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$state_file"
+            restore "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$state_file"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -1016,7 +1017,7 @@ jobs:
             verify "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
           nginx_state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            verify "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$nginx_state_file"
+            verify "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$nginx_state_file"
           sudo_with_password /usr/sbin/nginx -t
           db_state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           if sudo_with_password /usr/bin/test -f "${db_state_file}.changed"; then
@@ -1073,7 +1074,7 @@ jobs:
           state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            cleanup "/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf" "$state_file"
+            cleanup "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$state_file"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 

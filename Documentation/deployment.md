@@ -77,7 +77,8 @@ The reusable workflow:
 2. Publishes the API with the embedded frontend build skipped and builds a
    versioned Angular release separately.
 3. Requires the environment's `/etc/livegen/*.env` file to specify its
-   dedicated database using `ConnectionStrings__DefaultConnection`.
+   dedicated database using `ConnectionStrings__DefaultConnection`. Demo PROD
+   uses `/etc/livegen/demo.env`.
 4. Backs up the API and service configuration, deploys to
    `/var/www/livegen_demo_*`, configures two systemd instances, and checks
    `/health`.

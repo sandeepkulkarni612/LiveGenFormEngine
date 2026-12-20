@@ -66,9 +66,19 @@ class DemoServiceConfigurationTests(unittest.TestCase):
                 self.assertIn(f"      client_id: {name}\n", caller)
                 self.assertIn(f'      start_port: "{port}"\n', caller)
                 self.assertIn("    secrets: inherit\n", caller)
+                if name == "prod":
+                    self.assertIn("      env_file: /etc/livegen/demo.env\n", caller)
 
     def test_demo_workflow_matches_each_environment_to_its_branch(self):
         workflow = (WORKFLOWS / "deploy_livegen_demo_reusable.yml").read_text()
+        self.assertIn(
+            "NGINX_CONFIG_ID: ${{ inputs.client_id == 'prod' && 'demo' || inputs.client_id }}",
+            workflow,
+        )
+        self.assertEqual(workflow.count("${NGINX_CONFIG_ID}.conf"), 6)
+        self.assertNotIn("${CLIENT_ID}.conf", workflow)
+        self.assertTrue((ROOT / "NginxConfigSettings" / "livegen-clients" / "demo.conf").is_file())
+        self.assertFalse((ROOT / "NginxConfigSettings" / "livegen-clients" / "prod.conf").exists())
         for name, branch in (("dev", "DEV"), ("qa", "QA"), ("uat", "UAT"), ("prod", "main")):
             with self.subTest(environment=name):
                 self.assertIn(
@@ -816,7 +826,7 @@ mock_true() { return 0; }
                 config = config_dir / f"{client}.conf"
                 if client == "test":
                     config.write_text(
-                        (ROOT / "NginxConfigUpdate" / "livegen-clients" / "test.conf").read_text()
+                        (ROOT / "NginxConfigSettings" / "livegen-clients" / "test.conf").read_text()
                     )
                 state = self.root / f"livegen-client-nginx-{client}-123-1.state"
                 created = subprocess.run(
@@ -914,7 +924,7 @@ mock_true() { return 0; }
             "deploy_livegen_demo_reusable.yml", "Validate and Reload Nginx"
         ))
         script = script.replace(
-            'nginx_config="/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf"',
+            'nginx_config="/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf"',
             'nginx_config="$TEST_CONFIG"',
         )
         script = script.replace("/usr/sbin/nginx", "mock_nginx")
@@ -929,7 +939,9 @@ mock_systemctl() { return 0; }
 mock_true() { return 0; }
 """ + script
         env = dict(
-            self.env, CLIENT_ID=client, HOSTNAME=hostname, DEPLOY_PATH=deploy,
+            self.env, CLIENT_ID=client,
+            NGINX_CONFIG_ID="demo" if client == "prod" else client,
+            HOSTNAME=hostname, DEPLOY_PATH=deploy,
             START_PORT=str(port), INSTANCE_COUNT=str(instance_count), GITHUB_WORKSPACE=bash_path(ROOT),
             TEST_CONFIG=bash_path(config), TEST_INVENTORY=bash_path(inventory),
             TEST_UNIT_DIR=bash_path(self.root / "units"), RUNNER_TEMP=bash_path(self.root),
@@ -950,7 +962,8 @@ mock_true() { return 0; }
         )
         for client, hostname, deploy, port, upstream_name, instance_count in targets:
             with self.subTest(client=client):
-                config = self.root / f"{client}-configs" / f"{client}.conf"
+                config_name = "demo" if client == "prod" else client
+                config = self.root / f"{client}-configs" / f"{config_name}.conf"
                 result = self.run_demo_nginx(
                     config, client, hostname, deploy, port, instance_count=instance_count
                 )
@@ -964,12 +977,12 @@ mock_true() { return 0; }
                 self.assertIn(f"server_name {hostname};", config.read_text())
 
     def test_demo_nginx_ignores_hostname_substrings_outside_server_name(self):
-        config = self.root / "prod-configs" / "prod.conf"
-        prod_config = (ROOT / "NginxConfigSettings" / "livegen-clients" / "prod.conf").read_text()
+        config = self.root / "demo-configs" / "demo.conf"
+        prod_config = (ROOT / "NginxConfigSettings" / "livegen-clients" / "demo.conf").read_text()
         config.parent.mkdir(parents=True, exist_ok=True)
         config.write_text(prod_config)
         inventory = (
-            "# configuration file /etc/nginx/conf.d/livegen-clients/prod.conf:\n"
+            "# configuration file /etc/nginx/conf.d/livegen-clients/demo.conf:\n"
             f"{prod_config}\n"
             "# Previous certificate note for livegentechnologies.com\n"
         )
@@ -982,8 +995,8 @@ mock_true() { return 0; }
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_demo_nginx_rejects_duplicate_exact_server_name(self):
-        config = self.root / "prod-configs" / "prod.conf"
-        prod_config = (ROOT / "NginxConfigSettings" / "livegen-clients" / "prod.conf").read_text()
+        config = self.root / "demo-configs" / "demo.conf"
+        prod_config = (ROOT / "NginxConfigSettings" / "livegen-clients" / "demo.conf").read_text()
         config.parent.mkdir(parents=True, exist_ok=True)
         config.write_text(prod_config)
         duplicate = (
@@ -1003,7 +1016,7 @@ mock_true() { return 0; }
         self.assertIn("2 server_name directive(s) in its client file and 3 across nginx -T", result.stdout)
 
     def test_demo_nginx_rejects_duplicate_upstream_without_changing_config(self):
-        config = self.root / "prod-configs" / "prod.conf"
+        config = self.root / "demo-configs" / "demo.conf"
         result = self.run_demo_nginx(
             config, "prod", "livegentechnologies.com", "/var/www/livegen_demo_prod", 7291,
             "upstream livegen_prd_api {\n}\n",

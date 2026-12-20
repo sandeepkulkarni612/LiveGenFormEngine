@@ -27,7 +27,7 @@ jobs:
       hostname: livegentechnologies.com
       deploy_path: /var/www/livegen_demo_prod
       db_name: livegen_demo_prod
-      env_file: /etc/livegen/prod.env
+      env_file: /etc/livegen/demo.env
       storage_path: /mnt/CloudStorage/DB_Files/prod
       environment_name: LIVEGEN_DEMO_PROD
       start_port: "7291"
