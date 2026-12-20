@@ -540,6 +540,34 @@ jobs:
               END { if (found != 1 || in_server) exit 2 }
             ' "$1"
           }
+          count_server_name_hostname() {
+            /usr/bin/awk -v hostname="$HOSTNAME" '
+              {
+                line = $0
+                sub(/#.*/, "", line)
+                if (!in_names) {
+                  if (line !~ /^[[:space:]]*server_name([[:space:]]|$)/) next
+                  sub(/^[[:space:]]*server_name[[:space:]]*/, "", line)
+                  in_names = 1
+                  matches_hostname = 0
+                }
+                gsub(/;/, " ; ", line)
+                count = split(line, names, /[[:space:]]+/)
+                for (i = 1; i <= count; i++) {
+                  if (names[i] == hostname) matches_hostname = 1
+                  if (names[i] == ";") {
+                    if (matches_hostname) hostname_count++
+                    in_names = 0
+                    matches_hostname = 0
+                  }
+                }
+              }
+              END {
+                if (in_names) exit 2
+                print hostname_count+0
+              }
+            ' "$1"
+          }
           nginx_config="/etc/nginx/conf.d/livegen-clients/${CLIENT_ID}.conf"
           candidate=''
           source_file=''
@@ -580,14 +608,14 @@ jobs:
           inventory_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-inventory.XXXXXX")
           sudo_with_password /usr/sbin/nginx -T > "$inventory_file"
           if [ -f "$nginx_config" ]; then
-            if ! /usr/bin/grep -Fq "$HOSTNAME" "$input_file"; then
+            local_host_count=$(count_server_name_hostname "$input_file")
+            if [ "$local_host_count" -eq 0 ]; then
               echo "The existing client Nginx file has no matching hostname; refusing to overwrite it."
               exit 1
             fi
-            local_host_count=$(/usr/bin/awk -v hostname="$HOSTNAME" 'index($0, hostname) { count++ } END { print count+0 }' "$input_file")
-            all_host_count=$(/usr/bin/awk -v hostname="$HOSTNAME" 'index($0, hostname) { count++ } END { print count+0 }' "$inventory_file")
+            all_host_count=$(count_server_name_hostname "$inventory_file")
             if [ "$local_host_count" -ne "$all_host_count" ]; then
-              echo "Client $CLIENT_ID has ambiguous Nginx hostname configuration."
+              echo "Client $CLIENT_ID has ambiguous Nginx hostname configuration: hostname '$HOSTNAME' appears in $local_host_count server_name directive(s) in its client file and $all_host_count across nginx -T."
               exit 1
             fi
             server_file=$(/usr/bin/mktemp "$RUNNER_TEMP/livegen-nginx-server.XXXXXX")

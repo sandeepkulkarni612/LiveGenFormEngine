@@ -963,6 +963,45 @@ mock_true() { return 0; }
                     self.assertIn(f"127.0.0.1:{instance_port}", upstream)
                 self.assertIn(f"server_name {hostname};", config.read_text())
 
+    def test_demo_nginx_ignores_hostname_substrings_outside_server_name(self):
+        config = self.root / "prod-configs" / "prod.conf"
+        prod_config = (ROOT / "NginxConfigSettings" / "livegen-clients" / "prod.conf").read_text()
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(prod_config)
+        inventory = (
+            "# configuration file /etc/nginx/conf.d/livegen-clients/prod.conf:\n"
+            f"{prod_config}\n"
+            "# Previous certificate note for livegentechnologies.com\n"
+        )
+
+        result = self.run_demo_nginx(
+            config, "prod", "livegentechnologies.com", "/var/www/livegen_demo_prod", 7291,
+            inventory_text=inventory, instance_count=10,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_demo_nginx_rejects_duplicate_exact_server_name(self):
+        config = self.root / "prod-configs" / "prod.conf"
+        prod_config = (ROOT / "NginxConfigSettings" / "livegen-clients" / "prod.conf").read_text()
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(prod_config)
+        duplicate = (
+            "\n# configuration file /etc/nginx/sites-enabled/legacy.conf:\n"
+            "    server {\n"
+            "        listen 443 ssl;\n"
+            "        server_name livegentechnologies.com;\n"
+            "    }\n"
+        )
+
+        result = self.run_demo_nginx(
+            config, "prod", "livegentechnologies.com", "/var/www/livegen_demo_prod", 7291,
+            inventory_text=prod_config + duplicate, instance_count=10,
+        )
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("2 server_name directive(s) in its client file and 3 across nginx -T", result.stdout)
+
     def test_demo_nginx_rejects_duplicate_upstream_without_changing_config(self):
         config = self.root / "prod-configs" / "prod.conf"
         result = self.run_demo_nginx(
