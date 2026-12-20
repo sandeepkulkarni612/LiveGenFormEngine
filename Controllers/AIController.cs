@@ -155,6 +155,8 @@ namespace LiveGenFormEngineServer.Controllers
                 }));
             var controlSemanticsRef =
                 AIFormSchemaValidator.DescribeSupportedControlTypes(databaseControlReferences);
+            var controlCatalogRef =
+                AIFormSchemaValidator.DescribeControlCatalog(databaseControlReferences);
             var explicitlyRequestedControls =
                 AIFormSchemaValidator.FindExplicitlyRequestedControlTypes(
                     request.Description,
@@ -227,6 +229,7 @@ Your task: Apply ONLY the requested changes. Follow these rules strictly:
 
 {controlTypeRef}
 {controlSemanticsRef}
+{controlCatalogRef}
 {requestedControlsRef}
 {validationPatternRef}
 {sampleStructureRef}
@@ -269,6 +272,7 @@ Use this top-level schema shape, matching the database sample forms:
 
 {controlTypeRef}
 {controlSemanticsRef}
+{controlCatalogRef}
 {requestedControlsRef}
 {validationPatternRef}
 {sampleStructureRef}
@@ -394,7 +398,15 @@ CRITICAL RULES:
                     .Concat(AIFormSchemaRepair.RepairRequestedContainerFields(
                         generatedSchema,
                         request.Description,
-                        databaseControlReferences))
+                        databaseControlReferences,
+                        validationPatterns))
+                    .ToArray();
+                repairs = repairs
+                    .Concat(AIFormSchemaRepair.RepairRequestedControlTypes(
+                        generatedSchema,
+                        request.Description,
+                        databaseControlReferences,
+                        validationPatterns))
                     .ToArray();
 
                 if (repairs.Length > 0)

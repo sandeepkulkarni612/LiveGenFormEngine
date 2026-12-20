@@ -89,12 +89,15 @@ public sealed class AIFormTrainerController(
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public ActionResult<AIFormTrainerAutomationStatusResponse> BuildAll()
     {
-        var schema = tokenService.GetUserSchemaName()?.Trim();
-        var email = tokenService.GetUserEmail()?.Trim();
-        if (string.IsNullOrWhiteSpace(schema) || string.IsNullOrWhiteSpace(email))
+        var userSchemaName = tokenService.GetUserSchemaName();
+        var userEmail = tokenService.GetUserEmail();
+        if (string.IsNullOrWhiteSpace(userSchemaName) ||
+            string.IsNullOrWhiteSpace(userEmail))
+        {
             return Unauthorized();
+        }
 
-        if (!automationService.StartBuildAll(schema, email))
+        if (!automationService.StartBuildAll(userSchemaName, userEmail))
         {
             return Conflict(automationService.GetStatus());
         }

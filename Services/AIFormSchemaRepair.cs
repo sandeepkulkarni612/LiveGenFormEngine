@@ -316,16 +316,21 @@ public static class AIFormSchemaRepair
     public static IReadOnlyList<string> RepairRequestedContainerFields(
         JsonObject schema,
         string instruction,
-        IEnumerable<(string Label, string Type)> databaseControls)
+        IEnumerable<(string Label, string Type)> databaseControls,
+        IEnumerable<(string Type, string Pattern)> validationPatterns)
     {
         var requirements = AIFormSchemaValidator.FindRequestedContainerFields(instruction);
         var nestedRequirements = AIFormSchemaValidator.FindNestedContainerRequirements(instruction);
         if (requirements.Count == 0)
             return Array.Empty<string>();
 
-        var supportedTypes = databaseControls
-            .Select(control => control.Type)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var promptFields = AIFormPromptPlanner.PlanFields(
+            instruction,
+            databaseControls,
+            validationPatterns)
+            .ToDictionary(
+                field => $"{field.ContainerLabel}\0{field.Label}",
+                StringComparer.OrdinalIgnoreCase);
         var changes = new List<string>();
         var rootFields = schema["fields"] as JsonArray;
         if (rootFields is null)
@@ -369,13 +374,15 @@ public static class AIFormSchemaRepair
                 if (ContainsDirectField(nestedFields, fieldLabel))
                     continue;
 
-                var field = CreateRequestedField(
-                    fieldLabel,
-                    instruction,
-                    supportedTypes,
-                    string.Equals(containerLabel, parentLabel, StringComparison.OrdinalIgnoreCase)
-                        ? null
-                        : containerLabel);
+                var field = promptFields.TryGetValue(
+                    $"{containerLabel}\0{fieldLabel}",
+                    out var promptField)
+                    ? AIFormPromptPlanner.CreateField(
+                        promptField,
+                        string.Equals(containerLabel, parentLabel, StringComparison.OrdinalIgnoreCase)
+                            ? null
+                            : containerLabel)
+                    : null;
                 if (field is null)
                     continue;
 
@@ -383,6 +390,100 @@ public static class AIFormSchemaRepair
                 changes.Add(
                     $"Added the requested '{fieldLabel}' field to '{containerLabel}'.");
             }
+        }
+
+        return changes;
+    }
+
+    public static IReadOnlyList<string> RepairRequestedControlTypes(
+        JsonObject schema,
+        string instruction,
+        IEnumerable<(string Label, string Type)> databaseControls,
+        IEnumerable<(string Type, string Pattern)> validationPatterns)
+    {
+        var controls = databaseControls.ToArray();
+        var plans = AIFormPromptPlanner.PlanExplicitControls(
+            instruction,
+            controls,
+            validationPatterns);
+        if (plans.Count == 0)
+            return Array.Empty<string>();
+
+        var changes = new List<string>();
+        var rootFields = schema["fields"] as JsonArray;
+        if (rootFields is null)
+        {
+            rootFields = new JsonArray();
+            schema["fields"] = rootFields;
+        }
+
+        var formSection = FindContainer(rootFields, "Form Details");
+        if (formSection is null)
+        {
+            formSection = CreateContainer("Form Details");
+            formSection["fields"] = rootFields.DeepClone();
+            schema["fields"] = new JsonArray(formSection);
+            rootFields = schema["fields"]!.AsArray();
+            changes.Add("Created a Form Details section for requested controls.");
+        }
+
+        var sectionFields = formSection["fields"] as JsonArray ?? new JsonArray();
+        formSection["fields"] = sectionFields;
+
+        foreach (var plan in plans)
+        {
+            var existingField = FindDirectField(sectionFields, plan.Label);
+            if (existingField is not null &&
+                !plan.Type.Equals("section", StringComparison.OrdinalIgnoreCase) &&
+                !plan.Type.Equals("repeater", StringComparison.OrdinalIgnoreCase))
+            {
+                existingField["type"] = plan.Type;
+                existingField["regexPattern"] = plan.RegexPattern;
+                if (plan.Options.Count > 0)
+                {
+                    existingField["optionItems"] = new JsonArray(
+                        plan.Options.Select(option => new JsonObject
+                        {
+                            ["text"] = option,
+                            ["value"] = option.ToLowerInvariant()
+                        }).ToArray());
+                }
+                changes.Add(
+                    $"Changed '{plan.Label}' to the requested '{plan.Type}' control.");
+                continue;
+            }
+
+            if (existingField is not null)
+                continue;
+
+            if (plan.Type.Equals("section", StringComparison.OrdinalIgnoreCase))
+            {
+                var section = CreateContainer(plan.Label);
+                sectionFields.Add(section);
+                changes.Add($"Added the requested '{plan.Label}' section.");
+                continue;
+            }
+
+            if (plan.Type.Equals("repeater", StringComparison.OrdinalIgnoreCase))
+            {
+                var repeater = CreateContainer(plan.Label);
+                repeater["type"] = "repeater";
+                repeater["fields"] = new JsonArray(
+                    AIFormPromptPlanner.CreateField(
+                        new AIFormPromptField(
+                            plan.ContainerLabel,
+                            $"{plan.Label} item",
+                            "text",
+                            string.Empty,
+                            Array.Empty<string>()),
+                        plan.Label));
+                sectionFields.Add(repeater);
+                changes.Add($"Added the requested '{plan.Label}' repeater.");
+                continue;
+            }
+
+            sectionFields.Add(AIFormPromptPlanner.CreateField(plan));
+            changes.Add($"Added the requested '{plan.Label}' control.");
         }
 
         return changes;
@@ -414,56 +515,6 @@ public static class AIFormSchemaRepair
             ["label"] = label,
             ["fields"] = new JsonArray()
         };
-    }
-
-    private static JsonObject? CreateRequestedField(
-        string label,
-        string instruction,
-        HashSet<string> supportedTypes,
-        string? containerLabel)
-    {
-        var normalizedLabel = NormalizeFieldLabel(label);
-        var type = normalizedLabel switch
-        {
-            var value when value.Contains("dateofbirth", StringComparison.Ordinal) &&
-                supportedTypes.Contains("date") => "date",
-            var value when value.Contains("gender", StringComparison.Ordinal) &&
-                supportedTypes.Contains("select") => "select",
-            var value when value.Contains("email", StringComparison.Ordinal) &&
-                supportedTypes.Contains("email") => "email",
-            var value when value.Contains("phone", StringComparison.Ordinal) &&
-                supportedTypes.Contains("tel") => "tel",
-            _ when supportedTypes.Contains("text") => "text",
-            _ => null
-        };
-        if (type is null)
-            return null;
-
-        var field = new JsonObject
-        {
-            ["type"] = type,
-            ["name"] = containerLabel is null
-                ? CreateFieldName(label)
-                : CreateFieldName($"{containerLabel} {label}"),
-            ["label"] = HumanizeFieldName(label)
-        };
-        if (type == "select")
-        {
-            var optionItems = new JsonArray();
-            foreach (var option in AIFormSchemaValidator.FindRequestedFieldOptions(
-                         instruction,
-                         label))
-            {
-                optionItems.Add(new JsonObject
-                {
-                    ["text"] = option,
-                    ["value"] = option.ToLowerInvariant()
-                });
-            }
-            field["optionItems"] = optionItems;
-        }
-
-        return field;
     }
 
     private static JsonObject? FindContainer(JsonArray fields, string label)
@@ -502,6 +553,9 @@ public static class AIFormSchemaRepair
 
     private static bool ContainsDirectField(JsonArray fields, string label) =>
         fields.OfType<JsonObject>().Any(field => MatchesLabel(field, label));
+
+    private static JsonObject? FindDirectField(JsonArray fields, string label) =>
+        fields.OfType<JsonObject>().FirstOrDefault(field => MatchesLabel(field, label));
 
     private static void AddContainerToParent(JsonObject parent, JsonObject container)
     {

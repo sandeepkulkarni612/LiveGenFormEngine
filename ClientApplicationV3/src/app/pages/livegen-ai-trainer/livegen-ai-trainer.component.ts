@@ -328,6 +328,9 @@ export class LivegenAITrainerComponent implements OnInit, OnDestroy {
   private normalizeFieldsRecursive(fields: any[]): any[] {
     return fields.map(field => {
       const normalized = { ...field };
+      if (typeof field.type === 'string') {
+        normalized.type = field.type.trim().toLowerCase();
+      }
       if (Array.isArray(field.optionItems)) {
         normalized.optionItems = field.optionItems.map((option: any) => ({
           ...option,

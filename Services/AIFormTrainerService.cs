@@ -14,7 +14,7 @@ public interface IAIFormTrainerService
         string promptId,
         SaveAIFormTrainerReviewedPairRequest request,
         CancellationToken cancellationToken);
-    Task SaveReviewedPairForCallerAsync(
+    Task<AIFormTrainerReviewedPairResponse> SaveReviewedPairForCallerAsync(
         string promptId,
         SaveAIFormTrainerReviewedPairRequest request,
         string userSchemaName,
@@ -113,6 +113,52 @@ public sealed class AIFormTrainerService(
 
         await using var connection = await OpenConnectionAsync(cancellationToken);
         var caller = await GetCallerAsync(connection, cancellationToken);
+        return await SaveReviewedPairForCallerAsync(
+            promptId,
+            request,
+            schemaJson,
+            caller,
+            connection,
+            cancellationToken);
+    }
+
+    public async Task<AIFormTrainerReviewedPairResponse> SaveReviewedPairForCallerAsync(
+        string promptId,
+        SaveAIFormTrainerReviewedPairRequest request,
+        string userSchemaName,
+        string userEmail,
+        CancellationToken cancellationToken)
+    {
+        ValidatePromptId(promptId);
+        ValidateCurrentIndex(request.CurrentIndex);
+        var schemaJson = ValidateSchema(request.Schema);
+        var caller = new CallerContext(
+            userSchemaName?.Trim() ?? string.Empty,
+            userEmail?.Trim().ToLowerInvariant() ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(caller.Schema) ||
+            string.IsNullOrWhiteSpace(caller.Email))
+        {
+            throw new UnauthorizedAccessException();
+        }
+
+        await using var connection = await OpenConnectionAsync(cancellationToken);
+        return await SaveReviewedPairForCallerAsync(
+            promptId,
+            request,
+            schemaJson,
+            caller,
+            connection,
+            cancellationToken);
+    }
+
+    private static async Task<AIFormTrainerReviewedPairResponse> SaveReviewedPairForCallerAsync(
+        string promptId,
+        SaveAIFormTrainerReviewedPairRequest request,
+        string schemaJson,
+        CallerContext caller,
+        NpgsqlConnection connection,
+        CancellationToken cancellationToken)
+    {
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
         const string saveExampleSql = """
@@ -142,57 +188,6 @@ public sealed class AIFormTrainerService(
         await transaction.CommitAsync(cancellationToken);
 
         return new AIFormTrainerReviewedPairResponse(promptId, request.Prompt.Trim(), request.Schema.Clone());
-    }
-
-    public async Task SaveReviewedPairForCallerAsync(
-        string promptId,
-        SaveAIFormTrainerReviewedPairRequest request,
-        string userSchemaName,
-        string userEmail,
-        CancellationToken cancellationToken)
-    {
-        ValidatePromptId(promptId);
-        ValidateCurrentIndex(request.CurrentIndex);
-        var schemaJson = ValidateSchema(request.Schema);
-
-        await using var connection = await OpenConnectionAsync(cancellationToken);
-        var caller = await ResolveCallerAsync(
-            connection,
-            userSchemaName,
-            userEmail,
-            cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-
-        const string saveExampleSql = """
-            INSERT INTO livegen.ai_form_trainer_examples
-                (user_schema_name, user_email, prompt_id, prompt_text, schema_json)
-            VALUES
-                (@schema, @email, @promptId, @prompt, @schemaJson)
-            ON CONFLICT (user_schema_name, user_email, prompt_id)
-            DO UPDATE SET
-                prompt_text = EXCLUDED.prompt_text,
-                schema_json = EXCLUDED.schema_json,
-                updated_at = CURRENT_TIMESTAMP;
-            """;
-        await using (var command = new NpgsqlCommand(saveExampleSql, connection, transaction))
-        {
-            AddCallerParameters(command, caller);
-            command.Parameters.AddWithValue("@promptId", promptId);
-            command.Parameters.AddWithValue("@prompt", request.Prompt.Trim());
-            command.Parameters.Add(new NpgsqlParameter("@schemaJson", NpgsqlDbType.Jsonb)
-            {
-                Value = schemaJson
-            });
-            await command.ExecuteNonQueryAsync(cancellationToken);
-        }
-
-        await UpsertProgressAsync(
-            connection,
-            transaction,
-            caller,
-            request.CurrentIndex,
-            cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task<NpgsqlConnection> OpenConnectionAsync(CancellationToken cancellationToken)
@@ -240,20 +235,6 @@ public sealed class AIFormTrainerService(
     {
         var email = tokenService.GetUserEmail()?.Trim();
         var schema = tokenService.GetUserSchemaName()?.Trim();
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(schema))
-            throw new UnauthorizedAccessException("Authenticated user identity is unavailable.");
-
-        return await ResolveCallerAsync(connection, schema, email, cancellationToken);
-    }
-
-    private static async Task<CallerContext> ResolveCallerAsync(
-        NpgsqlConnection connection,
-        string schema,
-        string email,
-        CancellationToken cancellationToken)
-    {
-        schema = schema.Trim();
-        email = email.Trim();
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(schema))
             throw new UnauthorizedAccessException("Authenticated user identity is unavailable.");
 

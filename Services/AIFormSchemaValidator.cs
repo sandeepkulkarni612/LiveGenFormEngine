@@ -234,6 +234,34 @@ public static class AIFormSchemaValidator
             });
     }
 
+    public static string DescribeControlCatalog(
+        IEnumerable<(string Label, string Type)> databaseControls)
+    {
+        var controls = databaseControls
+            .Where(control => RendererControlTypes.Contains(control.Type))
+            .DistinctBy(control => control.Type, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var definitions = controls.Select(control =>
+        {
+            var properties = new HashSet<string>(CommonFieldProperties, StringComparer.OrdinalIgnoreCase);
+            if (ControlSpecificProperties.TryGetValue(control.Type, out var specificProperties))
+                properties.UnionWith(specificProperties);
+
+            return new
+            {
+                label = control.Label,
+                type = control.Type,
+                description = ControlDescriptions[control.Type],
+                properties = properties.OrderBy(property => property),
+                requiresOptions = OptionRequiredTypes.Contains(control.Type),
+                isContainer = ContainerTypes.Contains(control.Type)
+            };
+        });
+
+        return "LiveGen control catalog (field structure contract): " +
+               JsonSerializer.Serialize(definitions);
+    }
+
     public static string DescribeSupportedControlTypes(
         IEnumerable<(string Label, string Type)> databaseControls)
     {
@@ -632,7 +660,12 @@ public static class AIFormSchemaValidator
             return Array.Empty<string>();
 
         return Regex.Split(match.Groups["options"].Value, @"\s*,\s*|\s+\band\b\s+", RegexOptions.IgnoreCase)
-            .Select(value => value.Trim().TrimEnd('.', '!', '?'))
+            .Select(value => Regex.Replace(
+                value.Trim(),
+                @"^and\s+",
+                "",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            .Select(value => value.TrimEnd('.', '!', '?'))
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();

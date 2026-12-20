@@ -517,6 +517,84 @@ public sealed class AIFormSchemaValidatorTests
     }
 
     [Test]
+    public void PromptPlannerFitsFieldTypesOptionsAndValidationPatterns()
+    {
+        var instruction =
+            "Create a patient intake form with a Personal Details section for full name, date of birth, " +
+            "gender dropdown with options Female, Male, and Prefer not to say, email, phone, and a nested " +
+            "Emergency Contact section for contact name, relationship, and phone.";
+        var controls = new[]
+        {
+            ("Text Input", "text"),
+            ("Email", "email"),
+            ("Phone Number", "tel"),
+            ("Date", "date"),
+            ("Dropdown Select", "select")
+        };
+        var patterns = new[]
+        {
+            ("Email", "email-pattern"),
+            ("Phone (intl)", "phone-pattern"),
+            ("Date (YYYY-MM-DD)", "date-pattern")
+        };
+
+        var fields = AIFormPromptPlanner.PlanFields(instruction, controls, patterns);
+
+        Assert.That(fields.Select(field => field.Type), Is.EqualTo(new[]
+        {
+            "text", "date", "select", "email", "tel", "text", "text", "tel"
+        }));
+        Assert.That(fields[2].Options, Is.EqualTo(new[]
+        {
+            "Female", "Male", "Prefer not to say"
+        }));
+        Assert.That(fields[3].RegexPattern, Is.EqualTo("email-pattern"));
+        Assert.That(fields[4].RegexPattern, Is.EqualTo("phone-pattern"));
+        Assert.That(fields[1].RegexPattern, Is.EqualTo("date-pattern"));
+    }
+
+    [Test]
+    public void RepairsFieldServiceRequestedControlTypes()
+    {
+        var schema = AIFormSchemaRepair.ParseObject("""
+            {
+              "title": "Field Service Job Card",
+              "fields": [
+                {"type":"text","name":"serviceDate","label":"Service Date"},
+                {"type":"text","name":"priority","label":"Priority"},
+                {"type":"text","name":"jobClosure","label":"Job Closure"},
+                {"type":"text","name":"location","label":"GPS Location"}
+              ]
+            }
+            """)!;
+        var instruction =
+            "A field service job card with job ID (hidden), service date, start/end time, " +
+            "priority dropdown, customer section (name, email, references repeater, asset section " +
+            "with warranty details nested section), site inspection section (GPS location, site " +
+            "condition notes, equipment list with maintenance schedule and usage statistics including " +
+            "repair history), and customer approval section (signature, feedback comments, job closure " +
+            "checkbox with invoice details)";
+
+        AIFormSchemaRepair.RepairRequestedControlTypes(
+            schema,
+            instruction,
+            ControlTypes.Select(type => (Label: type, Type: type)),
+            ValidationPatterns);
+
+        using var document = JsonDocument.Parse(schema.ToJsonString());
+        var requestedTypes = AIFormSchemaValidator.FindExplicitlyRequestedControlTypes(
+            instruction,
+            ControlTypes.Select(type => (Label: type, Type: type)));
+        var errors = AIFormSchemaValidator.ValidateRequestedControlTypes(
+            document.RootElement,
+            requestedTypes);
+
+        Assert.That(errors, Is.Empty, string.Join(Environment.NewLine, errors));
+        Assert.That(schema["fields"]!.AsArray(), Has.Count.EqualTo(1));
+        Assert.That(schema["fields"]![0]!["type"]!.GetValue<string>(), Is.EqualTo("section"));
+    }
+
+    [Test]
     public void RejectsPatternsNotFoundInDatabaseCatalog()
     {
         using var document = Parse("""
@@ -821,7 +899,8 @@ public sealed class AIFormSchemaValidatorTests
         AIFormSchemaRepair.RepairRequestedContainerFields(
             schema,
             instruction,
-            ControlTypes.Select(type => (Label: type, Type: type)));
+            ControlTypes.Select(type => (Label: type, Type: type)),
+            ValidationPatterns);
 
         using var document = JsonDocument.Parse(schema.ToJsonString());
         var errors = AIFormSchemaValidator.Validate(

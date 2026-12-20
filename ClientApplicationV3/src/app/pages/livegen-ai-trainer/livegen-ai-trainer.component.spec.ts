@@ -1,4 +1,5 @@
 import { of } from 'rxjs';
+import { DatePipe } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { AIService } from '../../services/AI.service';
@@ -39,6 +40,54 @@ describe('LivegenAITrainerComponent', () => {
     expect(generateForm).toHaveBeenCalledWith(entries[0].prompt);
     expect(component.generatedSchema?.['title']).toBe('Contact Form');
     expect(component.previewSections[0].fields).toEqual(schema.fields);
+  });
+
+  it('renders controls nested inside generated sections', async () => {
+    const entries = Array.from({ length: 100 }, (_, index) => ({
+      id: `form-prompt-${String(index + 1).padStart(3, '0')}`,
+      prompt: `Prompt ${index + 1}`
+    }));
+    const content = entries.map(entry => JSON.stringify(entry)).join('\n');
+    const nestedSchema = {
+      title: 'Personal Details',
+      fields: [{
+        type: 'SECTION',
+        name: 'personalDetails',
+        label: 'Personal Details',
+        fields: [{
+          type: 'TEXT',
+          name: 'fullName',
+          label: 'Full name'
+        }]
+      }]
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [LivegenAITrainerComponent],
+      providers: [
+        { provide: HttpClient, useValue: { get: () => of(content) } },
+        {
+          provide: AIService,
+          useValue: {
+            generateForm: async () => nestedSchema,
+            getTrainerState: async () => ({ currentIndex: 0, reviewedPairs: [] })
+          }
+        },
+        { provide: PageTitleService, useValue: { setTitle: () => undefined } },
+        { provide: ToastrNotificationService, useValue: { showSuccess: () => undefined, showError: () => undefined } },
+        DatePipe
+      ]
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(LivegenAITrainerComponent);
+    const component = fixture.componentInstance;
+    await component.loadPrompts();
+    await component.generate();
+    fixture.detectChanges();
+
+    expect(component.previewSections[0].fields[0].type).toBe('section');
+    expect(component.previewSections[0].fields[0].fields[0].type).toBe('text');
+    expect(fixture.nativeElement.querySelector('input[type="text"]')).not.toBeNull();
   });
 
   it('saves only approved prompt/schema pairs and emits the training JSONL shape', async () => {
