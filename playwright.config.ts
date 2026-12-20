@@ -4,6 +4,7 @@ const remoteBaseURL = process.env.PLAYWRIGHT_BASE_URL;
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: remoteBaseURL ? undefined : '**/qa-smoke.spec.ts',
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,
   reporter: 'list',
