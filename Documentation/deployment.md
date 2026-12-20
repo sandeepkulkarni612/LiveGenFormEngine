@@ -33,8 +33,8 @@ guarantee that it matches a live host. It configures:
 - HTTP port 80 redirecting supported hostnames to HTTPS.
 - TLS listeners on 443 with HTTP/2 and configured certificate paths.
 - Shared API upstreams: DEV `127.0.0.1:7251`, QA `:7253`, UAT `:7255`.
-- Production upstream `livegen_prd_api` with `least_conn` and API instances
-  `:7257` and `:7258`.
+- Demo PROD upstream `livegen_demo_api` with `least_conn` and API instances
+  `:7291` and `:7292`.
 - Client upstreams: dnya `7301/7302`, sand `7311/7312`, sart `7321/7322`,
   sneh `7331/7332`, vasu `7341/7342`, shri `7351/7352`.
 - Host-specific static roots and `/api/` proxy routes for demo, production and
@@ -116,9 +116,14 @@ The configured API ports are DEV `7261`-`7262`, QA `7271`-`7272`, and UAT
 [`deploy_livegen_demo_prod.yml`](../.github/workflows/deploy_livegen_demo_prod.yml)
 is manually dispatched and only deploys `main` through the same reusable
 workflow. It deploys to `/var/www/livegen_demo_prod`, manages
-`livegen-prod-7291.service` and `livegen-prod-7292.service`, updates the existing
-`livegen_prd_api` Nginx upstream, and switches `frontend/current` to the new
-release after API health checks.
+`livegen-demo-7291.service` and `livegen-demo-7292.service`, updates the
+`livegen_demo_api` Nginx upstream, and switches `frontend/current` to the new
+release after API health checks. The workflow retains `prod` as its client ID
+for `main` branch gating, the production database, storage, and deployment path;
+its runtime Nginx, upstream, and service identifiers use `demo`. The deployment
+validates and migrates legacy `livegen-prod-*` service units and the
+`livegen_prd_api` reference before taking backups, and refuses to proceed if
+both legacy and `demo` resources exist.
 
 ### Client production
 
@@ -196,8 +201,8 @@ Deployment instances listen on loopback HTTP; Nginx is the public TLS-facing
 proxy. Client/demo service config uses `EnvironmentFile` and sets a production
 environment. Client deployments use a client-specific `CLOUD_STORAGE_PATH`.
 The helper [`create_livegen_server_instance.sh`](../create_livegen_server_instance.sh)
-can configure 1–11 production instances in port range 7257–7267, systemd
-services, shared storage directories, and the production Nginx upstream.
+can configure 1–10 Demo PROD instances in port range 7291–7300, systemd
+services, shared storage directories, and the `livegen_demo_api` Nginx upstream.
 It requires the environment file, published DLL/frontend files and Nginx
 configuration to exist first.
 

@@ -64,7 +64,7 @@ jobs:
 
     env:
       CLIENT_ID: ${{ inputs.client_id }}
-      NGINX_CONFIG_ID: ${{ inputs.client_id == 'prod' && 'demo' || inputs.client_id }}
+      RUNTIME_ID: ${{ inputs.client_id == 'prod' && 'demo' || inputs.client_id }}
       HOSTNAME: ${{ inputs.hostname }}
       DEPLOY_PATH: ${{ inputs.deploy_path }}
       DB_NAME: ${{ inputs.db_name }}
@@ -90,10 +90,7 @@ jobs:
 
       - name: Resolve API Instance Count
         run: |
-          upstream_id="$CLIENT_ID"
-          if [ "$CLIENT_ID" = prod ]; then
-            upstream_id=prd
-          fi
+          upstream_id="$RUNTIME_ID"
           instance_count=$(
             python3 "$GITHUB_WORKSPACE/.github/scripts/resolve-nginx-upstream-instance-count.py" \
               "$GITHUB_WORKSPACE/nginx.conf" "livegen_${upstream_id}_api" "$START_PORT"
@@ -140,7 +137,11 @@ jobs:
           }
           for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
-            for service in "livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service"; do
+            services=("livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service")
+            if [ "$CLIENT_ID" != "$RUNTIME_ID" ]; then
+              services+=("livegen-${CLIENT_ID}-${port}.service")
+            fi
+            for service in "${services[@]}"; do
               fragment=$(systemctl show --property=FragmentPath --value "$service")
               if [ -n "$fragment" ]; then
                 if [ "$fragment" != "/etc/systemd/system/$service" ] ||
@@ -187,7 +188,7 @@ jobs:
             "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
             validate "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
             "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
-            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -199,7 +200,7 @@ jobs:
             "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
             connectivity "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
             "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
-            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -221,7 +222,7 @@ jobs:
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
-      - name: Prepare Demo PROD API services
+      - name: Migrate and Prepare Demo PROD API services
         if: ${{ inputs.client_id == 'prod' }}
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
@@ -234,7 +235,7 @@ jobs:
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
-      - name: Migrate Demo PROD Nginx filename
+      - name: Migrate Demo PROD Nginx naming
         if: ${{ inputs.client_id == 'prod' }}
         run: |
           if [ -z "$SUDO_PASSWORD" ]; then
@@ -244,7 +245,7 @@ jobs:
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/migrate-demo-nginx-config.sh" \
             /etc/nginx/conf.d/livegen-clients "$HOSTNAME" \
-            "$DEPLOY_PATH/frontend/current/browser" livegen_prd_api
+            "$DEPLOY_PATH/frontend/current/browser" livegen_prd_api livegen_demo_api
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -258,7 +259,7 @@ jobs:
             "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
             backup "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
             "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
-            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -270,7 +271,7 @@ jobs:
           services=()
           for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
-            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+            services+=("livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service")
           done
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
@@ -284,7 +285,7 @@ jobs:
           state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            backup "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$state_file"
+            backup "/etc/nginx/conf.d/livegen-clients/${RUNTIME_ID}.conf" "$state_file"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -299,20 +300,20 @@ jobs:
           services=()
           for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
-            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+            services+=("livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service")
           done
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
             verify-backup "$publish_path" "$DEPLOY_PATH" "$api_backup_path" /etc/systemd/system "${services[@]}"
           nginx_state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            verify "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$nginx_state_file"
+            verify "/etc/nginx/conf.d/livegen-clients/${RUNTIME_ID}.conf" "$nginx_state_file"
           if [ -n "$DATABASE_SCRIPT" ] || [ -n "$DATABASE_POSTDEPLOY_SCRIPT" ]; then
             db_state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
             db_backup_path="$RUNNER_TEMP/livegen-database-backup-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.dump"
             sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
               verify-backup "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
               "$DATABASE_VERIFY_SCRIPT" "$db_state_file" "$db_backup_path" "$GITHUB_WORKSPACE" \
-              "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+              "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
           fi
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
@@ -331,7 +332,7 @@ jobs:
             "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
             pre "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
             "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
-            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -350,7 +351,7 @@ jobs:
           services=()
           for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
-            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+            services+=("livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service")
           done
           sudo_with_password /usr/bin/mkdir -p "$STORAGE_PATH"
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
@@ -386,11 +387,11 @@ jobs:
           }
           for ((index = 0; index < INSTANCE_COUNT; index++)); do
             port=$((START_PORT + index))
-            service="livegen-${CLIENT_ID}-${port}.service"
+            service="livegen-${RUNTIME_ID}-${port}.service"
             service_file="$RUNNER_TEMP/$service"
             cat > "$service_file" <<EOF
           [Unit]
-          Description=LiveGen ${CLIENT_ID} API ${port}
+          Description=LiveGen ${RUNTIME_ID} API ${port}
           After=network-online.target
           Wants=network-online.target
 
@@ -419,7 +420,7 @@ jobs:
           sudo_with_password /usr/bin/systemctl daemon-reload
           for ((index = 0; index < INSTANCE_COUNT; index++)); do
             port=$((START_PORT + index))
-            service="livegen-${CLIENT_ID}-${port}.service"
+            service="livegen-${RUNTIME_ID}-${port}.service"
             legacy_service="livegen${port}.service"
             legacy_active=false
             legacy_enabled=false
@@ -471,7 +472,7 @@ jobs:
             "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
             post "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
             "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
-            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -488,7 +489,7 @@ jobs:
             "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
             verify "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
             "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
-            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -496,7 +497,7 @@ jobs:
         run: |
           for ((index = 0; index < INSTANCE_COUNT; index++)); do
             port=$((START_PORT + index))
-            service="livegen-${CLIENT_ID}-${port}.service"
+            service="livegen-${RUNTIME_ID}-${port}.service"
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/systemctl is-active --quiet "$service"
             /usr/bin/curl --noproxy '*' --fail --silent --show-error \
               --connect-timeout 2 --max-time 3 "http://127.0.0.1:$port/health" |
@@ -527,10 +528,9 @@ jobs:
           sudo_with_password() {
             printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' "$@"
           }
-          upstream_id="$CLIENT_ID"
+          upstream_id="$RUNTIME_ID"
           frontend_root="$DEPLOY_PATH/wwwroot"
           if [ "$CLIENT_ID" = prod ]; then
-            upstream_id=prd
             frontend_root="$DEPLOY_PATH/frontend/current/browser"
           fi
           extract_https_server() {
@@ -596,7 +596,7 @@ jobs:
               }
             ' "$1"
           }
-          nginx_config="/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf"
+          nginx_config="/etc/nginx/conf.d/livegen-clients/${RUNTIME_ID}.conf"
           candidate=''
           source_file=''
           input_file=''
@@ -725,7 +725,7 @@ jobs:
           restore_required=false
           for ((index = INSTANCE_COUNT; index < 10; index++)); do
             port=$((START_PORT + index))
-            for service in "livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service"; do
+            for service in "livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service"; do
               if sudo_with_password /usr/bin/test -f "/etc/systemd/system/$service"; then
                 sudo_with_password /usr/bin/systemctl disable --now "$service"
               fi
@@ -966,7 +966,7 @@ jobs:
           services=()
           for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
-            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+            services+=("livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service")
           done
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
@@ -983,7 +983,7 @@ jobs:
           }
           sudo_with_password /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            restore "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$state_file"
+            restore "/etc/nginx/conf.d/livegen-clients/${RUNTIME_ID}.conf" "$state_file"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -1001,7 +1001,7 @@ jobs:
           services=()
           for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
-            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+            services+=("livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service")
           done
           publish_path="$RUNNER_TEMP/livegen-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-publish"
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
@@ -1022,7 +1022,7 @@ jobs:
             "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
             restore-paused "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
             "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
-            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -1038,13 +1038,13 @@ jobs:
           services=()
           for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
-            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+            services+=("livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service")
           done
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
             verify "$publish_path" "$DEPLOY_PATH" "$backup_path" /etc/systemd/system "${services[@]}"
           nginx_state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            verify "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$nginx_state_file"
+            verify "/etc/nginx/conf.d/livegen-clients/${RUNTIME_ID}.conf" "$nginx_state_file"
           sudo_with_password /usr/sbin/nginx -t
           db_state_file="$RUNNER_TEMP/livegen-client-database-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           if sudo_with_password /usr/bin/test -f "${db_state_file}.changed"; then
@@ -1052,7 +1052,7 @@ jobs:
             sudo_with_password /usr/bin/bash "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
               verify-rollback "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
               "$DATABASE_VERIFY_SCRIPT" "$db_state_file" "$db_backup_path" "$GITHUB_WORKSPACE" \
-              "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+              "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
           fi
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
@@ -1066,7 +1066,7 @@ jobs:
           services=()
           for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
-            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+            services+=("livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service")
           done
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
@@ -1101,7 +1101,7 @@ jobs:
           state_file="$RUNNER_TEMP/livegen-client-nginx-${CLIENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.state"
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/nginx-deployment-backup.sh" \
-            cleanup "/etc/nginx/conf.d/livegen-clients/${NGINX_CONFIG_ID}.conf" "$state_file"
+            cleanup "/etc/nginx/conf.d/livegen-clients/${RUNTIME_ID}.conf" "$state_file"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
@@ -1113,7 +1113,7 @@ jobs:
           services=()
           for ((index = 0; index < 10; index++)); do
             port=$((START_PORT + index))
-            services+=("livegen${port}.service" "livegen-${CLIENT_ID}-${port}.service")
+            services+=("livegen${port}.service" "livegen-${RUNTIME_ID}-${port}.service")
           done
           printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
             "$GITHUB_WORKSPACE/.github/scripts/api-deployment-backup.sh" \
@@ -1130,7 +1130,7 @@ jobs:
             "$GITHUB_WORKSPACE/.github/scripts/client-database-deployment.sh" \
             cleanup "$ENV_FILE" "$DB_NAME" "$CLIENT_ID" "$DATABASE_SCRIPT" \
             "$DATABASE_VERIFY_SCRIPT" "$state_file" "$backup_path" "$GITHUB_WORKSPACE" \
-            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT"
+            "$START_PORT" "$INSTANCE_COUNT" "$DATABASE_POSTDEPLOY_SCRIPT" "$RUNTIME_ID"
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 

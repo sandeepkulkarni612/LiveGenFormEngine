@@ -14,6 +14,12 @@ workspace=$9
 start_port=${10}
 instance_count=${11}
 postdeploy_script=${12:-}
+service_id=${13:-$client_id}
+
+if [[ ! "$service_id" =~ ^[a-z0-9]+$ ]]; then
+  echo "The service ID is invalid." >&2
+  exit 1
+fi
 
 env_file_name=${env_file##*/}
 if [[ "$env_file_name" != *.env ]]; then
@@ -243,7 +249,7 @@ postdeploy() {
 
   for ((index = 0; index < instance_count; index++)); do
     port=$((start_port + index))
-    service="livegen-${client_id}-${port}.service"
+    service="livegen-${service_id}-${port}.service"
     systemctl restart "$service"
     healthy=false
     for ((attempt = 0; attempt < 30; attempt++)); do
@@ -300,7 +306,7 @@ restore() {
   if [ "$restart_services" = true ]; then
     for ((index = 0; index < instance_count; index++)); do
       port=$((start_port + index))
-      systemctl stop "livegen-${client_id}-${port}.service"
+      systemctl stop "livegen-${service_id}-${port}.service"
     done
   fi
 
@@ -315,7 +321,7 @@ restore() {
   if [ "$restart_services" = true ]; then
     for ((index = 0; index < instance_count; index++)); do
       port=$((start_port + index))
-      service="livegen-${client_id}-${port}.service"
+      service="livegen-${service_id}-${port}.service"
       if systemctl list-unit-files --type=service --no-legend |
          /usr/bin/grep -Fq "$service"; then
         systemctl restart "$service"

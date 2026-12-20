@@ -2,13 +2,14 @@
 
 set -Eeuo pipefail
 
-readonly PRODUCTION_PORT_MIN=7257
-readonly PRODUCTION_PORT_MAX=7267
-readonly MAX_INSTANCE_COUNT=11
+readonly PRODUCTION_PORT_MIN=7291
+readonly PRODUCTION_PORT_MAX=7300
+readonly MAX_INSTANCE_COUNT=10
 readonly APP_DIR="/var/www/livegen_demo_prod"
 readonly DLL_PATH="${APP_DIR}/LiveGenFormEngineServer.dll"
+readonly FRONTEND_DIR="${APP_DIR}/frontend/current/browser"
 readonly ENV_FILE="/etc/livegen/demo.env"
-readonly NGINX_CONF="/etc/nginx/nginx.conf"
+readonly NGINX_CONF="/etc/nginx/conf.d/livegen-clients/demo.conf"
 readonly CLOUD_STORAGE_PATH="/mnt/CloudStorage/DB_Files"
 
 usage() {
@@ -58,8 +59,8 @@ if [[ ! -r "$ENV_FILE" ]]; then
     exit 1
 fi
 
-if [[ ! -f "$DLL_PATH" || ! -f "${APP_DIR}/wwwroot/index.html" ]]; then
-    echo "Production API or frontend files are missing from $APP_DIR." >&2
+if [[ ! -f "$DLL_PATH" || ! -f "${FRONTEND_DIR}/index.html" ]]; then
+    echo "Demo PROD API or frontend files are missing from $APP_DIR." >&2
     exit 1
 fi
 
@@ -68,12 +69,12 @@ if [[ ! -f "$NGINX_CONF" ]]; then
     exit 1
 fi
 
-if ! grep -Fq "root ${APP_DIR}/wwwroot;" "$NGINX_CONF"; then
-    echo "Production Nginx root must be set to ${APP_DIR}/wwwroot in $NGINX_CONF." >&2
+if ! grep -Fq "root ${FRONTEND_DIR};" "$NGINX_CONF"; then
+    echo "Demo PROD Nginx root must be set to ${FRONTEND_DIR} in $NGINX_CONF." >&2
     exit 1
 fi
 
-echo "Configuring ${instance_count} production API instances starting at port ${start_port}."
+echo "Configuring ${instance_count} Demo PROD API instances starting at port ${start_port}."
 
 for directory in \
     "$CLOUD_STORAGE_PATH" \
@@ -87,7 +88,7 @@ for directory in \
 done
 
 for ((port = PRODUCTION_PORT_MIN; port <= PRODUCTION_PORT_MAX; port++)); do
-    service_name="livegen${port}.service"
+    service_name="livegen-demo-${port}.service"
     service_file="/etc/systemd/system/${service_name}"
 
     if (( port < start_port || port > last_port )); then
@@ -100,7 +101,7 @@ for ((port = PRODUCTION_PORT_MIN; port <= PRODUCTION_PORT_MAX; port++)); do
 
     cat > "$service_file" <<EOF
 [Unit]
-Description=LiveGen Production API ${port}
+Description=LiveGen Demo API ${port}
 After=network-online.target
 Wants=network-online.target
 
@@ -138,23 +139,28 @@ systemctl daemon-reload
 
 for ((index = 0; index < instance_count; index++)); do
     port=$((start_port + index))
-    service_name="livegen${port}.service"
+    service_name="livegen-demo-${port}.service"
     systemctl enable "$service_name"
     systemctl restart "$service_name"
     systemctl is-active --quiet "$service_name" || {
-        echo "Production API service failed to start: $service_name" >&2
+        echo "Demo PROD API service failed to start: $service_name" >&2
         exit 1
     }
 done
 
 temporary_nginx_conf=$(mktemp "${NGINX_CONF}.XXXXXX")
+backup_nginx_conf=$(mktemp "${NGINX_CONF}.backup.XXXXXX")
+preserve_backup=false
 cleanup() {
     rm -f -- "$temporary_nginx_conf"
+    if [[ "$preserve_backup" != true ]]; then
+        rm -f -- "$backup_nginx_conf"
+    fi
 }
 trap cleanup EXIT
 
 if ! awk -v start_port="$start_port" -v instance_count="$instance_count" '
-    /^[[:space:]]*upstream[[:space:]]+livegen_prd_api[[:space:]]*\{/ {
+    /^[[:space:]]*upstream[[:space:]]+livegen_demo_api[[:space:]]*\{/ {
         if (found) {
             duplicate = 1
             exit 2
@@ -183,14 +189,50 @@ if ! awk -v start_port="$start_port" -v instance_count="$instance_count" '
         }
     }
 ' "$NGINX_CONF" > "$temporary_nginx_conf"; then
-    echo "Could not safely update the livegen_prd_api upstream in $NGINX_CONF." >&2
+    echo "Could not safely update the livegen_demo_api upstream in $NGINX_CONF." >&2
     exit 1
 fi
 
 chmod --reference="$NGINX_CONF" "$temporary_nginx_conf"
 chown --reference="$NGINX_CONF" "$temporary_nginx_conf"
-nginx -t -c "$temporary_nginx_conf"
-mv -f -- "$temporary_nginx_conf" "$NGINX_CONF"
-systemctl reload nginx
+if ! mv -- "$NGINX_CONF" "$backup_nginx_conf"; then
+    echo "Could not preserve the current Demo PROD Nginx configuration." >&2
+    exit 1
+fi
+if ! mv -- "$temporary_nginx_conf" "$NGINX_CONF"; then
+    if ! mv -- "$backup_nginx_conf" "$NGINX_CONF"; then
+        preserve_backup=true
+        echo "Could not install the candidate Nginx configuration or restore its backup." >&2
+        exit 1
+    fi
+    echo "Could not install the candidate Demo PROD Nginx configuration." >&2
+    exit 1
+fi
+if ! nginx -t; then
+    if ! rm -f -- "$NGINX_CONF" ||
+       ! mv -- "$backup_nginx_conf" "$NGINX_CONF"; then
+        preserve_backup=true
+        echo "Nginx validation failed and the previous configuration could not be restored." >&2
+        exit 1
+    fi
+    echo "Nginx validation failed; restored the previous Demo PROD configuration." >&2
+    exit 1
+fi
+if ! systemctl reload nginx; then
+    if ! rm -f -- "$NGINX_CONF" ||
+       ! mv -- "$backup_nginx_conf" "$NGINX_CONF"; then
+        preserve_backup=true
+        echo "Nginx reload failed and the previous configuration could not be restored." >&2
+        exit 1
+    fi
+    if ! nginx -t || ! systemctl reload nginx; then
+        echo "Nginx reload failed; restored the previous file but could not reload it." >&2
+        exit 1
+    fi
+    echo "Nginx reload failed; restored the previous Demo PROD configuration." >&2
+    exit 1
+fi
 
-echo "Production API instances and Nginx upstream updated successfully."
+rm -f -- "$backup_nginx_conf"
+
+echo "Demo PROD API instances and Nginx upstream updated successfully."

@@ -7,11 +7,13 @@ env_file=${3:?The Demo PROD environment file is required.}
 start_port=${4:?The Demo PROD starting port is required.}
 instance_count=${5:?The Demo PROD API instance count is required.}
 curl_bin=${LIVEGEN_CURL_BIN:-curl}
+work_dir=''
+migration_started=false
 
 if [[ -L "$unit_dir" || ! -d "$unit_dir" ]] ||
    [[ ! "$start_port" =~ ^[0-9]{4,5}$ ]] ||
    [[ ! "$instance_count" =~ ^([1-9]|10)$ ]] ||
-   (( start_port < 1024 || start_port + instance_count - 1 > 65526 )); then
+   (( start_port < 1024 || start_port + 9 > 65526 )); then
   echo "Demo PROD service preparation inputs are invalid." >&2
   exit 1
 fi
@@ -21,14 +23,89 @@ if [[ ! -r "$env_file" ]]; then
   exit 1
 fi
 
-services=()
-units=()
-for ((index = 0; index < instance_count; index++)); do
+work_dir=$(/usr/bin/mktemp -d "$unit_dir/.demo-service-migration.XXXXXX")
+declare -a old_services=()
+declare -a old_units=()
+declare -a old_active=()
+declare -a old_enabled=()
+declare -a staged_units=()
+declare -a staged_services=()
+declare -a new_services=()
+declare -a created_units=()
+
+rollback() {
+  local failed=false index service unit backup
+  for service in "${created_units[@]}"; do
+    if systemctl is-active --quiet "$service"; then
+      systemctl stop "$service" || failed=true
+    fi
+    if systemctl is-enabled --quiet "$service"; then
+      systemctl disable "$service" || failed=true
+    fi
+    /usr/bin/rm -f -- "$unit_dir/$service" || failed=true
+  done
+  for ((index = 0; index < ${#old_units[@]}; index++)); do
+    unit=${old_units[index]}
+    backup="$work_dir/original-${old_services[index]}"
+    if [[ -f "$backup" ]]; then
+      /usr/bin/cp -p -- "$backup" "$unit" || failed=true
+    fi
+  done
+  systemctl daemon-reload || failed=true
+  for ((index = 0; index < ${#old_services[@]}; index++)); do
+    service=${old_services[index]}
+    if [[ "${old_enabled[index]}" == true ]]; then
+      systemctl enable "$service" || failed=true
+    fi
+    if [[ "${old_active[index]}" == true ]]; then
+      systemctl restart "$service" || failed=true
+    fi
+  done
+  if [[ "$failed" == true ]]; then
+    echo "Demo PROD service migration rollback was incomplete; manual recovery is required." >&2
+  else
+    echo "Demo PROD service migration failed; restored the original prod service units." >&2
+  fi
+}
+
+finish() {
+  local result=$?
+  trap - EXIT
+  if [[ "$migration_started" == true && "$result" -ne 0 ]]; then
+    rollback
+  fi
+  if [[ -n "$work_dir" && -d "$work_dir" ]]; then
+    /usr/bin/rm -f -- "$work_dir"/*
+    /usr/bin/rmdir -- "$work_dir"
+  fi
+  exit "$result"
+}
+trap finish EXIT
+
+for ((index = 0; index < 10; index++)); do
   port=$((start_port + index))
-  service="livegen-prod-${port}.service"
-  unit="$unit_dir/$service"
-  if [[ ! -e "$unit" && ! -L "$unit" ]]; then
+  old_service="livegen-prod-${port}.service"
+  new_service="livegen-demo-${port}.service"
+  old_unit="$unit_dir/$old_service"
+  new_unit="$unit_dir/$new_service"
+  old_exists=false
+  new_exists=false
+  [[ -e "$old_unit" || -L "$old_unit" ]] && old_exists=true
+  [[ -e "$new_unit" || -L "$new_unit" ]] && new_exists=true
+
+  if [[ "$old_exists" == true && "$new_exists" == true ]]; then
+    echo "Both $old_service and $new_service exist; refusing to choose a Demo PROD service." >&2
+    exit 1
+  fi
+  if [[ "$old_exists" != true && "$new_exists" != true ]]; then
     continue
+  fi
+
+  unit=$new_unit
+  service=$new_service
+  if [[ "$old_exists" == true ]]; then
+    unit=$old_unit
+    service=$old_service
   fi
   if [[ -L "$unit" || ! -f "$unit" ]] ||
      ! /usr/bin/grep -Fxq "WorkingDirectory=$deploy_path" "$unit" ||
@@ -49,23 +126,64 @@ for ((index = 0; index < instance_count; index++)); do
     echo "Service $service does not reference the expected Demo PROD environment file." >&2
     exit 1
   fi
-  services+=("$service")
-  units+=("$unit")
+
+  if [[ "$old_exists" == true ]]; then
+    /usr/bin/cp -p -- "$old_unit" "$work_dir/original-$old_service"
+    if (( index < instance_count )); then
+      staged="$work_dir/$new_service"
+      /usr/bin/sed \
+        -e 's|livegen-prod|livegen-demo|g' \
+        -e 's|LiveGen prod API|LiveGen demo API|g' \
+        -e "s|^EnvironmentFile=/etc/livegen/prod\\.env$|EnvironmentFile=$env_file|" \
+        "$old_unit" > "$staged"
+      /usr/bin/chmod --reference="$old_unit" "$staged"
+      staged_units+=("$staged")
+      staged_services+=("$new_service")
+      new_services+=("$new_service")
+      created_units+=("$new_service")
+    fi
+    old_services+=("$old_service")
+    old_units+=("$old_unit")
+    if systemctl is-active --quiet "$old_service"; then
+      old_active+=(true)
+    else
+      old_active+=(false)
+    fi
+    if systemctl is-enabled --quiet "$old_service"; then
+      old_enabled+=(true)
+    else
+      old_enabled+=(false)
+    fi
+  else
+    if ! /usr/bin/grep -Fxq "EnvironmentFile=$env_file" "$new_unit"; then
+      echo "Service $new_service must already use the Demo PROD environment file." >&2
+      exit 1
+    fi
+  fi
 done
 
-if [[ ${#services[@]} -eq 0 ]]; then
-  echo "No existing Demo PROD API services need environment migration."
+if [[ ${#old_services[@]} -eq 0 ]]; then
+  echo "No legacy prod API service units remain; Demo PROD already uses demo service names."
   exit 0
 fi
 
-for unit in "${units[@]}"; do
-  if /usr/bin/grep -Fxq "EnvironmentFile=/etc/livegen/prod.env" "$unit"; then
-    /usr/bin/sed -i "s|^EnvironmentFile=/etc/livegen/prod\\.env$|EnvironmentFile=$env_file|" "$unit"
+migration_started=true
+for ((index = 0; index < ${#staged_units[@]}; index++)); do
+  service=${staged_services[index]}
+  /usr/bin/mv -- "${staged_units[index]}" "$unit_dir/$service"
+done
+
+for service in "${old_services[@]}"; do
+  if systemctl is-active --quiet "$service"; then
+    systemctl stop "$service"
+  fi
+  if systemctl is-enabled --quiet "$service"; then
+    systemctl disable "$service"
   fi
 done
 
 systemctl daemon-reload
-for service in "${services[@]}"; do
+for service in "${new_services[@]}"; do
   [[ "$service" =~ ([0-9]+)[.]service$ ]]
   port=${BASH_REMATCH[1]}
   systemctl enable "$service"
@@ -80,7 +198,7 @@ for service in "${services[@]}"; do
        "$curl_bin" --noproxy '*' --fail --silent --show-error \
          --connect-timeout 2 --max-time 3 \
          -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$port/health" |
-         grep -Eq '"[Ss]tatus"[[:space:]]*:[[:space:]]*"Healthy"'; then
+         /usr/bin/grep -Eq '"[Ss]tatus"[[:space:]]*:[[:space:]]*"Healthy"'; then
       healthy=true
       break
     fi
@@ -92,4 +210,10 @@ for service in "${services[@]}"; do
   fi
 done
 
-echo "Demo PROD API services now use $env_file and passed health checks."
+for service in "${old_services[@]}"; do
+  /usr/bin/rm -f -- "$unit_dir/$service"
+done
+systemctl daemon-reload
+migration_started=false
+
+echo "Demo PROD API services now use demo names and $env_file; active instances passed health checks."
