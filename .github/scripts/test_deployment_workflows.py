@@ -93,6 +93,14 @@ class DemoServiceConfigurationTests(unittest.TestCase):
         self.assertIn('legacy_service="livegen${port}.service"', script)
         self.assertIn('/etc/systemd/system/$service.d/livegen-environment.conf', script)
 
+    def test_demo_prod_recovery_runs_before_api_backup(self):
+        names = step_names("deploy_livegen_demo_reusable.yml")
+        prepare_services = names.index("Prepare Demo PROD API services")
+        migrate_nginx = names.index("Migrate Demo PROD Nginx filename")
+        api_backup = names.index("Create Client API Backup")
+        self.assertLess(prepare_services, migrate_nginx)
+        self.assertLess(migrate_nginx, api_backup)
+
 
 class ClientServiceNamingTests(unittest.TestCase):
     def test_client_uses_client_and_port_service_names_and_preserves_legacy_lookup(self):

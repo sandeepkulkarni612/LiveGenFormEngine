@@ -221,6 +221,33 @@ jobs:
         env:
           SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
 
+      - name: Prepare Demo PROD API services
+        if: ${{ inputs.client_id == 'prod' }}
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/prepare-demo-production-services.sh" \
+            /etc/systemd/system "$DEPLOY_PATH" "$ENV_FILE" "$START_PORT" "$INSTANCE_COUNT"
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
+      - name: Migrate Demo PROD Nginx filename
+        if: ${{ inputs.client_id == 'prod' }}
+        run: |
+          if [ -z "$SUDO_PASSWORD" ]; then
+            echo "Configure RUNNER_SUDO_PASSWORD in GitHub environment ${{ inputs.environment_name }}."
+            exit 1
+          fi
+          printf '%s\n' "$SUDO_PASSWORD" | sudo -S -p '' /usr/bin/bash \
+            "$GITHUB_WORKSPACE/.github/scripts/migrate-demo-nginx-config.sh" \
+            /etc/nginx/conf.d/livegen-clients "$HOSTNAME" \
+            "$DEPLOY_PATH/frontend/current/browser" livegen_prd_api
+        env:
+          SUDO_PASSWORD: ${{ secrets.RUNNER_SUDO_PASSWORD }}
+
       - name: Create Client Database Backup
         id: database_backup
         if: ${{ inputs.database_script != '' || inputs.database_postdeploy_script != '' }}
