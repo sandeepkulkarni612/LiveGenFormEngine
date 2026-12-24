@@ -175,7 +175,12 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
 
   private normalizeFieldsRecursive(fields: any[]): any[] {
     return fields.map((field: any) => {
-      const normalized = { ...field };
+      const normalizedType = String(field?.type ?? 'text').trim().toLowerCase();
+      const canonicalType = normalizedType === 'repeatable-section' ? 'repeater' : normalizedType;
+      const normalized: any = {
+        ...field,
+        type: canonicalType
+      };
       if (Array.isArray(field.optionItems)) {
         normalized.optionItems = field.optionItems.map((opt: any) => ({
           ...opt,
@@ -189,6 +194,8 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
       }
       if (Array.isArray(normalized.fields)) {
         normalized.fields = this.normalizeFieldsRecursive(normalized.fields);
+      } else if (canonicalType === 'section' || canonicalType === 'repeater') {
+        normalized.fields = [];
       }
       if (Array.isArray(normalized.children)) {
         normalized.children = this.normalizeFieldsRecursive(normalized.children);
@@ -253,6 +260,10 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
         formCode:      this.sourceFormCode    || undefined,
         formRecordId:  this.sourceFormRecordId || undefined,
       }));
+      // Clear prompt in modify mode so clicking Apply Changes again doesn't replay the same edit
+      if (existingSchema) {
+        this.description = '';
+      }
       this.toastr.showSuccess('Form generated successfully!');
       this.cdr.markForCheck();
     } catch (err: any) {
@@ -377,7 +388,7 @@ export class AIFormBuilderComponent implements OnInit, OnDestroy {
           ])
         ]);
       } else {
-        const initialValue = field.type === 'checkbox' || field.type === 'toggle' ? false : '';
+        const initialValue = fieldType === 'checkbox' || fieldType === 'toggle' ? false : '';
         controls[fieldName] = new FormControl(
           initialValue,
           field.isRequired ? Validators.required : null

@@ -148,33 +148,55 @@ public static class AIFormPromptPlanner
         (string Label, string Type) control)
     {
         var escapedType = Regex.Escape(control.Type);
+        // Restrict label captures to short phrases inside a single clause so regexes never
+        // swallow preceding sections, repeaters, or connectors like "with"/"and".
+        const string word = @"\b(?!with\b|and\b|or\b|for\b|the\b|including\b|repeater\b|section\b)[A-Za-z][A-Za-z0-9]*";
+        const string shortPhrase = $@"{word}(?:\s+{word}){{0,2}}";
+
         var labelPatterns = control.Type.ToLowerInvariant() switch
         {
             "date" => new[]
             {
-                @"(?<label>[A-Za-z][A-Za-z ]*?\bdate)\b",
-                @"(?<label>[A-Za-z][A-Za-z ]*?\bdate\s+and\s+time)\b"
+                $@"(?<label>{word}\s+date\s+and\s+time)\b",
+                $@"(?<label>{word}\s+date)\b",
+                @"(?<label>\bdate)\b"
             },
             "checkbox" => new[]
             {
-                @"(?<label>[A-Za-z][A-Za-z ]*?)\s+checkbox"
+                $@"(?<label>{shortPhrase})\s+checkbox\b"
             },
             "select" => new[]
             {
-                @"(?<label>[A-Za-z][A-Za-z ]*?)\s+dropdown"
+                $@"(?<label>{shortPhrase})\s+(?:dropdown|drop\s+down|select)\b"
             },
             "repeater" => new[]
             {
-                @"(?<label>[A-Za-z][A-Za-z ]*?)\s+repeater"
+                $@"(?<label>{shortPhrase})\s+repeater\b"
             },
             "gps" => new[]
             {
-                @"(?<label>GPS\s+[A-Za-z ]*location)",
-                @"(?<label>[A-Za-z][A-Za-z ]*location)\s+GPS"
+                @"(?<label>GPS\s+(?:[A-Za-z]+\s+)?location)\b",
+                $@"(?<label>{word}\s+location)\s+GPS\b",
+                @"(?<label>GPS\s+location)\b"
             },
             "section" => new[]
             {
-                @"(?<label>[A-Za-z][A-Za-z ]*?)\s+section"
+                $@"(?<label>{shortPhrase})\s+section\b"
+            },
+            "hidden" => new[]
+            {
+                $@"(?<label>{shortPhrase})\s+(?:hidden\s+field|hidden|\(hidden\))",
+                $@"(?<label>{shortPhrase})\s*\(\s*hidden\s*\)"
+            },
+            "signature" => new[]
+            {
+                $@"(?<label>{word}\s+signature)\b",
+                @"(?<label>\bsignature)\b"
+            },
+            "currency" => new[]
+            {
+                $@"(?<label>{word}\s+(?:amount|price|cost|total|fee))\b",
+                @"(?<label>\bcurrency)\b"
             },
             _ => new[] { $@"(?<label>{escapedType})" }
         };
@@ -183,7 +205,15 @@ public static class AIFormPromptPlanner
         {
             var match = Regex.Match(instruction, pattern, RegexOptions.IgnoreCase);
             if (match.Success)
-                return HumanizeFieldName(match.Groups["label"].Value.Trim());
+            {
+                var rawLabel = Regex.Replace(
+                    match.Groups["label"].Value.Trim(),
+                    @"^(?:a|an|the|with|and|or|for|in|of|including)\s+",
+                    string.Empty,
+                    RegexOptions.IgnoreCase);
+                if (!string.IsNullOrWhiteSpace(rawLabel))
+                    return HumanizeFieldName(rawLabel);
+            }
         }
 
         return control.Label;

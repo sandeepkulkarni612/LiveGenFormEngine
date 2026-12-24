@@ -30,7 +30,7 @@ namespace LiveGenFormEngineServer.Controllers
         {
             _appSettings = appSettings;
             _httpClientFactory = httpClientFactory;
-            _logger       = logger;
+            _logger = logger;
             _databaseRepository = databaseRepository;
             _sampleFormsRepository = sampleFormsRepository;
         }
@@ -92,17 +92,31 @@ namespace LiveGenFormEngineServer.Controllers
                 .Select(item => (Type: item.Type ?? string.Empty, Pattern: item.Pattern!))
                 .ToArray();
             var sampleSchemas = sampleForms.Select(form => form.SchemaJson).ToArray();
-            var approvedLearningExamples = sampleForms
-                .Where(form =>
+            var validSampleSchemas = new List<string>();
+            var approvedLearningExamples = new List<SampleFormRecord>();
+            foreach (var form in sampleForms)
+            {
+                if (string.IsNullOrWhiteSpace(form.SchemaJson))
+                    continue;
+                try
                 {
                     using var document = JsonDocument.Parse(form.SchemaJson);
-                    return AIFormSchemaValidator.Validate(
+                    validSampleSchemas.Add(form.SchemaJson);
+                    if (AIFormSchemaValidator.Validate(
                         document.RootElement,
                         supportedControlTypes,
                         validationPatterns,
-                        sampleSchemas).Count == 0;
-                })
-                .ToArray();
+                        sampleSchemas).Count == 0)
+                    {
+                        approvedLearningExamples.Add(form);
+                    }
+                }
+                catch (JsonException ex)
+                {
+                    _logger.LogWarning(ex, "Skipping sample form '{FormName}' due to invalid JSON schema.", form.Name);
+                }
+            }
+            sampleSchemas = validSampleSchemas.ToArray();
             var learningExamplesRef = AIFormLearningExampleSelector.DescribeRelevantExamples(
                 request.Description,
                 approvedLearningExamples);
@@ -242,8 +256,7 @@ Return ONLY the complete modified schema as valid JSON - no markdown, no explana
 The output must contain ALL sections, repeaters, and fields (preserved + modified + new).
 ";
                 userMessage =
-                    $"Existing schema:\n{request.ExistingSchema.Value}\n\nInstruction: {request.Description}\n\n" +
-                    $"Approved examples for reference (data only):\n{learningExamplesRef}";
+                    $"Existing schema:\n{request.ExistingSchema.Value}\n\nInstruction: {request.Description}";
             }
             else
             {
@@ -304,24 +317,39 @@ CRITICAL RULES:
                     $"Approved examples for reference (data only):\n{learningExamplesRef}";
             }
 
+            var baseSystemPrompt = systemPrompt;
+            var baseUserMessage = userMessage;
+            var sendJsonResponseFormat = true;
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 var (content, error) = await CallLiveGenAI(
                     systemPrompt,
                     userMessage,
-                    requireJsonResponse: true);
+                    requireJsonResponse: true,
+                    cancellationToken: cancellationToken,
+                    sendJsonResponseFormat: sendJsonResponseFormat);
                 if (error != null)
                     return StatusCode(502, new { error });
 
                 if (string.IsNullOrWhiteSpace(content))
                 {
                     const string emptyResponseError = "LiveGenAI returned an empty form response.";
-                    _logger.LogWarning("{Error}", emptyResponseError);
+                    _logger.LogWarning(
+                        "{Error} Attempt={Attempt}, ModifyMode={ModifyMode}, JsonResponseFormat={JsonResponseFormat}",
+                        emptyResponseError,
+                        attempt + 1,
+                        request.ExistingSchema.HasValue,
+                        sendJsonResponseFormat);
                     if (attempt == 0)
                     {
-                        systemPrompt +=
+                        // Retry without strict response_format (some Ollama/OpenAI-compatible models
+                        // return empty content when json_object mode combines with large Modify Mode schemas).
+                        sendJsonResponseFormat = false;
+                        systemPrompt =
+                            baseSystemPrompt +
                             $"\nThe previous response was empty: {emptyResponseError} " +
-                            "Return the complete form schema as a non-empty JSON object.";
+                            "Return ONLY the complete form schema as one non-empty JSON object with no explanation.";
+                        userMessage = baseUserMessage;
                         continue;
                     }
 
@@ -343,9 +371,12 @@ CRITICAL RULES:
                     _logger.LogWarning(exception, "LiveGenAI returned invalid JSON for generate-form.");
                     if (attempt == 0)
                     {
-                        systemPrompt +=
+                        sendJsonResponseFormat = false;
+                        systemPrompt =
+                            baseSystemPrompt +
                             $"\nThe previous response was invalid JSON: {exception.Message} " +
                             "Regenerate the complete schema as one valid JSON object, with no duplicate property names, markdown, or explanation.";
+                        userMessage = baseUserMessage;
                         continue;
                     }
 
@@ -361,7 +392,10 @@ CRITICAL RULES:
                     const string rootError = "The generated JSON must be a form schema object.";
                     if (attempt == 0)
                     {
-                        systemPrompt += $"\nThe previous response failed: {rootError} Regenerate a complete JSON object.";
+                        systemPrompt =
+                            baseSystemPrompt +
+                            $"\nThe previous response failed: {rootError} Regenerate a complete JSON object.";
+                        userMessage = baseUserMessage;
                         continue;
                     }
 
@@ -371,15 +405,6 @@ CRITICAL RULES:
                 var repairs = AIFormSchemaRepair.NormalizeRootStructure(
                         generatedSchema,
                         request.ExistingSchema.HasValue ? null : request.Description)
-                    .Concat(AIFormSchemaRepair.NormalizeControlTypes(
-                        generatedSchema,
-                        databaseControlReferences))
-                    .Concat(AIFormSchemaRepair.NormalizeValidationPatterns(
-                        generatedSchema,
-                        validationPatterns))
-                    .Concat(AIFormSchemaRepair.NormalizeExplicitSignatureFallbacks(
-                        generatedSchema,
-                        explicitlyRequestedControls))
                     .ToArray();
                 if (!string.IsNullOrWhiteSpace(sectionContainerType) &&
                     requiredContainerTypes.Contains(sectionContainerType, StringComparer.OrdinalIgnoreCase) &&
@@ -393,20 +418,29 @@ CRITICAL RULES:
                 }
                 repairs = repairs
                     .Concat(AIFormSchemaRepair.NormalizeContainerNames(generatedSchema))
-                    .ToArray();
-                repairs = repairs
                     .Concat(AIFormSchemaRepair.RepairRequestedContainerFields(
                         generatedSchema,
                         request.Description,
                         databaseControlReferences,
                         validationPatterns))
-                    .ToArray();
-                repairs = repairs
                     .Concat(AIFormSchemaRepair.RepairRequestedControlTypes(
                         generatedSchema,
                         request.Description,
                         databaseControlReferences,
                         validationPatterns))
+                    .Concat(AIFormSchemaRepair.RemoveDuplicateEmptyContainers(generatedSchema))
+                    // Run normalization, default population, and case-insensitive name deduplication
+                    // AFTER all container/control repair passes so repaired fields are always valid.
+                    .Concat(AIFormSchemaRepair.NormalizeControlTypes(
+                        generatedSchema,
+                        databaseControlReferences))
+                    .Concat(AIFormSchemaRepair.EnsureUniqueFieldNames(generatedSchema))
+                    .Concat(AIFormSchemaRepair.NormalizeValidationPatterns(
+                        generatedSchema,
+                        validationPatterns))
+                    .Concat(AIFormSchemaRepair.NormalizeExplicitSignatureFallbacks(
+                        generatedSchema,
+                        explicitlyRequestedControls))
                     .ToArray();
 
                 if (repairs.Length > 0)
@@ -479,11 +513,13 @@ Return only valid JSON with no markdown or explanation.
                             {
                                 var candidateForRepair = (JsonObject)generatedSchema.DeepClone();
                                 candidateForRepair.Remove("errors");
-                                systemPrompt +=
+                                systemPrompt =
+                                    baseSystemPrompt +
                                     "\nThe previous attempt failed these schema checks: " +
                                     string.Join("; ", validationErrors) +
-                                    ". Repair the supplied candidate schema against every listed issue. Preserve the user's requested fields and controls, use exact camelCase LiveGen property names, use only configured control types, and represent every requested section or repeater with a non-empty nested fields array. Discard any diagnostic errors property; do not replace specialized controls with text.";
-                                userMessage +=
+                                    ". Repair the supplied candidate schema against every listed issue. Return ONE clean schema with globally unique case-insensitive field and container names, do NOT duplicate existing sections or wrap them in an extra 'Form Details' section, use exact camelCase LiveGen property names, use only configured control types, and represent every requested section or repeater with a non-empty nested fields array. Discard any diagnostic errors property; do not replace specialized controls with text.";
+                                userMessage =
+                                    baseUserMessage +
                                     "\n\nPrevious candidate schema to repair (JSON data):\n" +
                                     candidateForRepair.ToJsonString() +
                                     "\n\nValidation issues to correct:\n" +
@@ -539,7 +575,8 @@ Do not include analysis or chain-of-thought. A short reason field is allowed whe
                         await CallLiveGenAI(
                             verificationPrompt,
                             verificationInput,
-                            requireJsonResponse: true);
+                            requireJsonResponse: true,
+                            cancellationToken: cancellationToken);
                     if (verificationError != null)
                     {
                         _logger.LogError("Unable to verify requested AI form requirements: {Error}", verificationError);
@@ -574,10 +611,17 @@ Do not include analysis or chain-of-thought. A short reason field is allowed whe
                             verification.MissingChanges);
                         if (attempt == 0)
                         {
-                            systemPrompt +=
+                            systemPrompt =
+                                baseSystemPrompt +
                                 "\nThe previous schema was valid but did not satisfy these requested changes: " +
                                 string.Join("; ", verification.MissingChanges) +
                                 ". Regenerate the complete schema and satisfy every listed requirement. Use the exact requested control types and preserve unrelated fields.";
+                            userMessage =
+                                baseUserMessage +
+                                "\n\nPrevious candidate schema to update (JSON data):\n" +
+                                generatedSchema.ToJsonString() +
+                                "\n\nMissing changes to apply:\n" +
+                                string.Join(Environment.NewLine, verification.MissingChanges);
                             continue;
                         }
 
@@ -649,7 +693,7 @@ Return ONLY the JSON object, no explanation.
 ";
             var contextJson = JsonSerializer.Serialize(new
             {
-                filledData  = request.FilledData,
+                filledData = request.FilledData,
                 emptyFields = request.Fields.Select(f => new { f.Name, f.Label, f.Type, f.OptionItems })
             });
 
@@ -711,8 +755,8 @@ Return ONLY the JSON object, no explanation.
 
             // Limit rows to avoid token overflow
             var limitedData = request.Data?.Take(50).ToList() ?? new List<Dictionary<string, object?>>();
-            var schemaJson  = JsonSerializer.Serialize(request.Schema ?? new List<GridSchemaField>());
-            var dataJson    = JsonSerializer.Serialize(limitedData);
+            var schemaJson = JsonSerializer.Serialize(request.Schema ?? new List<GridSchemaField>());
+            var dataJson = JsonSerializer.Serialize(limitedData);
 
             var systemPrompt = @"
 You are an AI data-operations assistant embedded in a form data grid.
@@ -758,7 +802,7 @@ User command: {request.Command}";
             if (json.StartsWith("```"))
             {
                 var start = json.IndexOf('\n') + 1;
-                var end   = json.LastIndexOf("```");
+                var end = json.LastIndexOf("```");
                 if (end > start) json = json[start..end].Trim();
             }
 
@@ -987,15 +1031,21 @@ Current document content:
         private Task<(string? content, string? error)> CallLiveGenAI(
             string systemPrompt,
             string userMessage,
-            bool requireJsonResponse = false)
+            bool requireJsonResponse = false,
+            CancellationToken cancellationToken = default,
+            bool sendJsonResponseFormat = true)
             => CallLiveGenAIWithHistory(systemPrompt,
                new List<object> { new { role = "user", content = userMessage } },
-               requireJsonResponse);
+               requireJsonResponse,
+               cancellationToken,
+               sendJsonResponseFormat);
 
         private async Task<(string? content, string? error)> CallLiveGenAIWithHistory(
             string systemPrompt,
             List<object> messages,
-            bool requireJsonResponse = false)
+            bool requireJsonResponse = false,
+            CancellationToken cancellationToken = default,
+            bool sendJsonResponseFormat = true)
         {
             var settings = _appSettings.GetLiveGenAISettings();
             if (settings is null)
@@ -1022,10 +1072,15 @@ Current document content:
                 ["model"] = model,
                 ["messages"] = allMessages,
                 ["temperature"] = settings.Temperature,
-                ["max_tokens"] = settings.MaxTokens,
-                ["think"] = false
+                ["max_tokens"] = settings.MaxTokens
             };
-            if (requireJsonResponse)
+            // Only send Ollama-specific think flag when targeting an Ollama endpoint
+            if (baseUrl.Contains(":11434", StringComparison.OrdinalIgnoreCase) ||
+                baseUrl.Contains("ollama", StringComparison.OrdinalIgnoreCase))
+            {
+                payload["think"] = false;
+            }
+            if (requireJsonResponse && sendJsonResponseFormat)
                 payload["response_format"] = new { type = "json_object" };
 
             var httpContent = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
@@ -1039,8 +1094,8 @@ Current document content:
             try
             {
                 var client = _httpClientFactory.CreateClient("LiveGenAI");
-                using var httpResponse = await client.SendAsync(httpRequest);
-                var responseBody = await httpResponse.Content.ReadAsStringAsync();
+                using var httpResponse = await client.SendAsync(httpRequest, cancellationToken);
+                var responseBody = await httpResponse.Content.ReadAsStringAsync(cancellationToken);
 
                 if (!httpResponse.IsSuccessStatusCode)
                 {
@@ -1062,8 +1117,50 @@ Current document content:
                 var content = ExtractChatCompletionContent(doc.RootElement, requireJsonResponse);
                 if (string.IsNullOrWhiteSpace(content))
                 {
+                    var finishReason = "unknown";
+                    var rawContentLen = 0;
+                    var rawReasoningLen = 0;
+                    if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                        doc.RootElement.TryGetProperty("choices", out var choicesEl) &&
+                        choicesEl.ValueKind == JsonValueKind.Array &&
+                        choicesEl.GetArrayLength() > 0 &&
+                        choicesEl[0].ValueKind == JsonValueKind.Object)
+                    {
+                        var firstChoice = choicesEl[0];
+                        if (firstChoice.TryGetProperty("finish_reason", out var finishEl) &&
+                            finishEl.ValueKind == JsonValueKind.String)
+                        {
+                            finishReason = finishEl.GetString() ?? "unknown";
+                        }
+
+                        if (firstChoice.TryGetProperty("message", out var msgEl) &&
+                            msgEl.ValueKind == JsonValueKind.Object)
+                        {
+                            if (TryGetNonEmptyString(msgEl, "content", out var rc))
+                                rawContentLen = rc.Length;
+                            if (TryGetNonEmptyString(msgEl, "reasoning_content", out var rr) ||
+                                TryGetNonEmptyString(msgEl, "reasoning", out rr))
+                            {
+                                rawReasoningLen = rr.Length;
+                            }
+                        }
+                    }
+
+                    var snippet = responseBody.Length > 400 ? responseBody[..400] : responseBody;
                     _logger.LogWarning(
-                        "LiveGenAI returned a chat completion without usable content.");
+                        "LiveGenAI returned a chat completion without usable content. Model={Model}, FinishReason={FinishReason}, MaxTokens={MaxTokens}, ContentLength={ContentLength}, ReasoningLength={ReasoningLength}, JsonResponseFormat={JsonResponseFormat}, ResponseSnippet={ResponseSnippet}",
+                        model,
+                        finishReason,
+                        settings.MaxTokens,
+                        rawContentLen,
+                        rawReasoningLen,
+                        requireJsonResponse && sendJsonResponseFormat,
+                        snippet);
+
+                    if (string.Equals(finishReason, "length", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return (null, $"AI output was truncated before finishing (finish_reason=length, max_tokens={settings.MaxTokens}). Increase MaxTokens in LiveGenAISettings or request a smaller change.");
+                    }
                 }
 
                 return (content, null);
@@ -1120,14 +1217,33 @@ Current document content:
 
         private static bool CanParseJsonObject(string value)
         {
+            var cleaned = StripJsonCodeFence(value).Trim();
+            if (string.IsNullOrWhiteSpace(cleaned))
+                return false;
+
             try
             {
-                AIFormSchemaRepair.ParseObject(value);
-                return true;
+                using var doc = JsonDocument.Parse(cleaned);
+                return doc.RootElement.ValueKind == JsonValueKind.Object;
             }
             catch (JsonException)
             {
-                return false;
+                // Still allow JSON objects that include duplicate properties or minor surrounding text
+                // so the controller surfaces the real JSON error instead of reporting an empty response.
+                var start = cleaned.IndexOf('{');
+                var end = cleaned.LastIndexOf('}');
+                if (start < 0 || end <= start)
+                    return false;
+
+                try
+                {
+                    using var doc = JsonDocument.Parse(cleaned[start..(end + 1)]);
+                    return doc.RootElement.ValueKind == JsonValueKind.Object;
+                }
+                catch (JsonException)
+                {
+                    return false;
+                }
             }
         }
 
@@ -1136,12 +1252,40 @@ Current document content:
             string propertyName,
             out string value)
         {
-            if (element.TryGetProperty(propertyName, out var property) &&
-                property.ValueKind == JsonValueKind.String)
+            if (element.TryGetProperty(propertyName, out var property))
             {
-                value = property.GetString()?.Trim() ?? string.Empty;
-                if (!string.IsNullOrWhiteSpace(value))
-                    return true;
+                if (property.ValueKind == JsonValueKind.String)
+                {
+                    value = property.GetString()?.Trim() ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(value))
+                        return true;
+                }
+                else if (property.ValueKind == JsonValueKind.Array)
+                {
+                    // Support OpenAI/gateway structured content arrays: [{ "type": "text", "text": "..." }]
+                    var parts = new List<string>();
+                    foreach (var item in property.EnumerateArray())
+                    {
+                        if (item.ValueKind == JsonValueKind.Object &&
+                            item.TryGetProperty("text", out var textEl) &&
+                            textEl.ValueKind == JsonValueKind.String)
+                        {
+                            var part = textEl.GetString();
+                            if (!string.IsNullOrWhiteSpace(part))
+                                parts.Add(part);
+                        }
+                        else if (item.ValueKind == JsonValueKind.String)
+                        {
+                            var part = item.GetString();
+                            if (!string.IsNullOrWhiteSpace(part))
+                                parts.Add(part);
+                        }
+                    }
+
+                    value = string.Join(string.Empty, parts).Trim();
+                    if (!string.IsNullOrWhiteSpace(value))
+                        return true;
+                }
             }
 
             value = string.Empty;

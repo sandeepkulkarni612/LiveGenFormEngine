@@ -343,10 +343,18 @@ public static class AIFormSchemaRepair
         var parentContainer = FindContainer(rootFields, parentLabel);
         if (parentContainer is null)
         {
+            var hasExistingContainers = rootFields.OfType<JsonObject>().Any(IsContainer);
             parentContainer = CreateContainer(parentLabel);
-            parentContainer["fields"] = rootFields.DeepClone();
-            schema["fields"] = new JsonArray(parentContainer);
-            rootFields = schema["fields"]!.AsArray();
+            if (!hasExistingContainers && nestedRequirements.Count > 0)
+            {
+                parentContainer["fields"] = rootFields.DeepClone();
+                schema["fields"] = new JsonArray(parentContainer);
+                rootFields = schema["fields"]!.AsArray();
+            }
+            else
+            {
+                rootFields.Add(parentContainer);
+            }
             changes.Add($"Created the requested '{parentLabel}' container.");
         }
 
@@ -417,72 +425,100 @@ public static class AIFormSchemaRepair
             schema["fields"] = rootFields;
         }
 
+        var hasExistingContainers = rootFields.OfType<JsonObject>().Any(IsContainer);
         var formSection = FindContainer(rootFields, "Form Details");
-        if (formSection is null)
+        JsonArray sectionFields;
+        if (formSection is null && !hasExistingContainers)
         {
+            // Keep backward compatibility when the model returned a flat list of fields.
             formSection = CreateContainer("Form Details");
             formSection["fields"] = rootFields.DeepClone();
             schema["fields"] = new JsonArray(formSection);
             rootFields = schema["fields"]!.AsArray();
+            sectionFields = formSection["fields"]!.AsArray();
             changes.Add("Created a Form Details section for requested controls.");
         }
+        else if (formSection is not null)
+        {
+            sectionFields = formSection["fields"] as JsonArray ?? new JsonArray();
+            formSection["fields"] = sectionFields;
+        }
+        else
+        {
+            // Do NOT wrap an already multi-section form inside a synthetic Form Details section.
+            sectionFields = rootFields;
+        }
 
-        var sectionFields = formSection["fields"] as JsonArray ?? new JsonArray();
-        formSection["fields"] = sectionFields;
+        var existingNames = CollectFieldNames(rootFields);
 
         foreach (var plan in plans)
         {
-            var existingField = FindDirectField(sectionFields, plan.Label);
-            if (existingField is not null &&
-                !plan.Type.Equals("section", StringComparison.OrdinalIgnoreCase) &&
-                !plan.Type.Equals("repeater", StringComparison.OrdinalIgnoreCase))
+            var isSectionPlan = plan.Type.Equals("section", StringComparison.OrdinalIgnoreCase);
+            var isRepeaterPlan = plan.Type.Equals("repeater", StringComparison.OrdinalIgnoreCase) ||
+                                 plan.Type.Equals("repeatable-section", StringComparison.OrdinalIgnoreCase);
+
+            if (isSectionPlan || isRepeaterPlan)
             {
-                existingField["type"] = plan.Type;
-                existingField["regexPattern"] = plan.RegexPattern;
-                if (plan.Options.Count > 0)
+                // Skip adding a container when a container of the same type (or alias) already exists anywhere in the schema.
+                if (ContainsContainerType(rootFields, plan.Type) ||
+                    FindFieldRecursive(rootFields, plan.Label) is not null)
                 {
-                    existingField["optionItems"] = new JsonArray(
-                        plan.Options.Select(option => new JsonObject
-                        {
-                            ["text"] = option,
-                            ["value"] = option.ToLowerInvariant()
-                        }).ToArray());
+                    continue;
                 }
-                changes.Add(
-                    $"Changed '{plan.Label}' to the requested '{plan.Type}' control.");
+
+                var container = CreateContainer(plan.Label);
+                container["type"] = isRepeaterPlan ? "repeater" : "section";
+                container["name"] = MakeUniqueName(existingNames, GetString(container["name"]) ?? plan.Label);
+
+                var starterLabel = isRepeaterPlan ? $"{plan.Label} item" : $"{plan.Label} details";
+                var starterField = AIFormPromptPlanner.CreateField(
+                    new AIFormPromptField(
+                        plan.ContainerLabel,
+                        starterLabel,
+                        "text",
+                        string.Empty,
+                        Array.Empty<string>()),
+                    plan.Label);
+                starterField["name"] = MakeUniqueName(existingNames, GetString(starterField["name"]) ?? starterLabel);
+                container["fields"] = new JsonArray(starterField);
+
+                sectionFields.Add(container);
+                changes.Add($"Added the requested '{plan.Label}' {(isRepeaterPlan ? "repeater" : "section")} with a starter field.");
                 continue;
             }
 
+            // Search the full nested tree before assuming the field is missing.
+            var existingField = FindFieldRecursive(rootFields, plan.Label);
             if (existingField is not null)
-                continue;
-
-            if (plan.Type.Equals("section", StringComparison.OrdinalIgnoreCase))
             {
-                var section = CreateContainer(plan.Label);
-                sectionFields.Add(section);
-                changes.Add($"Added the requested '{plan.Label}' section.");
+                if (!IsContainer(existingField))
+                {
+                    existingField["type"] = plan.Type;
+                    if (!string.IsNullOrWhiteSpace(plan.RegexPattern))
+                        existingField["regexPattern"] = plan.RegexPattern;
+                    if (plan.Options.Count > 0)
+                    {
+                        existingField["optionItems"] = new JsonArray(
+                            plan.Options.Select(option => new JsonObject
+                            {
+                                ["text"] = option,
+                                ["value"] = option.ToLowerInvariant()
+                            }).ToArray());
+                    }
+                    changes.Add(
+                        $"Changed '{plan.Label}' to the requested '{plan.Type}' control.");
+                }
                 continue;
             }
 
-            if (plan.Type.Equals("repeater", StringComparison.OrdinalIgnoreCase))
-            {
-                var repeater = CreateContainer(plan.Label);
-                repeater["type"] = "repeater";
-                repeater["fields"] = new JsonArray(
-                    AIFormPromptPlanner.CreateField(
-                        new AIFormPromptField(
-                            plan.ContainerLabel,
-                            $"{plan.Label} item",
-                            "text",
-                            string.Empty,
-                            Array.Empty<string>()),
-                        plan.Label));
-                sectionFields.Add(repeater);
-                changes.Add($"Added the requested '{plan.Label}' repeater.");
+            // Avoid appending duplicate generic controls (e.g. "Signature", "Email", "GPS location")
+            // when the requested control type already exists inside a nested section or repeater.
+            if (ContainsFieldType(rootFields, plan.Type))
                 continue;
-            }
 
-            sectionFields.Add(AIFormPromptPlanner.CreateField(plan));
+            var newField = AIFormPromptPlanner.CreateField(plan);
+            newField["name"] = MakeUniqueName(existingNames, GetString(newField["name"]) ?? plan.Label);
+            sectionFields.Add(newField);
             changes.Add($"Added the requested '{plan.Label}' control.");
         }
 
@@ -1419,6 +1455,236 @@ public static class AIFormSchemaRepair
         }
 
         return JsonNode.Parse(element.GetRawText());
+    }
+
+    public static IReadOnlyList<string> EnsureUniqueFieldNames(JsonObject schema)
+    {
+        var changes = new List<string>();
+        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        EnsureUniqueFieldNamesRecursive(schema["fields"] as JsonArray, "fields", seenNames, changes);
+        EnsureUniqueFieldNamesRecursive(schema["sections"] as JsonArray, "sections", seenNames, changes);
+        return changes;
+    }
+
+    public static IReadOnlyList<string> RemoveDuplicateEmptyContainers(JsonObject schema)
+    {
+        var changes = new List<string>();
+        var nonEmptyContainerLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var nonEmptyContainerTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        CollectNonEmptyContainers(schema["fields"] as JsonArray, nonEmptyContainerLabels, nonEmptyContainerTypes);
+        CollectNonEmptyContainers(schema["sections"] as JsonArray, nonEmptyContainerLabels, nonEmptyContainerTypes);
+
+        RemoveDuplicateEmptyContainersRecursive(
+            schema["fields"] as JsonArray,
+            "fields",
+            nonEmptyContainerLabels,
+            nonEmptyContainerTypes,
+            changes);
+        RemoveDuplicateEmptyContainersRecursive(
+            schema["sections"] as JsonArray,
+            "sections",
+            nonEmptyContainerLabels,
+            nonEmptyContainerTypes,
+            changes);
+        return changes;
+    }
+
+    private static void EnsureUniqueFieldNamesRecursive(
+        JsonArray? fields,
+        string path,
+        HashSet<string> seenNames,
+        List<string> changes)
+    {
+        if (fields is null)
+            return;
+
+        for (var index = 0; index < fields.Count; index++)
+        {
+            if (fields[index] is not JsonObject field)
+                continue;
+
+            var fieldPath = $"{path}[{index}]";
+            var type = GetString(field["type"]) ?? "field";
+            var rawName = GetString(field["name"]);
+            var baseName = string.IsNullOrWhiteSpace(rawName)
+                ? NormalizeFieldName(GetString(field["label"]) ?? GetString(field["id"]) ?? type, type)
+                : rawName.Trim();
+
+            var uniqueName = MakeUniqueName(seenNames, baseName);
+            if (!string.Equals(rawName, uniqueName, StringComparison.Ordinal))
+            {
+                field["name"] = uniqueName;
+                changes.Add($"Normalized duplicate or missing '{fieldPath}.name' to '{uniqueName}'.");
+            }
+
+            EnsureUniqueFieldNamesRecursive(field["fields"] as JsonArray, $"{fieldPath}.fields", seenNames, changes);
+            EnsureUniqueFieldNamesRecursive(field["children"] as JsonArray, $"{fieldPath}.children", seenNames, changes);
+        }
+    }
+
+    private static HashSet<string> CollectFieldNames(JsonArray? fields)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        CollectFieldNamesRecursive(fields, names);
+        return names;
+    }
+
+    private static void CollectFieldNamesRecursive(JsonArray? fields, HashSet<string> names)
+    {
+        if (fields is null)
+            return;
+
+        foreach (var item in fields)
+        {
+            if (item is not JsonObject field)
+                continue;
+
+            var name = GetString(field["name"]);
+            if (!string.IsNullOrWhiteSpace(name))
+                names.Add(name.Trim());
+
+            CollectFieldNamesRecursive(field["fields"] as JsonArray, names);
+            CollectFieldNamesRecursive(field["children"] as JsonArray, names);
+        }
+    }
+
+    private static string MakeUniqueName(HashSet<string> seenNames, string baseName)
+    {
+        var candidate = string.IsNullOrWhiteSpace(baseName) ? "field" : baseName.Trim();
+        if (seenNames.Add(candidate))
+            return candidate;
+
+        var suffix = 2;
+        while (!seenNames.Add($"{candidate}_{suffix}"))
+            suffix++;
+        return $"{candidate}_{suffix}";
+    }
+
+    private static JsonObject? FindFieldRecursive(JsonArray? fields, string label)
+    {
+        if (fields is null)
+            return null;
+
+        foreach (var item in fields)
+        {
+            if (item is not JsonObject field)
+                continue;
+
+            if (MatchesLabel(field, label))
+                return field;
+
+            if (FindFieldRecursive(field["fields"] as JsonArray, label) is JsonObject nested)
+                return nested;
+
+            if (FindFieldRecursive(field["children"] as JsonArray, label) is JsonObject nestedChild)
+                return nestedChild;
+        }
+
+        return null;
+    }
+
+    private static bool ContainsContainerType(JsonArray? fields, string type)
+    {
+        if (fields is null)
+            return false;
+
+        var isRepeater = type.Equals("repeater", StringComparison.OrdinalIgnoreCase) ||
+                         type.Equals("repeatable-section", StringComparison.OrdinalIgnoreCase);
+
+        foreach (var item in fields)
+        {
+            if (item is not JsonObject field)
+                continue;
+
+            var fieldType = GetString(field["type"]) ?? string.Empty;
+            var matches = isRepeater
+                ? fieldType.Equals("repeater", StringComparison.OrdinalIgnoreCase) ||
+                  fieldType.Equals("repeatable-section", StringComparison.OrdinalIgnoreCase)
+                : fieldType.Equals(type, StringComparison.OrdinalIgnoreCase);
+            if (matches)
+                return true;
+
+            if (ContainsContainerType(field["fields"] as JsonArray, type) ||
+                ContainsContainerType(field["children"] as JsonArray, type))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void CollectNonEmptyContainers(
+        JsonArray? fields,
+        HashSet<string> nonEmptyLabels,
+        HashSet<string> nonEmptyTypes)
+    {
+        if (fields is null)
+            return;
+
+        foreach (var item in fields)
+        {
+            if (item is not JsonObject field)
+                continue;
+
+            var nested = field["fields"] as JsonArray;
+            var children = field["children"] as JsonArray;
+            if (IsContainer(field) && ((nested?.Count ?? 0) > 0 || (children?.Count ?? 0) > 0))
+            {
+                var type = GetString(field["type"]);
+                if (!string.IsNullOrWhiteSpace(type))
+                    nonEmptyTypes.Add(type);
+                var label = NormalizeFieldLabel(GetString(field["label"]) ?? GetString(field["name"]));
+                if (!string.IsNullOrWhiteSpace(label))
+                    nonEmptyLabels.Add(label);
+            }
+
+            CollectNonEmptyContainers(nested, nonEmptyLabels, nonEmptyTypes);
+            CollectNonEmptyContainers(children, nonEmptyLabels, nonEmptyTypes);
+        }
+    }
+
+    private static void RemoveDuplicateEmptyContainersRecursive(
+        JsonArray? fields,
+        string path,
+        HashSet<string> nonEmptyLabels,
+        HashSet<string> nonEmptyTypes,
+        List<string> changes)
+    {
+        if (fields is null)
+            return;
+
+        for (var index = fields.Count - 1; index >= 0; index--)
+        {
+            if (fields[index] is not JsonObject field)
+                continue;
+
+            var fieldPath = $"{path}[{index}]";
+            var nested = field["fields"] as JsonArray;
+            var children = field["children"] as JsonArray;
+
+            RemoveDuplicateEmptyContainersRecursive(nested, $"{fieldPath}.fields", nonEmptyLabels, nonEmptyTypes, changes);
+            RemoveDuplicateEmptyContainersRecursive(children, $"{fieldPath}.children", nonEmptyLabels, nonEmptyTypes, changes);
+
+            if (!IsContainer(field))
+                continue;
+
+            var count = (nested?.Count ?? 0) + (children?.Count ?? 0);
+            if (count > 0)
+                continue;
+
+            var type = GetString(field["type"]) ?? string.Empty;
+            var normalizedLabel = NormalizeFieldLabel(GetString(field["label"]) ?? GetString(field["name"]));
+            var hasNonEmptyCounterpart =
+                (!string.IsNullOrWhiteSpace(normalizedLabel) && nonEmptyLabels.Contains(normalizedLabel)) ||
+                (!string.IsNullOrWhiteSpace(type) && nonEmptyTypes.Contains(type));
+
+            if (hasNonEmptyCounterpart)
+            {
+                fields.RemoveAt(index);
+                changes.Add($"Removed empty duplicate container '{fieldPath}' ({GetString(field["label"]) ?? type}).");
+            }
+        }
     }
 
     private static string Normalize(string value)

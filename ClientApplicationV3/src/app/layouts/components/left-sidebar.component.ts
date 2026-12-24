@@ -676,6 +676,9 @@ private defaultForms: FormItem[] = [
     } else if (urlSegments.includes('grid-theams')) {
       // Grid Themes
       matchedFormId = '125';
+    } else if (urlSegments.includes('report-theams')) {
+      // Report Style
+      matchedFormId = '126';
     } else if (urlSegments.includes('create-form')) {
       // Create Form
       matchedFormId = '111';

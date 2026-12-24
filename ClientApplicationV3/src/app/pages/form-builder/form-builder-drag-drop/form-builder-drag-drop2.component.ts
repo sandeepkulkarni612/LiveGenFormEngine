@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 import {
   DragDropModule,
   CdkDragDrop,
-  moveItemInArray
+  moveItemInArray,
+  transferArrayItem
 } from '@angular/cdk/drag-drop';
 import { MatIconModule } from '@angular/material/icon';
 import { HttpClient } from '@angular/common/http';
@@ -204,8 +205,26 @@ onDocumentClick(): void {
     });
   }
 
+  isContainerType(type: string | null | undefined): boolean {
+    const t = this.normalizeControlType(type);
+    return t === 'section' || t === 'repeater';
+  }
+
+  private isDescendantOrSelf(parent: FormField, dragged: FormField): boolean {
+    if (!dragged || parent.id === dragged.id) return true;
+    if (!Array.isArray(dragged.fields)) return false;
+    return dragged.fields.some((child) => this.isDescendantOrSelf(parent, child));
+  }
+
+  private hasCurrencyField(field: FormField | null | undefined): boolean {
+    if (!field) return false;
+    if (this.normalizeControlType(field.type) === 'currency') return true;
+    return Array.isArray(field.fields) && field.fields.some((child) => this.hasCurrencyField(child));
+  }
+
   private normalizeField(field: FormField): FormField {
     const type = this.normalizeControlType(field?.type);
+    const isContainer = this.isContainerType(type);
 
     return {
       ...field,
@@ -213,7 +232,9 @@ onDocumentClick(): void {
       name: this.normalizeFieldName(field?.name, type),
       optionItems: this.normalizeOptionItems(field?.optionItems),
       dataType: this.defaultDataType(type),
-      fields: Array.isArray(field?.fields) ? field.fields.map((child) => this.normalizeField(child)) : field.fields
+      fields: Array.isArray(field?.fields)
+        ? field.fields.map((child) => this.normalizeField(child))
+        : (isContainer ? [] : undefined)
     };
   }
 
@@ -753,35 +774,13 @@ onDocumentClick(): void {
   }
 
   openInAIEditor(): void {
-    // Build an AI-builder-compatible schema from the current designer fields
-    const nonSectionFields = this.designedFields.filter(f => f.type !== 'section');
-    const sectionFields = this.designedFields.filter(f => f.type === 'section');
-
-    const sections: any[] = [];
-
-    // Preserve any explicit section containers (they carry nested fields)
-    sectionFields.forEach(s => {
-      sections.push({
-        id: s.id || `section_${sections.length + 1}`,
-        type: 'section',
-        label: s.label || 'Section',
-        fields: (s.fields ?? []).map(f => this.toAISchemaField(f))
-      });
-    });
-
-    // Remaining top-level fields go into a default section
-    if (nonSectionFields.length > 0) {
-      sections.push({
-        id: 'section_default',
-        type: 'section',
-        label: sections.length === 0 ? 'Form Fields' : 'Additional Fields',
-        fields: nonSectionFields.map(f => this.toAISchemaField(f))
-      });
-    }
-
+    // Preserve the full canonical root shape (including nested sections, repeaters, and field properties)
     const schema = {
-      formTitle: this.formConfig.title || 'Untitled Form',
-      sections
+      title: this.formConfig.title || 'Untitled Form',
+      description: this.formConfig.description || '',
+      type: 'section',
+      layout: this.formConfig.layout || 'vertical',
+      fields: this.designedFields.map(f => this.toAISchemaField(f))
     };
 
     const description = `Edit existing form: ${this.formConfig.title || 'Untitled Form'}`;
@@ -795,39 +794,59 @@ onDocumentClick(): void {
   }
 
   private toAISchemaField(f: FormField): any {
-    return {
+    const type = this.normalizeControlType(f.type);
+    const out: any = {
       id: f.id,
-      type: f.type,
+      type,
       name: f.name,
       label: f.label,
       placeholder: f.placeholder,
       isRequired: f.isRequired,
       isEnable: f.isEnable,
       isVisible: f.isVisible,
-      optionItems: f.optionItems,
-      min: f.min,
-      max: f.max,
+      fieldLock: !!f.fieldLock,
+      regexPattern: f.regexPattern || '',
+      controlCss: f.controlCss,
+      errorMessage: f.errorMessage,
+      dataType: f.dataType,
     };
+    if (f.optionItems?.length) out.optionItems = f.optionItems;
+    if (type === 'currency') {
+      out.currencyType = f.currencyType;
+      out.currencySymbol = f.currencySymbol;
+    }
+    if (type === 'range') {
+      out.min = f.min;
+      out.max = f.max;
+    }
+    if (this.isContainerType(type)) {
+      out.fields = (f.fields ?? []).map(child => this.toAISchemaField(child));
+    }
+    return out;
   }
 
   isExistingFormLoaded(): boolean {
     return !!this.selectedFormCode && !!this.selectedFormRecordId;
   }
 
-  /** Returns all drop-list IDs that the controls panel should be connected to */
+  /** Returns all drop-list IDs in post-order so deepest nested drop zones match before parents */
   get allConnectedDropLists(): string[] {
-    const ids: string[] = ['formList'];
+    const ids: string[] = [];
     const collect = (fields: FormField[]) => {
       for (const f of fields) {
-        if (f.type === 'section' || f.type === 'repeater') {
-          ids.push('section_' + f.id);
+        if (this.isContainerType(f.type)) {
           if (Array.isArray(f.fields)) collect(f.fields);
+          ids.push('section_' + f.id);
         }
       }
     };
     collect(this.designedFields);
+    ids.push('formList');
     return ids;
   }
+
+  /** Prevents dropping items back into the right-hand controls palette */
+  readonly blockPaletteDrop = (): boolean => false;
 
   private loadFormJsonIntoDesigner(form: any): void {
     const parsed = this.parseFormJsonSafely(form?.formJson);
@@ -941,16 +960,18 @@ onDocumentClick(): void {
 
     const type = this.normalizeControlType(c.type);
 
+    const stamp = this.nextFieldNameTimestamp();
+
     return this.normalizeField({
 
-      id: 'field_' + Date.now(),
+      id: 'field_' + stamp,
 
       type,
       label: c.label,
 
-      name: type + '_' + Date.now(),
+      name: this.normalizeFieldName(c.label || type, type) + '_' + stamp,
 
-      fields: (type == 'section' || type == 'repeater') ? [] : undefined,
+      fields: this.isContainerType(type) ? [] : undefined,
 
       optionItems: [],
       optionSource: 'manual',
@@ -984,59 +1005,76 @@ onDocumentClick(): void {
 
   }
 
-  dropRoot(event: CdkDragDrop<any>) {
-
+  dropRoot(event: CdkDragDrop<FormField[]>): void {
     if (event.previousContainer === event.container) {
-
       moveItemInArray(
         this.designedFields,
         event.previousIndex,
         event.currentIndex
-      )
-
-      return
+      );
+      this.cdr.detectChanges();
+      return;
     }
 
-    const control = event.item.data
+    if (event.previousContainer.id === 'controlsList') {
+      const control = event.item.data;
+      this.designedFields.splice(event.currentIndex, 0, this.createField(control));
+    } else {
+      transferArrayItem(
+        event.previousContainer.data,
+        this.designedFields,
+        event.previousIndex,
+        event.currentIndex
+      );
+    }
 
-    this.designedFields.push(
-      this.createField(control)
-    )
-
-    this.cdr.detectChanges()
-
+    this.cdr.detectChanges();
   }
 
-  dropInside(event: CdkDragDrop<any>, parent: FormField) {
-
-    if (!parent.fields) parent.fields = []
+  dropInside(event: CdkDragDrop<FormField[]>, parent: FormField): void {
+    if (!Array.isArray(parent.fields)) {
+      parent.fields = [];
+    }
 
     if (event.previousContainer === event.container) {
-
       moveItemInArray(
         parent.fields,
         event.previousIndex,
         event.currentIndex
-      )
-
+      );
+      this.cdr.detectChanges();
+      return;
     }
-    else {
 
-      const control = event.item.data
+    const dragged = event.item.data;
 
-      if (this.normalizeControlType(control?.type) === 'currency') {
+    if (event.previousContainer.id === 'controlsList') {
+      if (this.normalizeControlType(dragged?.type) === 'currency') {
         this.toasterService.showError('Currency field is not allowed inside nested section/repeater fields.');
         return;
       }
 
-      parent.fields.push(
-        this.createField(control)
-      )
+      parent.fields.splice(event.currentIndex, 0, this.createField(dragged));
+    } else {
+      if (this.isDescendantOrSelf(parent, dragged as FormField)) {
+        this.toasterService.showError('Cannot move a container inside itself or its descendant.');
+        return;
+      }
 
+      if (this.hasCurrencyField(dragged as FormField)) {
+        this.toasterService.showError('Currency field is not allowed inside nested section/repeater fields.');
+        return;
+      }
+
+      transferArrayItem(
+        event.previousContainer.data,
+        parent.fields,
+        event.previousIndex,
+        event.currentIndex
+      );
     }
 
-    this.cdr.detectChanges()
-
+    this.cdr.detectChanges();
   }
 
   removeField(i: number) {
@@ -1045,6 +1083,7 @@ onDocumentClick(): void {
 
   editField(i: number) {
 
+    this.editingParent = null
     this.editIndex = i
     this.editData = { ...this.designedFields[i] }
     if (!Array.isArray(this.editData.optionItems)) this.editData.optionItems = []

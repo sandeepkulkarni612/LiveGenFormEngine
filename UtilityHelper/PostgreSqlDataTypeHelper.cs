@@ -23,9 +23,37 @@ namespace LiveGenFormEngineServer.UtilityHelper
             _connectionString = connectionService.GetConnectionString();
         }
 
-        public PgValueResult GetPgValueDataType(string valueElement,string? fieldDataType)
+        public PgValueResult GetPgValueDataType(string? valueElement,string? fieldDataType)
         {
             var result = new PgValueResult();
+
+            if (string.Equals(fieldDataType?.Trim(), "boolean", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(fieldDataType?.Trim(), "bool", StringComparison.OrdinalIgnoreCase))
+            {
+                result.DbType = NpgsqlDbType.Boolean;
+                if (string.IsNullOrWhiteSpace(valueElement))
+                    return result;
+
+                switch (valueElement.Trim().ToLowerInvariant())
+                {
+                    case "true":
+                    case "yes":
+                    case "1":
+                    case "on":
+                        result.Value = true;
+                        break;
+                    case "false":
+                    case "no":
+                    case "0":
+                    case "off":
+                        result.Value = false;
+                        break;
+                    default:
+                        throw new ArgumentException("Invalid boolean value.");
+                }
+
+                return result;
+            }
 
             if (valueElement == null || valueElement == "")
             {
@@ -90,15 +118,6 @@ namespace LiveGenFormEngineServer.UtilityHelper
                     {
                         result.Value = dblVal;
                         result.DbType = NpgsqlDbType.Double;
-                    }
-                    break;
-
-                case "boolean":
-                case "bool":
-                    if (bool.TryParse(valueText, out bool boolVal))
-                    {
-                        result.Value = boolVal;
-                        result.DbType = NpgsqlDbType.Boolean;
                     }
                     break;
 
