@@ -167,14 +167,33 @@ onDocumentClick(): void {
   }
 
   private normalizeFieldName(name: string | null | undefined, fallbackType = 'field'): string {
-    const normalized = String(name || '')
+    let normalized = String(name || '')
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9_]+/g, '_')
       .replace(/_+/g, '_')
       .replace(/^_+|_+$/g, '');
 
-    return normalized || this.normalizeControlType(fallbackType) || 'field';
+    if (!normalized) {
+      normalized = this.normalizeControlType(fallbackType) || 'field';
+    }
+    // PostgreSQL identifiers cannot start with a digit.
+    if (/^\d/.test(normalized)) {
+      normalized = 'f_' + normalized;
+    }
+    // Keep identifiers safely under PostgreSQL's 63-byte column name limit.
+    if (normalized.length > 63) {
+      const tsMatch = normalized.match(/(_\d{10,})$/);
+      if (tsMatch) {
+        const suffix = tsMatch[1];
+        const maxSlug = Math.max(1, 63 - suffix.length);
+        const slug = normalized.slice(0, normalized.length - suffix.length).slice(0, maxSlug).replace(/_+$/g, '') || 'field';
+        normalized = slug + suffix;
+      } else {
+        normalized = normalized.slice(0, 63).replace(/_+$/g, '') || 'field';
+      }
+    }
+    return normalized;
   }
 
   private nextFieldNameTimestamp(): string {
@@ -184,25 +203,97 @@ onDocumentClick(): void {
 
   private ensureTimestampedFieldName(name: string, fallbackType = 'field'): string {
     const normalized = this.normalizeFieldName(name, fallbackType);
-    if (/_\d+$/.test(normalized)) {
+    // Only treat long numeric suffixes (10+ digits) as timestamps; short suffixes like _2 from AI repair still need timestamping.
+    if (/_\d{10,}$/.test(normalized)) {
       return normalized;
     }
-
-    return `${normalized}_${this.nextFieldNameTimestamp()}`;
+    const stamp = this.nextFieldNameTimestamp();
+    const maxSlug = Math.max(1, 63 - stamp.length - 1);
+    const slug = normalized.slice(0, maxSlug).replace(/_+$/g, '') || 'field';
+    return `${slug}_${stamp}`;
   }
 
   private normalizeOptionItems(optionItems: any): { text: string; value: any; icon?: string }[] {
     if (!Array.isArray(optionItems)) return [];
 
     return optionItems.map((option: any) => {
+      if (typeof option === 'string') {
+        const val = option.trim().toLowerCase();
+        return { text: val, value: val };
+      }
+      const rawText = option?.text ?? option?.label ?? option?.value ?? '';
+      const rawValue = option?.value ?? option?.text ?? option?.label ?? '';
       const normalized = {
-        text: String(option?.text ?? '').toLowerCase(),
-        value: typeof option?.value === 'string' ? option.value.toLowerCase() : option?.value ?? ''
+        text: String(rawText).toLowerCase(),
+        value: typeof rawValue === 'string' ? rawValue.toLowerCase() : rawValue
       };
       return typeof option?.icon === 'string' && option.icon
         ? { ...normalized, icon: option.icon }
         : normalized;
     });
+  }
+
+  /** Move any currency fields out of nested containers to root so createFormOnly() succeeds on AI imports. */
+  private hoistNestedCurrencyFields(fields: FormField[]): { fields: FormField[]; hoistedCount: number } {
+    const hoisted: FormField[] = [];
+
+    const strip = (items: FormField[], insideContainer: boolean): FormField[] => {
+      const kept: FormField[] = [];
+      for (const item of items) {
+        const type = this.normalizeControlType(item?.type);
+        if (insideContainer && type === 'currency') {
+          hoisted.push(item);
+          continue;
+        }
+        const isContainer = this.isContainerType(type);
+        if (Array.isArray(item.fields)) {
+          const previousLength = item.fields.length;
+          const previousHoistedCount = hoisted.length;
+          item.fields = strip(item.fields, insideContainer || isContainer);
+          if (isContainer && previousLength > 0 && item.fields.length === 0 && hoisted.length > previousHoistedCount) {
+            continue;
+          }
+        }
+        kept.push(item);
+      }
+      return kept;
+    };
+
+    const topLevel = strip(fields, false);
+    return { fields: [...topLevel, ...hoisted], hoistedCount: hoisted.length };
+  }
+
+  /** Ensure every field in a tree has a globally unique id and PostgreSQL-safe lowercase name. */
+  private deduplicateImportedFields(fields: FormField[]): void {
+    const usedIds = new Set<string>();
+    const usedNames = new Set<string>();
+
+    const walk = (items: FormField[]): void => {
+      for (const item of items) {
+        let id = String(item.id || '').trim();
+        if (!id || usedIds.has(id)) {
+          id = 'field_' + this.nextFieldNameTimestamp();
+        }
+        usedIds.add(id);
+        item.id = id;
+
+        let name = this.normalizeFieldName(item.name, item.type);
+        if (usedNames.has(name)) {
+          const stamp = this.nextFieldNameTimestamp();
+          const maxSlug = Math.max(1, 63 - stamp.length - 1);
+          const slug = name.replace(/_\d{10,}$/, '').slice(0, maxSlug).replace(/_+$/g, '') || 'field';
+          name = `${slug}_${stamp}`;
+        }
+        usedNames.add(name);
+        item.name = name;
+
+        if (Array.isArray(item.fields)) {
+          walk(item.fields);
+        }
+      }
+    };
+
+    walk(fields);
   }
 
   isContainerType(type: string | null | undefined): boolean {
@@ -326,11 +417,18 @@ onDocumentClick(): void {
         if (rawFields.length) {
           this.shouldTimestampAiImportedNames = true;
           try {
-            this.designedFields = this.mapIncomingFields(rawFields);
+            const imported = this.mapIncomingFields(rawFields);
+            this.deduplicateImportedFields(imported);
+            const { fields: sanitized, hoistedCount } = this.hoistNestedCurrencyFields(imported);
+            this.designedFields = sanitized;
+            if (hoistedCount > 0) {
+              this.toasterService.showInfo(
+                `Moved ${hoistedCount} nested currency field${hoistedCount === 1 ? '' : 's'} to the top level because currency is not supported inside sections/repeaters.`
+              );
+            }
           } finally {
             this.shouldTimestampAiImportedNames = false;
           }
-
         }
         // Restore the form selection so Update Form button works
         if (parsed.formCode) {
@@ -884,7 +982,7 @@ onDocumentClick(): void {
   }
 
   private mapIncomingField(field: any): FormField {
-    const generatedId = 'field_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+    const generatedId = 'field_' + this.nextFieldNameTimestamp();
     const type = this.normalizeControlType(field?.type || 'text');
     // Sections use 'title' instead of 'label'
     const label = field?.label || field?.title || type;
@@ -1122,10 +1220,13 @@ onDocumentClick(): void {
   /** When label changes, keep the _timestamp suffix but update the slug part */
   onLabelChange(newLabel: string) {
     const currentName: string = this.editData.name || ''
-    // Extract trailing _<digits> timestamp suffix
-    const match = currentName.match(/(_\d+)$/)
-    const suffix = match ? match[1] : ('_' + Date.now())
-    const slug = newLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'field'
+    // Preserve only real 10+ digit timestamp suffixes; short suffixes like _2 get a fresh timestamp.
+    const match = currentName.match(/(_\d{10,})$/)
+    const suffix = match ? match[1] : ('_' + this.nextFieldNameTimestamp())
+    let slug = newLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'field'
+    if (/^\d/.test(slug)) slug = 'f_' + slug
+    const maxSlug = Math.max(1, 63 - suffix.length)
+    slug = slug.slice(0, maxSlug).replace(/_+$/g, '') || 'field'
     this.editData.name = slug + suffix
     this.editData.errorMessage = newLabel + ' is required'
     this.editData.placeholder = newLabel
@@ -1442,6 +1543,19 @@ onDocumentClick(): void {
   }
 
   buildJSON() {
+    const usedNames = new Set<string>();
+
+    const makeUniqueName = (rawName: any, fallbackType: any): string => {
+      let candidate = this.normalizeFieldName(rawName, fallbackType);
+      if (usedNames.has(candidate)) {
+        const stamp = this.nextFieldNameTimestamp();
+        const maxSlug = Math.max(1, 63 - stamp.length - 1);
+        const slug = candidate.replace(/_\d{10,}$/, '').slice(0, maxSlug).replace(/_+$/g, '') || 'field';
+        candidate = `${slug}_${stamp}`;
+      }
+      usedNames.add(candidate);
+      return candidate;
+    };
 
     const convert = (f: any) => {
       const type = this.normalizeControlType(f.type);
@@ -1449,16 +1563,16 @@ onDocumentClick(): void {
       const obj: any = {
 
         type,
-        label: f.label,
-        name: this.normalizeFieldName(f.name, f.type),
+        label: f.label || type,
+        name: makeUniqueName(f.name, f.type),
 
-        isRequired: f.isRequired,
-        isEnable: f.isEnable,
-        isVisible: f.isVisible,
+        isRequired: !!f.isRequired,
+        isEnable: f.isEnable !== false,
+        isVisible: f.isVisible !== false,
         fieldLock: !!f.fieldLock,
 
-        regexPattern: f.regexPattern,
-        controlCss: f.controlCss
+        regexPattern: f.regexPattern || '',
+        controlCss: f.controlCss || 'form-control'
 
       }
 
@@ -1530,8 +1644,10 @@ onDocumentClick(): void {
         obj.optionFormValueColumn = 'id'
       }
 
-      if (f.fields?.length)
+      if (Array.isArray(f.fields) && f.fields.length)
         obj.fields = f.fields.map(convert)
+      else if (this.isContainerType(type))
+        obj.fields = []
 
       return obj
 
@@ -1540,10 +1656,10 @@ onDocumentClick(): void {
     return {
 
       id: "generatedForm",
-      title: this.formConfig.title || 'Untitled Form',
+      title: String(this.formConfig.title || '').trim() || 'Untitled Form',
       description: this.formConfig.description || '',
       type: "section",
-      layout: this.formConfig.layout,
+      layout: this.formConfig.layout || 'vertical',
 
       fields: this.designedFields.map(convert)
 
@@ -1559,7 +1675,8 @@ onDocumentClick(): void {
     ).filter(Boolean));
     try {
       const data: any = await this.commonDataUpdateService.createForm(formJson.title, formJson);
-      if (data.apiData.toString().includes('Success')) {
+      const apiDataText = String(data?.apiData ?? '').trim();
+      if (apiDataText.includes('Success')) {
         this.toasterService.showSuccess('Form created successfully');
         this.commonDataUpdateService.notifyFormListChanged();
         await this.loadAllFormsForDropdown();
@@ -1579,15 +1696,18 @@ onDocumentClick(): void {
           createdForm?.clientFormName ?? formJson.title ?? 'your new form'
         );
         this.showWorkflowSetupPrompt = true;
-        this.cdr.detectChanges();
       } else {
-        this.toasterService.showError('Form creation failed');
+        const detail = apiDataText || data?.error || data?.message || 'Form creation failed';
+        console.error('Form creation failed:', data);
+        this.toasterService.showError(detail);
       }
-    } catch (err) {
+    } catch (err: any) {
+      const detail = err?.error?.apiData || err?.error?.error || err?.error?.message || err?.message || 'Error creating form';
       console.error('Error creating form:', err);
-      this.toasterService.showError('Error creating form');
+      this.toasterService.showError(String(detail));
     } finally {
       this.operationProgressMessage = '';
+      this.cdr.detectChanges();
     }
   }
 

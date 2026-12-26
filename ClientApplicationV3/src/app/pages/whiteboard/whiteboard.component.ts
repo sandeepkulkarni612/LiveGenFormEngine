@@ -173,10 +173,13 @@ type AttachmentPreviewType = 'image' | 'pdf' | 'other';
           <canvas
             #boardCanvas
             class="h-full w-full rounded-xl border border-slate-200 bg-white"
-            (mousedown)="onPointerDown($event)"
-            (mousemove)="onPointerMove($event)"
-            (mouseup)="onPointerUp($event)"
-            (mouseleave)="onPointerUp($event)"
+            [class.pen-cursor]="tool === 'pen'"
+            style="touch-action: none"
+            (pointerdown)="onPointerDown($event)"
+            (pointermove)="onPointerMove($event)"
+            (pointerup)="onPointerUp($event)"
+            (pointercancel)="onPointerCancel($event)"
+            (lostpointercapture)="onPointerCancel($event)"
             [style.backgroundColor]="backgroundColor">
           </canvas>
 
@@ -350,6 +353,9 @@ type AttachmentPreviewType = 'image' | 'pdf' | 'other';
   `,
   styles: [`
     :host { display:block; }
+    .pen-cursor {
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M3 29l2-8L22 4a3 3 0 014 0l2 2a3 3 0 010 4L11 27z' fill='%231e293b' stroke='%23ffffff' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M5 21l6 6M20 6l6 6' fill='none' stroke='%23ffffff' stroke-width='1.5'/%3E%3C/svg%3E") 3 29, crosshair;
+    }
     .icon-btn {
       border: 1px solid rgb(226 232 240);
       border-radius: 0.625rem;
@@ -487,6 +493,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
   private canvasResizeDirection: 'horizontal' | 'vertical' | 'both' = 'both';
   private canvasResizeStart = { x: 0, y: 0 };
   private canvasResizeInitial = { width: 980, height: 620 };
+  private activePointerId: number | null = null;
   private inputPopupResolver: ((value: string | null) => void) | null = null;
 
   private resizeObserver: ResizeObserver | null = null;
@@ -637,17 +644,20 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     const canvas = this.boardCanvas.nativeElement;
     const rect = canvas.getBoundingClientRect();
     return {
-      x: event.clientX - rect.left,
-      y: event.clientY - rect.top
+      x: (event.clientX - rect.left) * canvas.width / rect.width,
+      y: (event.clientY - rect.top) * canvas.height / rect.height
     };
   }
 
-  onPointerDown(event: MouseEvent): void {
+  onPointerDown(event: PointerEvent): void {
+    if (this.activePointerId !== null || event.button !== 0 || !event.isPrimary) return;
     const point = this.getCanvasPoint(event);
 
     if (this.tool === 'move') {
       const imageElement = this.findImageElementAtPoint(point);
       if (imageElement?.start) {
+        this.activePointerId = event.pointerId;
+        this.boardCanvas.nativeElement.setPointerCapture(event.pointerId);
         this.draggingImageId = imageElement.id;
         this.dragOffset = {
           x: point.x - imageElement.start.x,
@@ -683,6 +693,8 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    this.activePointerId = event.pointerId;
+    this.boardCanvas.nativeElement.setPointerCapture(event.pointerId);
     this.drawing = true;
     this.startPoint = point;
     this.draftPath = [point];
@@ -700,7 +712,8 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  onPointerMove(event: MouseEvent): void {
+  onPointerMove(event: PointerEvent): void {
+    if (event.pointerId !== this.activePointerId) return;
     if (this.tool === 'move' && this.draggingImageId) {
       const point = this.getCanvasPoint(event);
       const imageElement = this.elements.find((x) => x.id === this.draggingImageId && x.type === 'image');
@@ -733,7 +746,9 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.redraw(point);
   }
 
-  onPointerUp(event: MouseEvent): void {
+  onPointerUp(event: PointerEvent): void {
+    if (event.pointerId !== this.activePointerId) return;
+    this.activePointerId = null;
     if (this.tool === 'move') {
       if (this.draggingImageId) {
         this.draggingImageId = null;
@@ -757,6 +772,18 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.startPoint = null;
     this.draftPath = [];
     this.redrawAndSync();
+  }
+
+  onPointerCancel(event: PointerEvent): void {
+    if (event.pointerId !== this.activePointerId) return;
+    this.activePointerId = null;
+    const changed = this.drawing && (this.tool === 'pen' || this.tool === 'eraser') || !!this.draggingImageId;
+    this.drawing = false;
+    this.startPoint = null;
+    this.draftPath = [];
+    this.draggingImageId = null;
+    if (changed) this.redrawAndSync();
+    else this.redraw();
   }
 
   private createShapeElement(start: Point, end: Point): WhiteboardElement {
