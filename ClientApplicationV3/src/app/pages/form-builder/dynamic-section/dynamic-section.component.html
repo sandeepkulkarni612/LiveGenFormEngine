@@ -31,7 +31,7 @@
         </div>
 
         <app-dynamic-section [section]="{ ...section, type: 'section' }" [group]="row" [formCode]="formCode"
-          [operationRecordId]="operationRecordId" [depth]="depth + 1">
+          [operationRecordId]="operationRecordId" [depth]="depth + 1" [isRepeaterRow]="true">
         </app-dynamic-section>
       </div>
     </div>
@@ -56,12 +56,12 @@
           *ngIf="field.type === 'section' || field.type === 'repeater' || field.type === 'repeatable-section'; else leafField"
           class="mt-4">
           <app-dynamic-section [section]="field" [group]="getChildControl(field.name || field.id)" [formCode]="formCode"
-            [operationRecordId]="operationRecordId" [depth]="depth + 1">
+            [operationRecordId]="operationRecordId" [depth]="depth + 1" [isRepeaterRow]="isRepeaterRow">
           </app-dynamic-section>
         </div>
         <ng-template #leafField>
           <app-dynamic-field [field]="field" [group]="formGroupContext" [formCode]="formCode"
-            [operationRecordId]="operationRecordId">
+            [operationRecordId]="operationRecordId" [isRepeaterRow]="isRepeaterRow">
           </app-dynamic-field>
         </ng-template>
       </ng-container>
@@ -71,7 +71,7 @@
       <!-- Child sections from children array (hierarchical JSON format) -->
       <app-dynamic-section *ngFor="let child of section.children" [section]="child"
         [group]="getChildControl(child.id || child.name)" [formCode]="formCode" [operationRecordId]="operationRecordId"
-        [depth]="depth + 1">
+        [depth]="depth + 1" [isRepeaterRow]="isRepeaterRow">
       </app-dynamic-section>
     </div>
   </div>

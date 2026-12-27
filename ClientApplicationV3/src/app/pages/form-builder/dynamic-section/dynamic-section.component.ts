@@ -23,6 +23,7 @@ export class DynamicSectionComponent {
   @Input() formCode!: string;
   @Input() operationRecordId: string = '';
   @Input() depth: number = 0;
+  @Input() isRepeaterRow: boolean = false;
 
   get isRepeaterSection(): boolean {
     const t = String(this.section?.type || '').toLowerCase();

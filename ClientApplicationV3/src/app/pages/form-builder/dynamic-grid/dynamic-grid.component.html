@@ -566,10 +566,10 @@
                                     <div class="flex items-center gap-1 overflow-hidden cursor-pointer"
                                         (click)="openOptionSelectPopup(row, col, $event)">
                                         <ng-container
-                                            *ngIf="getOptionDisplayText(col, row[col]) !== ''; else emptyOptionLabel">
+                                            *ngIf="getOptionDisplayText(col, isRepeaterColumn(col) ? getGridDefaultCellDisplayValue(row, col) : row[col]) !== '-'; else emptyOptionLabel">
                                             <span
                                                 class="inline-block px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-300">
-                                                {{ getOptionDisplayText(col, row[col]) }}
+                                                {{ getOptionDisplayText(col, isRepeaterColumn(col) ? getGridDefaultCellDisplayValue(row, col) : row[col]) }}
                                             </span>
                                         </ng-container>
                                         <ng-template #emptyOptionLabel>
@@ -632,7 +632,7 @@
                                             {{ getGridDefaultCellDisplayValue(row, col) }}
                                         </span>
                                         <button type="button"
-                                            class="text-blue-500 hover:text-blue-800 hover:underline font-medium text-sm"
+                                            class="shrink-0 whitespace-nowrap text-blue-500 hover:text-blue-800 hover:underline font-medium text-sm"
                                             (click)="openRepeaterDataFromGrid(row, col, $event)">
                                             +Show More
                                         </button>

@@ -401,7 +401,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   private repeaterCellValueCache = new Map<string, Map<string, string>>();
   private repeaterCellCountCache = new Map<string, Map<string, number>>();
   private rowNestedJsonCache = new Map<string, any>();
-  private rowNestedJsonLoadInProgress = new Set<string>();
+  private rowNestedJsonLoadInProgress = new Map<string, Promise<any | null>>();
   private rowNestedJsonLoadAttempted = new Set<string>();
   showDocumentsPopup = false;
   isDocumentsLoading = false;
@@ -448,6 +448,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   private timeColumns = new Set<string>();
   private nestedTextOverflowColumns = new Set<string>();
   private nestedRepeaterTypedColumns = new Set<string>();
+  private nestedRepeaterColumns = new Set<string>();
 
   // Signature preview popup state
   showSignaturePopup = false;
@@ -1772,6 +1773,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.nestedTextOverflowColumns.clear();
     this.collectNestedTextOverflowColumns(section, false);
     this.nestedRepeaterTypedColumns.clear();
+    this.nestedRepeaterColumns.clear();
     this.collectNestedRepeaterTypedColumns(section, false);
   }
 
@@ -1792,8 +1794,11 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         return;
       }
 
-      if (insideRepeater && key && ['integer', 'number', 'date', 'currency', 'range', 'slider'].includes(type)) {
-        this.nestedRepeaterTypedColumns.add(key);
+      if (insideRepeater && key) {
+        this.nestedRepeaterColumns.add(key);
+        if (['integer', 'number', 'date', 'currency', 'range', 'slider'].includes(type)) {
+          this.nestedRepeaterTypedColumns.add(key);
+        }
       }
     });
 
@@ -1890,6 +1895,22 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return this.gpsColumns.has(String(columnName || '').toLowerCase());
   }
 
+  isRepeaterColumn(columnName: string): boolean {
+    return this.nestedRepeaterColumns.has(String(columnName || '').toLowerCase());
+  }
+
+  private isRepeaterPopupColumn(columnName: string): boolean {
+    return this.isFileUploadColumn(columnName)
+      || this.isMultiselectColumn(columnName)
+      || this.isTagsColumn(columnName)
+      || this.isColorColumn(columnName)
+      || this.isStatusColumn(columnName)
+      || this.isMatrixColumn(columnName)
+      || this.isOptionLabelColumn(columnName)
+      || this.isSignatureColumn(columnName)
+      || this.isGpsColumn(columnName);
+  }
+
   openGpsPopup(value: string, columnName: string, recordId: any): void {
     const parts = (value || '').split(',').map(s => s.trim());
     const lat = parseFloat(parts[0]);
@@ -1939,8 +1960,18 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     if (value === null || value === undefined || String(value).trim() === '') return '-';
     const field = this.optionLabelFieldMap.get(String(columnName || '').toLowerCase());
     if (!field?.optionItems?.length) return String(value);
-    const match = field.optionItems.find((opt: any) => String(opt.value) === String(value));
-    return match?.text || String(value);
+    const mapOne = (single: string): string => {
+      const match = field.optionItems.find((opt: any) => String(opt.value) === single);
+      return match?.text || single;
+    };
+    const text = String(value).trim();
+    if (text.includes(',')) {
+      const parts = text.split(',').map((p) => p.trim()).filter(Boolean);
+      if (parts.length > 1) {
+        return parts.map(mapOne).join(', ');
+      }
+    }
+    return mapOne(text);
   }
 
   getGridTagList(row: any, columnName: string): string[] {
@@ -2544,29 +2575,65 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return String(key || '').replace(/[^a-z0-9]/gi, '').toLowerCase();
   }
 
+  private isFlatKeyValueArray(parsed: any): boolean {
+    return Array.isArray(parsed)
+      && parsed.length > 0
+      && parsed.every((item: any) =>
+        item && typeof item === 'object' && !Array.isArray(item)
+        && Object.prototype.hasOwnProperty.call(item, 'key')
+        && Object.prototype.hasOwnProperty.call(item, 'value')
+      );
+  }
+
+  private hasNestedObjectContent(parsed: any): boolean {
+    if (!parsed || typeof parsed !== 'object') return false;
+    if (Array.isArray(parsed)) return parsed.length > 0 && !this.isFlatKeyValueArray(parsed);
+    return Object.keys(parsed).length > 0;
+  }
+
   private getNestedRawFromObject(obj: any): any {
     if (!obj || typeof obj !== 'object') return null;
 
+    // Prefer FullJsonData first: JsonData holds flat scalarized [{key, value}] pairs on save,
+    // while FullJsonData holds the complete nested repeater row arrays.
     const preferred = [
-      'JsonData',
-      'json_data',
-      'jsonData',
-      'jsondata',
       'FullJsonData',
       'full_json_data',
       'fullJsonData',
-      'fulljsondata'
+      'fulljsondata',
+      'JsonData',
+      'json_data',
+      'jsonData',
+      'jsondata'
     ];
 
+    const candidateKeys: string[] = [];
     for (const key of preferred) {
-      if (Object.prototype.hasOwnProperty.call(obj, key)) {
-        return obj[key];
+      if (Object.prototype.hasOwnProperty.call(obj, key) && !candidateKeys.includes(key)) {
+        candidateKeys.push(key);
       }
     }
 
-    const normalizedTargets = new Set(['jsondata', 'fulljsondata']);
-    const matchedKey = Object.keys(obj).find((k) => normalizedTargets.has(this.normalizeJsonLikeKey(k)));
-    return matchedKey ? obj[matchedKey] : null;
+    const normalizedTargets = new Set(['fulljsondata', 'jsondata']);
+    Object.keys(obj).forEach((k) => {
+      if (normalizedTargets.has(this.normalizeJsonLikeKey(k)) && !candidateKeys.includes(k)) {
+        candidateKeys.push(k);
+      }
+    });
+
+    for (const key of candidateKeys) {
+      const candidate = obj[key];
+      const parsed = this.parseNestedJsonValue(candidate);
+      if (this.hasNestedObjectContent(parsed)) {
+        return parsed;
+      }
+    }
+
+    // Fallback: if repeater arrays are already spread directly on the row object
+    const hasInlineArray = Object.values(obj).some((val: any) =>
+      Array.isArray(val) && val.some((item: any) => item && typeof item === 'object')
+    );
+    return hasInlineArray ? obj : null;
   }
 
   private parseNestedJsonValue(nestedRaw: any): any | null {
@@ -2588,28 +2655,35 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       return this.rowNestedJsonCache.get(rowKey) || null;
     }
 
-    if (this.rowNestedJsonLoadInProgress.has(rowKey)) {
-      return null;
+    const inFlight = this.rowNestedJsonLoadInProgress.get(rowKey);
+    if (inFlight) {
+      return inFlight;
     }
 
-    this.rowNestedJsonLoadInProgress.add(rowKey);
     this.rowNestedJsonLoadAttempted.add(rowKey);
 
-    try {
-      const fullRecord = await this.fetchRecord(rowKey);
-      const nested = this.parseNestedJsonValue(this.getNestedRawFromObject(fullRecord));
-      if (nested) {
-        this.rowNestedJsonCache.set(rowKey, nested);
-      }
+    const request = (async (): Promise<any | null> => {
+      try {
+        const fullRecord = await this.fetchRecord(rowKey);
+        const nested = this.parseNestedJsonValue(this.getNestedRawFromObject(fullRecord));
+        if (nested) {
+          this.rowNestedJsonCache.set(rowKey, nested);
+        }
 
-      this.repeaterCellValueCache.delete(rowKey);
-      this.cdr.detectChanges();
-      return nested;
-    } catch {
-      return null;
-    } finally {
-      this.rowNestedJsonLoadInProgress.delete(rowKey);
-    }
+        // Clear BOTH value and count caches so "+Show More" recomputes with loaded repeater rows
+        this.repeaterCellValueCache.delete(rowKey);
+        this.repeaterCellCountCache.delete(rowKey);
+        this.cdr.detectChanges();
+        return nested;
+      } catch {
+        return null;
+      } finally {
+        this.rowNestedJsonLoadInProgress.delete(rowKey);
+      }
+    })();
+
+    this.rowNestedJsonLoadInProgress.set(rowKey, request);
+    return request;
   }
 
   private collectRepeaterFieldValues(node: any, columnName: string, out: Set<string>): void {
@@ -2634,6 +2708,17 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
   private collectRepeaterFieldValuesOrdered(node: any, columnName: string, out: string[]): void {
     if (node === null || node === undefined) return;
+
+    if (typeof node === 'string') {
+      const trimmed = node.trim();
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        const parsed = this.parseNestedJsonValue(trimmed);
+        if (parsed) {
+          this.collectRepeaterFieldValuesOrdered(parsed, columnName, out);
+        }
+      }
+      return;
+    }
 
     if (Array.isArray(node)) {
       node.forEach((item) => this.collectRepeaterFieldValuesOrdered(item, columnName, out));
@@ -2680,11 +2765,13 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     let count = 0;
     const nested = this.getNestedJsonDataFromRow(row);
     if (nested) {
-      if (this.nestedRepeaterTypedColumns.has(colKey)) {
+      if (this.nestedRepeaterColumns.has(colKey) || this.nestedRepeaterTypedColumns.has(colKey)) {
         const values: string[] = [];
         this.collectRepeaterFieldValuesOrdered(nested, columnName, values);
         count = values.length;
-        resolved = values.join(', ');
+        if (values.length > 0) {
+          resolved = values.length > 3 ? values.slice(0, 3).join(', ') : values.join(', ');
+        }
       } else {
         const values = new Set<string>();
         this.collectRepeaterFieldValues(nested, columnName, values);
@@ -2744,7 +2831,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   }
 
   hasRepeaterGridFallback(row: any, columnName: string): boolean {
-    if (!this.isEmptyGridValue(row?.[columnName])) return false;
+    if (!this.isRepeaterColumn(columnName) && !this.isEmptyGridValue(row?.[columnName])) {
+      return false;
+    }
     return !this.isEmptyGridValue(this.resolveRepeaterGridValue(row, columnName));
   }
 
@@ -2763,9 +2852,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
   shouldShowRepeaterViewLink(row: any, columnName: string): boolean {
     const colKey = String(columnName || '').toLowerCase();
-    if (!this.nestedTextOverflowColumns.has(colKey)) return false;
+    const isEligible = this.nestedRepeaterColumns.has(colKey) || this.nestedTextOverflowColumns.has(colKey);
+    if (!isEligible) return false;
 
-    if (this.isCurrencyColumn(columnName) || this.isCurrencyDerivedColumn(columnName)) return false;
+    if (this.isRepeaterPopupColumn(columnName) || this.isCurrencyDerivedColumn(columnName)) return false;
 
     const rawCount = this.getRawColumnListCount(row, columnName);
     if (rawCount > 3) return true;
@@ -2911,17 +3001,25 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     return rawText;
   }
 
+  private formatRepeaterCurrencyList(repeaterValue: string, columnName: string): string {
+    return repeaterValue
+      .split(',')
+      .map((value) => this.formatCurrencyCellValue(value.trim(), columnName))
+      .join(', ');
+  }
+
   getGridDefaultCellDisplayValue(row: any, columnName: string): string {
     const raw = row?.[columnName];
     const colKey = String(columnName || '').toLowerCase();
-    if (this.nestedRepeaterTypedColumns.has(colKey)) {
+
+    // Always prefer full nested repeater values over the scalarized flat DB column
+    // so multi-row repeaters never collapse to a single value (date, datetime, time,
+    // number, integer, currency, checkbox, toggle, text, select, etc.).
+    if (this.nestedRepeaterColumns.has(colKey) || this.nestedRepeaterTypedColumns.has(colKey)) {
       const repeaterValue = this.resolveRepeaterGridValue(row, columnName);
       if (!this.isEmptyGridValue(repeaterValue)) {
         if (this.isCurrencyColumn(columnName)) {
-          return repeaterValue
-            .split(',')
-            .map((value) => this.formatCurrencyCellValue(value.trim(), columnName))
-            .join(', ');
+          return this.formatRepeaterCurrencyList(repeaterValue, columnName);
         }
         return this.formatValueUsingGridPipe(repeaterValue, columnName);
       }
@@ -2943,7 +3041,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
 
     const repeaterValue = this.resolveRepeaterGridValue(row, columnName);
     if (this.isCurrencyColumn(columnName)) {
-      return this.isEmptyGridValue(repeaterValue) ? '-' : this.formatCurrencyCellValue(repeaterValue, columnName);
+      return this.isEmptyGridValue(repeaterValue)
+        ? '-'
+        : this.formatRepeaterCurrencyList(repeaterValue, columnName);
     }
     return this.isEmptyGridValue(repeaterValue) ? '-' : this.formatValueUsingGridPipe(repeaterValue, columnName);
   }
@@ -2995,10 +3095,14 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       orderedValues.push(...this.getCommaSeparatedValues(row?.[columnName]));
     }
 
+    const displayValues = this.isCurrencyColumn(columnName)
+      ? orderedValues.map((value) => this.formatCurrencyCellValue(value, columnName))
+      : orderedValues;
+
     this.repeaterPreviewColumn = columnName;
     this.repeaterPreviewColumnLabel = this.getColumnLabel(columnName);
     this.repeaterPreviewRecordId = this.getRowRecordId(row);
-    this.repeaterPreviewValues = orderedValues;
+    this.repeaterPreviewValues = displayValues;
     this.showRepeaterPreviewPopup = true;
     this.cdr.detectChanges();
   }
@@ -3807,19 +3911,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
             }
 
             if (record && typeof record === 'object') {
-              const nestedRaw =
-                record.JsonData ??
-                record.json_data ??
-                record.FullJsonData ??
-                record.full_json_data;
-
-              if (nestedRaw) {
-                const nestedParsed =
-                  typeof nestedRaw === 'string' ? JSON.parse(nestedRaw) : nestedRaw;
-
-                if (nestedParsed && typeof nestedParsed === 'object' && !Array.isArray(nestedParsed)) {
-                  record = { ...record, ...nestedParsed };
-                }
+              const nestedParsed = this.parseNestedJsonValue(this.getNestedRawFromObject(record));
+              if (nestedParsed && typeof nestedParsed === 'object' && !Array.isArray(nestedParsed)) {
+                record = { ...record, ...nestedParsed };
               }
             }
           } catch (e) {

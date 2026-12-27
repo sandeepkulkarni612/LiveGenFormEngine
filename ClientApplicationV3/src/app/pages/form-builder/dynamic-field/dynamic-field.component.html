@@ -217,7 +217,7 @@
       [ngClass]="dragActive[field.name] 
         ? 'border-blue-500 bg-blue-50' 
         : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
-      (click)="triggerFileInput('file_' + field.name)">
+      (click)="triggerFileInput('file_' + domFieldKey)">
       <div class="space-y-2">
         <!-- <div class="text-2xl"></div> -->
         <div class="text-sm font-medium text-gray-700">Drag and drop files here</div>
@@ -227,7 +227,7 @@
 
     <!-- Hidden File Input -->
     <input
-      [id]="'file_' + field.name"
+      [id]="'file_' + domFieldKey"
       type="file"
       (change)="onFileSelected($event, field.name)"
       [multiple]="field.multiple || false"
@@ -285,14 +285,14 @@
         [ngClass]="dragActive[field.name] 
           ? 'border-blue-500 bg-blue-50' 
           : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
-        (click)="triggerFileInput('photo_' + field.name)">
+        (click)="triggerFileInput('photo_' + domFieldKey)">
         <div class="space-y-1">
           <div class="text-xl"></div>
           <div class="text-xs font-medium text-gray-700">Drag photo here or click</div>
         </div>
       </div>
       <input
-        [id]="'photo_' + field.name"
+        [id]="'photo_' + domFieldKey"
         type="file"
         (change)="onFileSelected($event, field.name)"
         accept="image/*"
@@ -338,14 +338,14 @@
         [ngClass]="dragActive[field.name] 
           ? 'border-blue-500 bg-blue-50' 
           : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
-        (click)="triggerFileInput('doc_' + field.name)">
+        (click)="triggerFileInput('doc_' + domFieldKey)">
         <div class="space-y-1">
           <div class="text-xl"></div>
           <div class="text-xs font-medium text-gray-700">Drag document here or click</div>
         </div>
       </div>
       <input
-        [id]="'doc_' + field.name"
+        [id]="'doc_' + domFieldKey"
         type="file"
         (change)="onFileSelected($event, field.name)"
         accept="image/*"
@@ -403,14 +403,14 @@
         [ngClass]="dragActive[field.name] 
           ? 'border-blue-500 bg-blue-50' 
           : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
-        (click)="triggerFileInput('docRemark_' + field.name)">
+        (click)="triggerFileInput('docRemark_' + domFieldKey)">
         <div class="space-y-1">
           <div class="text-xl"></div>
           <div class="text-xs font-medium text-gray-700">Drag document here or click</div>
         </div>
       </div>
       <input
-        [id]="'docRemark_' + field.name"
+        [id]="'docRemark_' + domFieldKey"
         type="file"
         (change)="onFileSelected($event, field.name)"
         class="hidden" />
@@ -475,7 +475,7 @@
         <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">videocam</mat-icon>
         Open Camera
       </button>
-      <label [for]="'webcam_file_' + field.name"
+      <label [for]="'webcam_file_' + domFieldKey"
              class="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 cursor-pointer transition-colors">
         <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">upload_file</mat-icon>
         Upload File
@@ -490,7 +490,7 @@
       <div class="text-xs text-gray-400">or drag and drop an image here</div>
     </div>
     <!-- Hidden inputs -->
-    <input [id]="'webcam_file_' + field.name" type="file" accept="image/*"
+    <input [id]="'webcam_file_' + domFieldKey" type="file" accept="image/*"
            (change)="onFileSelected($event, field.name)" class="hidden" />
     <input [id]="'webcam_' + field.name" type="file" accept="image/*"
            (change)="onFileSelected($event, field.name)" class="hidden" />
@@ -507,7 +507,7 @@
         </div>
         <!-- Live video feed -->
         <ng-container *ngIf="!webcamCaptured[field.name]">
-          <video [id]="field.name + '_webcam'" autoplay muted playsinline
+          <video [id]="domFieldKey + '_webcam'" autoplay muted playsinline
                  class="w-full rounded-lg bg-black aspect-video object-cover"></video>
           <div class="flex justify-center mt-4 gap-3">
             <button type="button" (click)="captureWebcam(field.name)"
@@ -553,14 +553,14 @@
          [ngClass]="dragActive[field.name]
            ? 'border-blue-500 bg-blue-50'
            : 'border-gray-300 bg-gray-50 hover:border-blue-400 hover:bg-blue-50'"
-         (click)="triggerFileInput('annotate_' + field.name)">
+         (click)="triggerFileInput('annotate_' + domFieldKey)">
       <div class="space-y-2">
         <mat-icon class="text-gray-400" style="font-size:32px;width:32px;height:32px;line-height:32px;">draw</mat-icon>
         <div class="text-sm font-medium text-gray-700">Upload image to annotate</div>
         <div class="text-xs text-gray-500">Click or drag an image (JPG, PNG, WEBP)</div>
       </div>
     </div>
-    <input [id]="'annotate_' + field.name" type="file" accept="image/*"
+    <input [id]="'annotate_' + domFieldKey" type="file" accept="image/*"
            (change)="onAnnotationFileSelect($event, field.name)" class="hidden" />
 
     <!-- Annotation Modal -->
@@ -657,7 +657,7 @@
 
         <!-- Canvas area -->
         <div class="flex-1 overflow-auto p-4 bg-gray-100 flex items-start justify-center min-h-0">
-          <canvas [id]="field.name + '_canvas'"
+          <canvas [id]="domFieldKey + '_canvas'"
                   [style.cursor]="annotationTool[field.name] === 'eraser' ? 'cell' : 'crosshair'"
                   style="touch-action:none; max-width:100%; display:block;"
                   class="shadow-md rounded"
@@ -908,7 +908,7 @@
       <input type="text"
              inputmode="numeric"
              maxlength="1"
-             [id]="field.name + '_otp_' + i"
+             [id]="domFieldKey + '_otp_' + i"
              [value]="otpValues[field.name]?.[i] || ''"
              (input)="onOtpInput($event, field.name, i, field.otpLength || 6)"
              (keydown)="onOtpKeydown($event, field.name, i)"
@@ -1289,20 +1289,20 @@
   <div *ngIf="field.type === 'signature'" class="space-y-2">
     <div class="relative border-2 border-gray-300 rounded-lg bg-white overflow-hidden"
          [ngClass]="{'border-red-500': group.get(field.name)?.invalid && group.get(field.name)?.touched,
-                     'opacity-70 bg-gray-50': operationRecordId !== 'New'}">
+                     'opacity-70 bg-gray-50': isSignatureReadOnly}">
       <canvas
-        [id]="field.name + '_sig_canvas'"
+        [id]="domFieldKey + '_sig_canvas'"
         width="600"
         height="200"
-        [class]="operationRecordId !== 'New' ? 'w-full cursor-default touch-none block pointer-events-none select-none' : 'w-full cursor-crosshair touch-none block'"
+        [class]="isSignatureReadOnly ? 'w-full cursor-default touch-none block pointer-events-none select-none' : 'w-full cursor-crosshair touch-none block'"
         style="height:200px"
-        (mousedown)="operationRecordId === 'New' && signatureMouseDown($event, field.name)"
-        (mousemove)="operationRecordId === 'New' && signatureMouseMove($event, field.name)"
-        (mouseup)="operationRecordId === 'New' && signatureMouseUp($event, field.name)"
-        (mouseleave)="operationRecordId === 'New' && signatureMouseUp($event, field.name)"
-        (touchstart)="operationRecordId === 'New' && signatureTouchStart($event, field.name)"
-        (touchmove)="operationRecordId === 'New' && signatureTouchMove($event, field.name)"
-        (touchend)="operationRecordId === 'New' && signatureTouchEnd($event, field.name)">
+        (mousedown)="!isSignatureReadOnly && signatureMouseDown($event, field.name)"
+        (mousemove)="!isSignatureReadOnly && signatureMouseMove($event, field.name)"
+        (mouseup)="!isSignatureReadOnly && signatureMouseUp($event, field.name)"
+        (mouseleave)="!isSignatureReadOnly && signatureMouseUp($event, field.name)"
+        (touchstart)="!isSignatureReadOnly && signatureTouchStart($event, field.name)"
+        (touchmove)="!isSignatureReadOnly && signatureTouchMove($event, field.name)"
+        (touchend)="!isSignatureReadOnly && signatureTouchEnd($event, field.name)">
       </canvas>
       <!-- Placeholder text when canvas is empty -->
       <p *ngIf="signatureEmpty[field.name] !== false && !group.get(field.name)?.value"
@@ -1310,14 +1310,14 @@
         Sign here
       </p>
       <!-- Read-only overlay badge -->
-      <span *ngIf="operationRecordId !== 'New'"
+      <span *ngIf="isSignatureReadOnly"
             class="absolute top-2 right-2 text-xs px-2 py-0.5 rounded bg-gray-200 text-gray-500 select-none pointer-events-none">
         Read-only
       </span>
     </div>
     <div class="flex items-center justify-between">
       <p class="text-xs text-gray-400">Draw your signature above using mouse or touch</p>
-      <button *ngIf="operationRecordId === 'New'" type="button"
+      <button *ngIf="!isSignatureReadOnly" type="button"
               (click)="clearSignature(field.name)"
               class="px-3 py-1 text-xs bg-gray-100 hover:bg-gray-200 text-gray-600 rounded border border-gray-300 transition-colors">
         Clear
