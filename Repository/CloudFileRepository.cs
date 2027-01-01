@@ -12,24 +12,24 @@ namespace LiveGenFormEngineServer.Repository
     //  Result carrier returned to the service / controller 
     public class CloudDriveResult
     {
-        public int    StatusCode  { get; init; } = 200;
-        public object? Payload    { get; init; }
+        public int StatusCode { get; init; } = 200;
+        public object? Payload { get; init; }
         // When a physical file should be streamed back:
-        public string? ServeFilePath           { get; init; }
-        public string? MimeType                { get; init; }
-        public string? FileName                { get; init; }
-        public bool    EnableRangeProcessing   { get; init; }
-        public bool    IsFileResult            => ServeFilePath != null;
+        public string? ServeFilePath { get; init; }
+        public string? MimeType { get; init; }
+        public string? FileName { get; init; }
+        public bool EnableRangeProcessing { get; init; }
+        public bool IsFileResult => ServeFilePath != null;
 
-        public static CloudDriveResult Ok(object payload)           => new() { StatusCode = 200, Payload = payload };
-        public static CloudDriveResult Created(object payload)      => new() { StatusCode = 201, Payload = payload };
-        public static CloudDriveResult BadRequest(string msg)       => new() { StatusCode = 400, Payload = new { message = msg } };
-        public static CloudDriveResult Unauthorized(string msg)     => new() { StatusCode = 401, Payload = new { message = msg } };
-        public static CloudDriveResult NotFound(string msg)         => new() { StatusCode = 404, Payload = new { message = msg } };
-        public static CloudDriveResult Conflict(string msg)         => new() { StatusCode = 409, Payload = new { message = msg } };
-        public static CloudDriveResult Gone(string msg)             => new() { StatusCode = 410, Payload = new { message = msg } };
-        public static CloudDriveResult PayloadTooLarge(string msg)  => new() { StatusCode = 413, Payload = new { message = msg } };
-        public static CloudDriveResult Error(string msg)            => new() { StatusCode = 500, Payload = new { message = msg } };
+        public static CloudDriveResult Ok(object payload) => new() { StatusCode = 200, Payload = payload };
+        public static CloudDriveResult Created(object payload) => new() { StatusCode = 201, Payload = payload };
+        public static CloudDriveResult BadRequest(string msg) => new() { StatusCode = 400, Payload = new { message = msg } };
+        public static CloudDriveResult Unauthorized(string msg) => new() { StatusCode = 401, Payload = new { message = msg } };
+        public static CloudDriveResult NotFound(string msg) => new() { StatusCode = 404, Payload = new { message = msg } };
+        public static CloudDriveResult Conflict(string msg) => new() { StatusCode = 409, Payload = new { message = msg } };
+        public static CloudDriveResult Gone(string msg) => new() { StatusCode = 410, Payload = new { message = msg } };
+        public static CloudDriveResult PayloadTooLarge(string msg) => new() { StatusCode = 413, Payload = new { message = msg } };
+        public static CloudDriveResult Error(string msg) => new() { StatusCode = 500, Payload = new { message = msg } };
         public static CloudDriveResult File(string path, string mime, string name, bool range = false)
             => new() { StatusCode = 200, ServeFilePath = path, MimeType = mime, FileName = name, EnableRangeProcessing = range };
     }
@@ -37,33 +37,33 @@ namespace LiveGenFormEngineServer.Repository
     // 
     public class CloudFileRepository
     {
-        private readonly PgSqlQueryExecutor              _pgSqlQueryExecutor;
-        private readonly IHeaderTokenValidationService   _tokenService;
-        private readonly AppSettingUtilityService        _appSettings;
-        private readonly IHttpContextAccessor            _httpContextAccessor;
+        private readonly PgSqlQueryExecutor _pgSqlQueryExecutor;
+        private readonly IHeaderTokenValidationService _tokenService;
+        private readonly AppSettingUtilityService _appSettings;
+        private readonly IHttpContextAccessor _httpContextAccessor;
 
         private readonly string _encryptionKey;
         private readonly string _cloudDriveUserName;
         private readonly string _tempFilesRoot;
 
-        private const long   DefaultStorageLimitBytes = 15L * 1024 * 1024 * 1024; // 15 GB
-        private const string TrashFolderName   = "__trash__";
+        private const long DefaultStorageLimitBytes = 15L * 1024 * 1024 * 1024; // 15 GB
+        private const string TrashFolderName = "__trash__";
 
         private static readonly ConcurrentDictionary<string, (string LocalPath, DateTime ExpiresAt)>
             _shareTokens = new();
 
         //  Constructor 
         public CloudFileRepository(
-            PgSqlQueryExecutor            pgSqlQueryExecutor,
+            PgSqlQueryExecutor pgSqlQueryExecutor,
             IHeaderTokenValidationService tokenService,
-            AppSettingUtilityService      appSettings,
-            IConfiguration                configuration,
-            IHttpContextAccessor          httpContextAccessor,
-            IHttpClientFactory            httpClientFactory)
+            AppSettingUtilityService appSettings,
+            IConfiguration configuration,
+            IHttpContextAccessor httpContextAccessor,
+            IHttpClientFactory httpClientFactory)
         {
-            _pgSqlQueryExecutor  = pgSqlQueryExecutor;
-            _tokenService        = tokenService;
-            _appSettings         = appSettings;
+            _pgSqlQueryExecutor = pgSqlQueryExecutor;
+            _tokenService = tokenService;
+            _appSettings = appSettings;
             _httpContextAccessor = httpContextAccessor;
 
             var dbEncryptionKey = _appSettings.GetCloudDriveEncryptionKey();
@@ -78,7 +78,7 @@ namespace LiveGenFormEngineServer.Repository
                    ?? configuration["CloudDrive:UserName"]
                    ?? "shri");
 
-            _tempFilesRoot       = _appSettings.GetTempFilesPath();
+            _tempFilesRoot = _appSettings.GetTempFilesPath();
         }
 
         //  Local root path (from DB AppSettings  CloudFileServer field) 
@@ -129,7 +129,7 @@ namespace LiveGenFormEngineServer.Repository
 
         private static void LocalDelete(string path)
         {
-            if (Directory.Exists(path))       Directory.Delete(path, true);
+            if (Directory.Exists(path)) Directory.Delete(path, true);
             else if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
         }
 
@@ -142,7 +142,7 @@ namespace LiveGenFormEngineServer.Repository
         private static long LocalGetSize(string path)
         {
             if (System.IO.File.Exists(path)) return new FileInfo(path).Length;
-            if (!Directory.Exists(path))     return 0;
+            if (!Directory.Exists(path)) return 0;
             return Directory.GetFiles(path, "*", SearchOption.AllDirectories)
                             .Sum(f => new FileInfo(f).Length);
         }
@@ -197,8 +197,8 @@ namespace LiveGenFormEngineServer.Repository
         {
             var newAes = displayPath + ".aes";
             if (System.IO.File.Exists(newAes)) return newAes;
-            var dir    = Path.GetDirectoryName(displayPath) ?? string.Empty;
-            var noExt  = Path.GetFileNameWithoutExtension(displayPath);
+            var dir = Path.GetDirectoryName(displayPath) ?? string.Empty;
+            var noExt = Path.GetFileNameWithoutExtension(displayPath);
             var oldAes = Path.Combine(dir, noExt + ".aes");
             if (System.IO.File.Exists(oldAes)) return oldAes;
             return null;
@@ -221,10 +221,10 @@ namespace LiveGenFormEngineServer.Repository
         {
             var tempRoot = GetTempRootPath();
             Directory.CreateDirectory(tempRoot);
-            var tempDir  = Path.Combine(tempRoot, Guid.NewGuid().ToString("N").ToUpper());
+            var tempDir = Path.Combine(tempRoot, Guid.NewGuid().ToString("N").ToUpper());
             Directory.CreateDirectory(tempDir);
 
-            var aesName   = Path.GetFileName(localAesPath);
+            var aesName = Path.GetFileName(localAesPath);
             var plainName = aesName.EndsWith(".aes", StringComparison.OrdinalIgnoreCase)
                 ? Path.GetFileNameWithoutExtension(aesName) : aesName;
             var localPlain = Path.Combine(tempDir, plainName);
@@ -255,7 +255,7 @@ namespace LiveGenFormEngineServer.Repository
             foreach (var file in Directory.GetFiles(dir))
             {
                 if (!file.EndsWith(".aes", StringComparison.OrdinalIgnoreCase)) continue;
-                var fi  = new FileInfo(file);
+                var fi = new FileInfo(file);
                 var ext = Path.GetExtension(Path.GetFileNameWithoutExtension(file)).ToLowerInvariant();
                 files.Add((ext, fi.Length));
             }
@@ -364,7 +364,7 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var dir      = ResolveSafeUserPath(userRoot, relativePath);
+                var dir = ResolveSafeUserPath(userRoot, relativePath);
                 if (dir == null) return CloudDriveResult.BadRequest("Invalid path");
                 LocalMkdir(dir);
 
@@ -379,16 +379,16 @@ namespace LiveGenFormEngineServer.Repository
                     }
                     else
                     {
-                        bool   isEncrypted = entry.Name.EndsWith(".aes", StringComparison.OrdinalIgnoreCase);
+                        bool isEncrypted = entry.Name.EndsWith(".aes", StringComparison.OrdinalIgnoreCase);
                         string displayName = isEncrypted ? Path.GetFileNameWithoutExtension(entry.Name) : entry.Name;
-                        string displayExt  = Path.GetExtension(displayName);
+                        string displayExt = Path.GetExtension(displayName);
                         items.Add(new
                         {
-                            name      = displayName,
-                            isFolder  = false,
-                            size      = FormatFileSize(entry.Size),
+                            name = displayName,
+                            isFolder = false,
+                            size = FormatFileSize(entry.Size),
                             updatedAt = entry.LastModified.ToString("yyyy-MM-ddTHH:mm:ss"),
-                            mimeType  = GetMimeType(displayExt),
+                            mimeType = GetMimeType(displayExt),
                             encrypted = isEncrypted
                         });
                     }
@@ -412,7 +412,7 @@ namespace LiveGenFormEngineServer.Repository
 
                 var storageLimitBytes = await GetUserStorageLimitBytesAsync(email);
 
-                var userRoot  = await GetUserRootPathAsync(schema);
+                var userRoot = await GetUserRootPathAsync(schema);
                 var targetDir = ResolveSafeUserPath(userRoot, relativePath);
                 if (targetDir == null) return CloudDriveResult.BadRequest("Invalid path");
 
@@ -423,9 +423,9 @@ namespace LiveGenFormEngineServer.Repository
 
                 LocalMkdir(targetDir);
 
-                var safeName   = Path.GetFileName(file.FileName);
-                var localAes   = Path.Combine(targetDir, safeName + ".aes");
-                var tempDir    = Path.Combine(GetTempRootPath(), Guid.NewGuid().ToString("N"));
+                var safeName = Path.GetFileName(file.FileName);
+                var localAes = Path.Combine(targetDir, safeName + ".aes");
+                var tempDir = Path.Combine(GetTempRootPath(), Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(tempDir);
                 var localPlain = Path.Combine(tempDir, safeName);
                 var localAesTmp = localPlain + ".aes";
@@ -437,9 +437,9 @@ namespace LiveGenFormEngineServer.Repository
                 }
                 finally
                 {
-                    if (System.IO.File.Exists(localPlain))   System.IO.File.Delete(localPlain);
-                    if (System.IO.File.Exists(localAesTmp))  System.IO.File.Delete(localAesTmp);
-                    if (Directory.Exists(tempDir))            Directory.Delete(tempDir, true);
+                    if (System.IO.File.Exists(localPlain)) System.IO.File.Delete(localPlain);
+                    if (System.IO.File.Exists(localAesTmp)) System.IO.File.Delete(localAesTmp);
+                    if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
                 }
 
                 return CloudDriveResult.Ok(new { message = "Uploaded and encrypted successfully", name = safeName });
@@ -459,10 +459,10 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var full     = ResolveSafeUserPath(userRoot, relativePath);
+                var full = ResolveSafeUserPath(userRoot, relativePath);
                 if (full == null) return CloudDriveResult.BadRequest("Invalid path");
 
-                var aesNew  = full + ".aes";
+                var aesNew = full + ".aes";
                 if (System.IO.File.Exists(aesNew)) { System.IO.File.Delete(aesNew); return CloudDriveResult.Ok(new { message = "File deleted" }); }
                 var stat = LocalStat(full);
                 if (stat.Exists)
@@ -487,15 +487,15 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var full     = ResolveSafeUserPath(userRoot, relativePath);
+                var full = ResolveSafeUserPath(userRoot, relativePath);
                 if (full == null) return CloudDriveResult.BadRequest("Invalid path");
 
-                var aesPath    = FindAesFile(full);
+                var aesPath = FindAesFile(full);
                 var sourcePath = aesPath ?? full;
                 if (!LocalStat(sourcePath).Exists) return CloudDriveResult.NotFound("File not found");
 
-                var trashDir      = await GetTrashPathAsync(schema);
-                var guid          = Guid.NewGuid().ToString("N");
+                var trashDir = await GetTrashPathAsync(schema);
+                var guid = Guid.NewGuid().ToString("N");
                 var trashFilePath = Path.Combine(trashDir, guid + ".aes");
                 var trashMetaPath = Path.Combine(trashDir, guid + ".meta");
 
@@ -504,7 +504,7 @@ namespace LiveGenFormEngineServer.Repository
                 var meta = JsonSerializer.Serialize(new
                 {
                     originalPath = relativePath,
-                    displayName  = relativePath.Contains('/') || relativePath.Contains('\\')
+                    displayName = relativePath.Contains('/') || relativePath.Contains('\\')
                         ? Path.GetFileName(relativePath) : relativePath,
                     trashedAt = DateTime.UtcNow.ToString("o")
                 });
@@ -527,7 +527,7 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var trashDir = await GetTrashPathAsync(schema);
-                var result   = new List<object>();
+                var result = new List<object>();
 
                 foreach (var entry in LocalList(trashDir))
                 {
@@ -535,28 +535,28 @@ namespace LiveGenFormEngineServer.Repository
 
                     try
                     {
-                        var guid      = Path.GetFileNameWithoutExtension(entry.Name);
-                        var aesLocal  = Path.Combine(trashDir, guid + ".aes");
-                        var aesStat   = LocalStat(aesLocal);
+                        var guid = Path.GetFileNameWithoutExtension(entry.Name);
+                        var aesLocal = Path.Combine(trashDir, guid + ".aes");
+                        var aesStat = LocalStat(aesLocal);
                         if (!aesStat.Exists) continue;
 
                         var metaPath = Path.Combine(trashDir, entry.Name);
                         var metaJson = await System.IO.File.ReadAllTextAsync(metaPath, Encoding.UTF8);
-                        var metaEl   = JsonSerializer.Deserialize<JsonElement>(metaJson);
+                        var metaEl = JsonSerializer.Deserialize<JsonElement>(metaJson);
                         var displayName = metaEl.GetProperty("displayName").GetString() ?? guid;
-                        var origPath    = metaEl.GetProperty("originalPath").GetString() ?? "";
-                        var trashedAt   = metaEl.GetProperty("trashedAt").GetString()    ?? "";
-                        var displayExt  = Path.GetExtension(displayName);
+                        var origPath = metaEl.GetProperty("originalPath").GetString() ?? "";
+                        var trashedAt = metaEl.GetProperty("trashedAt").GetString() ?? "";
+                        var displayExt = Path.GetExtension(displayName);
 
                         result.Add(new
                         {
-                            name         = displayName,
-                            trashedId    = guid,
+                            name = displayName,
+                            trashedId = guid,
                             originalPath = origPath,
                             trashedAt,
-                            size         = FormatFileSize(aesStat.Size),
-                            mimeType     = GetMimeType(displayExt),
-                            isFolder     = false
+                            size = FormatFileSize(aesStat.Size),
+                            mimeType = GetMimeType(displayExt),
+                            isFolder = false
                         });
                     }
                     catch { /* skip corrupt meta */ }
@@ -578,16 +578,16 @@ namespace LiveGenFormEngineServer.Repository
                 var schema = await GetUserSchemaAsync(email);
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
-                var userRoot      = await GetUserRootPathAsync(schema);
-                var trashDir      = await GetTrashPathAsync(schema);
+                var userRoot = await GetUserRootPathAsync(schema);
+                var trashDir = await GetTrashPathAsync(schema);
                 var trashFilePath = Path.Combine(trashDir, name + ".aes");
                 var trashMetaPath = Path.Combine(trashDir, name + ".meta");
 
                 if (!System.IO.File.Exists(trashFilePath)) return CloudDriveResult.NotFound("File not found in trash");
                 if (!System.IO.File.Exists(trashMetaPath)) return CloudDriveResult.NotFound("Metadata not found");
 
-                var metaJson     = await System.IO.File.ReadAllTextAsync(trashMetaPath, Encoding.UTF8);
-                var metaEl       = JsonSerializer.Deserialize<JsonElement>(metaJson);
+                var metaJson = await System.IO.File.ReadAllTextAsync(trashMetaPath, Encoding.UTF8);
+                var metaEl = JsonSerializer.Deserialize<JsonElement>(metaJson);
                 var originalPath = metaEl.GetProperty("originalPath").GetString();
                 if (string.IsNullOrEmpty(originalPath)) return CloudDriveResult.BadRequest("Invalid metadata");
 
@@ -639,7 +639,7 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var full     = ResolveSafeUserPath(userRoot, relativePath);
+                var full = ResolveSafeUserPath(userRoot, relativePath);
                 if (full == null) return CloudDriveResult.BadRequest("Invalid path");
                 if (LocalStat(full).Exists) return CloudDriveResult.Conflict("Folder already exists");
                 LocalMkdir(full);
@@ -660,8 +660,8 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var fullOld  = ResolveSafeUserPath(userRoot, oldPath);
-                var fullNew  = ResolveSafeUserPath(userRoot, newPath);
+                var fullOld = ResolveSafeUserPath(userRoot, oldPath);
+                var fullNew = ResolveSafeUserPath(userRoot, newPath);
                 if (fullOld == null || fullNew == null) return CloudDriveResult.BadRequest("Invalid path");
 
                 var oldAes = fullOld + ".aes";
@@ -682,7 +682,113 @@ namespace LiveGenFormEngineServer.Repository
             catch (Exception ex) { return CloudDriveResult.Error("Rename failed: " + ex.Message); }
         }
 
-        //  COPY 
+        private static bool IsSameOrSubPath(string candidate, string rootDir)
+        {
+            var c = Path.GetFullPath(candidate).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var r = Path.GetFullPath(rootDir).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return c.Equals(r, StringComparison.OrdinalIgnoreCase)
+                || c.StartsWith(r + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string ResolveFileDestination(string dest, string sourceName)
+        {
+            if (Directory.Exists(dest))
+                return Path.Combine(dest, sourceName);
+            return dest;
+        }
+
+        private static (bool Ok, int StatusCode, string Message) CopySingleLocal(string userRoot, string source, string destination)
+        {
+            var src = ResolveSafeUserPath(userRoot, source);
+            var dest = ResolveSafeUserPath(userRoot, destination);
+            if (src == null || dest == null) return (false, 400, "Invalid path");
+
+            var srcAes = FindAesFile(src);
+            if (srcAes != null)
+            {
+                var fileName = Path.GetFileName(src);
+                var targetFile = ResolveFileDestination(dest, fileName);
+                var targetAes = targetFile.EndsWith(".aes", StringComparison.OrdinalIgnoreCase)
+                    ? targetFile : targetFile + ".aes";
+                if (Path.GetFullPath(srcAes).Equals(Path.GetFullPath(targetAes), StringComparison.OrdinalIgnoreCase))
+                    return (true, 200, "File already in destination");
+                LocalMkdir(Path.GetDirectoryName(targetAes) ?? userRoot);
+                System.IO.File.Copy(srcAes, targetAes, overwrite: true);
+                return (true, 200, "File copied");
+            }
+
+            var stat = LocalStat(src);
+            if (stat.Exists)
+            {
+                if (stat.IsDirectory)
+                {
+                    var folderTarget = Directory.Exists(dest) && !Path.GetFullPath(dest).Equals(Path.GetFullPath(src), StringComparison.OrdinalIgnoreCase)
+                        ? Path.Combine(dest, Path.GetFileName(src))
+                        : dest;
+                    if (IsSameOrSubPath(folderTarget, src))
+                        return (false, 400, "Cannot copy a folder into itself or its subfolder");
+                    CopyLocalDirectory(src, folderTarget);
+                    return (true, 200, "Folder copied");
+                }
+                var targetFile = ResolveFileDestination(dest, Path.GetFileName(src));
+                if (Path.GetFullPath(src).Equals(Path.GetFullPath(targetFile), StringComparison.OrdinalIgnoreCase))
+                    return (true, 200, "File already in destination");
+                LocalMkdir(Path.GetDirectoryName(targetFile) ?? userRoot);
+                System.IO.File.Copy(src, targetFile, overwrite: true);
+                return (true, 200, "File copied");
+            }
+            return (false, 404, "Source not found");
+        }
+
+        private static (bool Ok, int StatusCode, string Message) MoveSingleLocal(string userRoot, string source, string destination)
+        {
+            var src = ResolveSafeUserPath(userRoot, source);
+            var dest = ResolveSafeUserPath(userRoot, destination);
+            if (src == null || dest == null) return (false, 400, "Invalid path");
+
+            var srcAes = FindAesFile(src);
+            if (srcAes != null)
+            {
+                var fileName = Path.GetFileName(src);
+                var targetFile = ResolveFileDestination(dest, fileName);
+                var targetAes = targetFile.EndsWith(".aes", StringComparison.OrdinalIgnoreCase)
+                    ? targetFile : targetFile + ".aes";
+                if (Path.GetFullPath(srcAes).Equals(Path.GetFullPath(targetAes), StringComparison.OrdinalIgnoreCase))
+                    return (true, 200, "File already in destination");
+                LocalMkdir(Path.GetDirectoryName(targetAes) ?? userRoot);
+                System.IO.File.Move(srcAes, targetAes, overwrite: true);
+                return (true, 200, "File moved");
+            }
+
+            var stat = LocalStat(src);
+            if (stat.Exists)
+            {
+                if (stat.IsDirectory)
+                {
+                    var folderTarget = Directory.Exists(dest) && !Path.GetFullPath(dest).Equals(Path.GetFullPath(src), StringComparison.OrdinalIgnoreCase)
+                        ? Path.Combine(dest, Path.GetFileName(src))
+                        : dest;
+                    if (Path.GetFullPath(src).Equals(Path.GetFullPath(folderTarget), StringComparison.OrdinalIgnoreCase))
+                        return (true, 200, "Folder already in destination");
+                    if (IsSameOrSubPath(folderTarget, src))
+                        return (false, 400, "Cannot move a folder into itself or its subfolder");
+                    if (Directory.Exists(folderTarget))
+                        return (false, 409, "A folder with the same name already exists in the destination");
+                    LocalMkdir(Path.GetDirectoryName(folderTarget) ?? userRoot);
+                    Directory.Move(src, folderTarget);
+                    return (true, 200, "Folder moved");
+                }
+                var targetFile = ResolveFileDestination(dest, Path.GetFileName(src));
+                if (Path.GetFullPath(src).Equals(Path.GetFullPath(targetFile), StringComparison.OrdinalIgnoreCase))
+                    return (true, 200, "File already in destination");
+                LocalMkdir(Path.GetDirectoryName(targetFile) ?? userRoot);
+                LocalMove(src, targetFile);
+                return (true, 200, "File moved");
+            }
+            return (false, 404, "Source not found");
+        }
+
+        //  COPY
         public async Task<CloudDriveResult> CopyAsync(string source, string destination)
         {
             try
@@ -694,32 +800,62 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var src  = ResolveSafeUserPath(userRoot, source);
-                var dest = ResolveSafeUserPath(userRoot, destination);
-                if (src == null || dest == null) return CloudDriveResult.BadRequest("Invalid path");
-
-                var srcAes  = src  + ".aes";
-                var destAes = dest + ".aes";
-                if (System.IO.File.Exists(srcAes))
-                {
-                    LocalMkdir(Path.GetDirectoryName(dest) ?? userRoot);
-                    System.IO.File.Copy(srcAes, destAes, overwrite: true);
-                    return CloudDriveResult.Ok(new { message = "File copied" });
-                }
-                var stat = LocalStat(src);
-                if (stat.Exists)
-                {
-                    if (stat.IsDirectory) { CopyLocalDirectory(src, dest); return CloudDriveResult.Ok(new { message = "Folder copied" }); }
-                    LocalMkdir(Path.GetDirectoryName(dest) ?? userRoot);
-                    System.IO.File.Copy(src, dest, overwrite: true);
-                    return CloudDriveResult.Ok(new { message = "File copied" });
-                }
-                return CloudDriveResult.NotFound("Source not found");
+                var result = CopySingleLocal(userRoot, source, destination);
+                return result.Ok
+                    ? CloudDriveResult.Ok(new { message = result.Message })
+                    : result.StatusCode switch
+                    {
+                        400 => CloudDriveResult.BadRequest(result.Message),
+                        404 => CloudDriveResult.NotFound(result.Message),
+                        409 => CloudDriveResult.Conflict(result.Message),
+                        _ => CloudDriveResult.Error(result.Message)
+                    };
             }
             catch (Exception ex) { return CloudDriveResult.Error("Copy failed: " + ex.Message); }
         }
 
-        //  MOVE 
+        //  COPY BATCH
+        public async Task<CloudDriveResult> CopyBatchAsync(List<string> sources, string targetFolder)
+        {
+            try
+            {
+                var email = GetEmailFromRequest();
+                if (email == null) return CloudDriveResult.Unauthorized("Invalid or missing token");
+
+                var schema = await GetUserSchemaAsync(email);
+                if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
+
+                if (sources == null || sources.Count == 0)
+                    return CloudDriveResult.BadRequest("No items selected");
+
+                var userRoot = await GetUserRootPathAsync(schema);
+                var destDir = ResolveSafeUserPath(userRoot, targetFolder ?? "");
+                if (destDir == null) return CloudDriveResult.BadRequest("Invalid destination folder");
+                LocalMkdir(destDir);
+
+                var succeeded = new List<string>();
+                var failed = new List<object>();
+
+                foreach (var src in sources.Where(s => !string.IsNullOrWhiteSpace(s)))
+                {
+                    var name = Path.GetFileName(src.TrimEnd('/', '\\'));
+                    var dest = string.IsNullOrWhiteSpace(targetFolder) ? name : $"{targetFolder.Trim('/')}/{name}";
+                    var res = CopySingleLocal(userRoot, src, dest);
+                    if (res.Ok) succeeded.Add(src);
+                    else failed.Add(new { source = src, error = res.Message });
+                }
+
+                return CloudDriveResult.Ok(new
+                {
+                    message = $"Copied {succeeded.Count} item(s)",
+                    succeeded,
+                    failed
+                });
+            }
+            catch (Exception ex) { return CloudDriveResult.Error("Batch copy failed: " + ex.Message); }
+        }
+
+        //  MOVE
         public async Task<CloudDriveResult> MoveAsync(string source, string destination)
         {
             try
@@ -731,27 +867,59 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var src  = ResolveSafeUserPath(userRoot, source);
-                var dest = ResolveSafeUserPath(userRoot, destination);
-                if (src == null || dest == null) return CloudDriveResult.BadRequest("Invalid path");
-
-                var srcAes  = src  + ".aes";
-                var destAes = dest + ".aes";
-                if (System.IO.File.Exists(srcAes))
-                {
-                    LocalMkdir(Path.GetDirectoryName(dest) ?? userRoot);
-                    System.IO.File.Move(srcAes, destAes, overwrite: true);
-                    return CloudDriveResult.Ok(new { message = "File moved" });
-                }
-                if (LocalStat(src).Exists)
-                {
-                    LocalMkdir(Path.GetDirectoryName(dest) ?? userRoot);
-                    LocalMove(src, dest);
-                    return CloudDriveResult.Ok(new { message = "File moved" });
-                }
-                return CloudDriveResult.NotFound("Source not found");
+                var result = MoveSingleLocal(userRoot, source, destination);
+                return result.Ok
+                    ? CloudDriveResult.Ok(new { message = result.Message })
+                    : result.StatusCode switch
+                    {
+                        400 => CloudDriveResult.BadRequest(result.Message),
+                        404 => CloudDriveResult.NotFound(result.Message),
+                        409 => CloudDriveResult.Conflict(result.Message),
+                        _ => CloudDriveResult.Error(result.Message)
+                    };
             }
             catch (Exception ex) { return CloudDriveResult.Error("Move failed: " + ex.Message); }
+        }
+
+        //  MOVE BATCH
+        public async Task<CloudDriveResult> MoveBatchAsync(List<string> sources, string targetFolder)
+        {
+            try
+            {
+                var email = GetEmailFromRequest();
+                if (email == null) return CloudDriveResult.Unauthorized("Invalid or missing token");
+
+                var schema = await GetUserSchemaAsync(email);
+                if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
+
+                if (sources == null || sources.Count == 0)
+                    return CloudDriveResult.BadRequest("No items selected");
+
+                var userRoot = await GetUserRootPathAsync(schema);
+                var destDir = ResolveSafeUserPath(userRoot, targetFolder ?? "");
+                if (destDir == null) return CloudDriveResult.BadRequest("Invalid destination folder");
+                LocalMkdir(destDir);
+
+                var succeeded = new List<string>();
+                var failed = new List<object>();
+
+                foreach (var src in sources.Where(s => !string.IsNullOrWhiteSpace(s)))
+                {
+                    var name = Path.GetFileName(src.TrimEnd('/', '\\'));
+                    var dest = string.IsNullOrWhiteSpace(targetFolder) ? name : $"{targetFolder.Trim('/')}/{name}";
+                    var res = MoveSingleLocal(userRoot, src, dest);
+                    if (res.Ok) succeeded.Add(src);
+                    else failed.Add(new { source = src, error = res.Message });
+                }
+
+                return CloudDriveResult.Ok(new
+                {
+                    message = $"Moved {succeeded.Count} item(s)",
+                    succeeded,
+                    failed
+                });
+            }
+            catch (Exception ex) { return CloudDriveResult.Error("Batch move failed: " + ex.Message); }
         }
 
         //  DOWNLOAD 
@@ -766,7 +934,7 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var full     = ResolveSafeUserPath(userRoot, relativePath);
+                var full = ResolveSafeUserPath(userRoot, relativePath);
                 if (full == null) return CloudDriveResult.BadRequest("Invalid path");
 
                 var aesPath = FindAesFile(full);
@@ -795,7 +963,7 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var full     = ResolveSafeUserPath(userRoot, relativePath);
+                var full = ResolveSafeUserPath(userRoot, relativePath);
                 if (full == null) return CloudDriveResult.BadRequest("Invalid path");
 
                 var aesPath = FindAesFile(full);
@@ -824,31 +992,31 @@ namespace LiveGenFormEngineServer.Repository
                 if (string.IsNullOrWhiteSpace(schema)) return CloudDriveResult.Unauthorized("User schema not found");
 
                 var userRoot = await GetUserRootPathAsync(schema);
-                var full     = ResolveSafeUserPath(userRoot, relativePath);
+                var full = ResolveSafeUserPath(userRoot, relativePath);
                 if (full == null) return CloudDriveResult.BadRequest("Invalid path");
 
                 var aesPath = FindAesFile(full);
-                var stored  = aesPath ?? full;
+                var stored = aesPath ?? full;
                 if (!LocalStat(stored).Exists) return CloudDriveResult.NotFound("File not found");
 
                 // purge expired tokens
                 foreach (var k in _shareTokens.Where(kv => kv.Value.ExpiresAt < DateTime.UtcNow).Select(kv => kv.Key).ToList())
                     _shareTokens.TryRemove(k, out _);
 
-                var token  = Guid.NewGuid().ToString("N");
+                var token = Guid.NewGuid().ToString("N");
                 var expiry = DateTime.UtcNow.AddHours(expiryHours);
                 _shareTokens[token] = (stored, expiry);
 
-                var rawFileName     = Path.GetFileName(stored);
+                var rawFileName = Path.GetFileName(stored);
                 var displayFileName = rawFileName.EndsWith(".aes", StringComparison.OrdinalIgnoreCase)
                     ? Path.GetFileNameWithoutExtension(rawFileName) : rawFileName;
 
                 return CloudDriveResult.Ok(new
                 {
                     token,
-                    shareUrl  = $"{requestBase}/api/CloudDrive/shared/{token}",
+                    shareUrl = $"{requestBase}/api/CloudDrive/shared/{token}",
                     expiresAt = expiry.ToString("o"),
-                    fileName  = displayFileName
+                    fileName = displayFileName
                 });
             }
             catch (Exception ex) { return CloudDriveResult.Error("Share failed: " + ex.Message); }
@@ -864,7 +1032,7 @@ namespace LiveGenFormEngineServer.Repository
 
                 if (!LocalStat(entry.LocalPath).Exists) return Task.FromResult(CloudDriveResult.NotFound("File no longer exists"));
 
-                var rawName     = Path.GetFileName(entry.LocalPath);
+                var rawName = Path.GetFileName(entry.LocalPath);
                 var displayName = rawName.EndsWith(".aes", StringComparison.OrdinalIgnoreCase)
                     ? Path.GetFileNameWithoutExtension(rawName) : rawName;
 
@@ -892,7 +1060,7 @@ namespace LiveGenFormEngineServer.Repository
 
                 var storageLimitBytes = await GetUserStorageLimitBytesAsync(email);
 
-                var root      = await GetUserRootPathAsync(schema);
+                var root = await GetUserRootPathAsync(schema);
                 var usedBytes = LocalGetSize(root);
 
                 var allFiles = new List<(string Ext, long Size)>();
@@ -909,7 +1077,7 @@ namespace LiveGenFormEngineServer.Repository
 
                 var breakdown = cats.Select(c =>
                 {
-                    var matches   = allFiles.Where(x => c.exts.Contains(x.Ext)).ToList();
+                    var matches = allFiles.Where(x => c.exts.Contains(x.Ext)).ToList();
                     var sizeBytes = matches.Sum(x => x.Size);
                     return new { c.label, c.icon, c.color, c.bgColor, count = matches.Count, sizeBytes, size = FormatFileSize(sizeBytes) };
                 }).ToList();
@@ -917,10 +1085,10 @@ namespace LiveGenFormEngineServer.Repository
                 return CloudDriveResult.Ok(new
                 {
                     usedBytes,
-                    limitBytes     = storageLimitBytes,
-                    usedFormatted  = FormatFileSize(usedBytes),
+                    limitBytes = storageLimitBytes,
+                    usedFormatted = FormatFileSize(usedBytes),
                     limitFormatted = FormatFileSize(storageLimitBytes),
-                    percentUsed    = storageLimitBytes > 0 ? (double)usedBytes / storageLimitBytes * 100.0 : 0.0,
+                    percentUsed = storageLimitBytes > 0 ? (double)usedBytes / storageLimitBytes * 100.0 : 0.0,
                     breakdown
                 });
             }
@@ -931,30 +1099,30 @@ namespace LiveGenFormEngineServer.Repository
         private static string FormatFileSize(long b)
         {
             if (b >= 1_073_741_824) return $"{b / 1_073_741_824.0:F1} GB";
-            if (b >= 1_048_576)     return $"{b / 1_048_576.0:F1} MB";
-            if (b >= 1_024)         return $"{b / 1_024.0:F1} KB";
+            if (b >= 1_048_576) return $"{b / 1_048_576.0:F1} MB";
+            if (b >= 1_024) return $"{b / 1_024.0:F1} KB";
             return $"{b} B";
         }
 
         private static string GetMimeType(string ext) => ext.ToLowerInvariant() switch
         {
             ".jpg" or ".jpeg" => "image/jpeg",
-            ".png"  => "image/png",
-            ".gif"  => "image/gif",
+            ".png" => "image/png",
+            ".gif" => "image/gif",
             ".webp" => "image/webp",
-            ".svg"  => "image/svg+xml",
-            ".pdf"  => "application/pdf",
-            ".xlsx" or ".xls"  => "application/vnd.ms-excel",
-            ".docx" or ".doc"  => "application/msword",
-            ".pptx" or ".ppt"  => "application/vnd.ms-powerpoint",
-            ".zip"  => "application/zip",
-            ".mp4"  => "video/mp4",
-            ".mp3"  => "audio/mpeg",
-            ".txt"  => "text/plain",
-            ".csv"  => "text/csv",
+            ".svg" => "image/svg+xml",
+            ".pdf" => "application/pdf",
+            ".xlsx" or ".xls" => "application/vnd.ms-excel",
+            ".docx" or ".doc" => "application/msword",
+            ".pptx" or ".ppt" => "application/vnd.ms-powerpoint",
+            ".zip" => "application/zip",
+            ".mp4" => "video/mp4",
+            ".mp3" => "audio/mpeg",
+            ".txt" => "text/plain",
+            ".csv" => "text/csv",
             ".json" => "application/json",
-            ".xml"  => "application/xml",
-            _       => "application/octet-stream"
+            ".xml" => "application/xml",
+            _ => "application/octet-stream"
         };
     }
 }

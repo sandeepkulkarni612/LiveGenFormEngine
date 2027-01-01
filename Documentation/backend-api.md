@@ -347,7 +347,9 @@ and are not active routes based on this source.
 | POST | `/api/CloudFile/create-folder` | Create folder `[Authorize]` |
 | POST | `/api/CloudFile/rename` | Rename `[Authorize]` |
 | POST | `/api/CloudFile/copy` | Copy `[Authorize]` |
+| POST | `/api/CloudFile/copy-batch` | Copy multiple files/folders into a target folder; request body contains `sources` and `targetFolder` `[Authorize]` |
 | POST | `/api/CloudFile/move` | Move `[Authorize]` |
+| POST | `/api/CloudFile/move-batch` | Move multiple files/folders into a target folder; request body contains `sources` and `targetFolder` `[Authorize]` |
 | GET | `/api/CloudFile/download` | Download `[Authorize]` |
 | GET | `/api/CloudFile/preview` | Preview `[AllowAnonymous]` |
 | POST | `/api/CloudFile/share` | Create share `[Authorize]` |
