@@ -33,15 +33,15 @@ namespace LiveGenFormEngineServer.Controllers
 
             return r.StatusCode switch
             {
-                200  => Ok(r.Payload),
-                201  => StatusCode(201, r.Payload),
-                400  => BadRequest(r.Payload),
-                401  => Unauthorized(r.Payload),
-                404  => NotFound(r.Payload),
-                409  => Conflict(r.Payload),
-                410  => StatusCode(410, r.Payload),
-                413  => StatusCode(413, r.Payload),
-                _    => StatusCode(r.StatusCode, r.Payload)
+                200 => Ok(r.Payload),
+                201 => StatusCode(201, r.Payload),
+                400 => BadRequest(r.Payload),
+                401 => Unauthorized(r.Payload),
+                404 => NotFound(r.Payload),
+                409 => Conflict(r.Payload),
+                410 => StatusCode(410, r.Payload),
+                413 => StatusCode(413, r.Payload),
+                _ => StatusCode(r.StatusCode, r.Payload)
             };
         }
 
@@ -97,10 +97,20 @@ namespace LiveGenFormEngineServer.Controllers
         public async Task<IActionResult> Copy([FromQuery] string source, [FromQuery] string destination)
             => Map(await _service.CopyAsync(source, destination));
 
+        // COPY BATCH
+        [HttpPost("copy-batch"), Authorize]
+        public async Task<IActionResult> CopyBatch([FromBody] CloudDriveBatchTransferRequest request)
+            => Map(await _service.CopyBatchAsync(request?.Sources ?? new List<string>(), request?.TargetFolder ?? ""));
+
         // MOVE
         [HttpPost("move"), Authorize]
         public async Task<IActionResult> Move([FromQuery] string source, [FromQuery] string destination)
             => Map(await _service.MoveAsync(source, destination));
+
+        // MOVE BATCH
+        [HttpPost("move-batch"), Authorize]
+        public async Task<IActionResult> MoveBatch([FromBody] CloudDriveBatchTransferRequest request)
+            => Map(await _service.MoveBatchAsync(request?.Sources ?? new List<string>(), request?.TargetFolder ?? ""));
 
         //  DOWNLOAD
         [HttpGet("download"), Authorize]
@@ -129,6 +139,12 @@ namespace LiveGenFormEngineServer.Controllers
         [HttpGet("storage-info"), Authorize]
         public async Task<IActionResult> GetStorageInfo()
             => Map(await _service.GetStorageInfoAsync());
+    }
+
+    public class CloudDriveBatchTransferRequest
+    {
+        public List<string> Sources { get; set; } = new();
+        public string TargetFolder { get; set; } = "";
     }
 }
 
