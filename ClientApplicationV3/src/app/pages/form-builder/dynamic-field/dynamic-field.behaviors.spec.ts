@@ -7,6 +7,7 @@ import { AuthService } from '../../../services/AuthService';
 import { EnvService } from '../../../services/EnvService';
 import { ToastrNotificationService } from '../../../services/ToastrNotification.service';
 import { DynamicFieldComponent } from './dynamic-field.component';
+import { LanguageService } from '../../../services/Language.service';
 
 describe('DynamicFieldComponent behaviors', () => {
   beforeEach(async () => {
@@ -39,11 +40,34 @@ describe('DynamicFieldComponent behaviors', () => {
     const { fixture, group } = createField('select', '', {
       optionItems: [{ text: 'First', value: 'first' }, { text: 'Second', value: 'second' }]
     });
+
     const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
     select.value = 'second';
     select.dispatchEvent(new Event('change'));
 
     expect(group.get('field')?.value).toBe('second');
+    fixture.destroy();
+  });
+
+  it('uses a stored field translation for the active language', () => {
+    const language = TestBed.inject(LanguageService);
+    language.currentLanguage.set('hi');
+    const { fixture, component, field } = createField('text', '', {
+      label: 'Customer Name',
+      labelTranslations: { hi: 'ग्राहक का नाम' }
+    });
+
+    expect(component.translatedText(field, 'label')).toBe('ग्राहक का नाम');
+    fixture.destroy();
+  });
+
+  it('uses automatic dynamic translation for an existing field label', () => {
+    const language = TestBed.inject(LanguageService);
+    language.currentLanguage.set('hi');
+    language.dynamicTranslations.set({ 'hi|Customer Name': 'ग्राहक का नाम' });
+    const { fixture, component, field } = createField('text', '', { label: 'Customer Name' });
+
+    expect(component.translatedText(field, 'label')).toBe('ग्राहक का नाम');
     fixture.destroy();
   });
 
@@ -180,6 +204,7 @@ describe('DynamicFieldComponent behaviors', () => {
   it('removes pending uploads locally and deletes stored files from the server', async () => {
     const { fixture, component, group } = createField('file', 'a.pdf');
     const http = TestBed.inject(HttpClient) as unknown as { get: ReturnType<typeof vi.fn> };
+    http.get.mockClear();
     component.uploadedFiles['field'] = [new File(['a'], 'a.pdf')];
 
     await component.removeFile('field', 0, 'field');

@@ -139,33 +139,42 @@ interface FieldChange {
         </div>
       </section>
 
-      <section *ngIf="selectedEvent" class="rounded-lg border bg-white p-4 shadow-sm">
-        <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 class="font-semibold text-slate-800">{{ eventTitle(selectedEvent) }}</h2>
-            <p class="mt-1 break-all text-xs text-slate-500">Record: {{ selectedEvent.formRecordId }}</p>
+      <div *ngIf="selectedEvent"
+           class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+           (click)="selectedEvent = null">
+        <section role="dialog" aria-modal="true" aria-labelledby="audit-change-title"
+                 class="max-h-[90vh] w-full max-w-7xl overflow-hidden rounded-lg border bg-white shadow-xl"
+                 (click)="$event.stopPropagation()">
+          <div class="flex flex-wrap items-start justify-between gap-2 border-b px-5 py-4">
+            <div>
+              <h2 id="audit-change-title" class="font-semibold text-slate-800">{{ eventTitle(selectedEvent) }}</h2>
+              <p class="mt-1 break-all text-xs text-slate-500">Record: {{ selectedEvent.formRecordId }}</p>
+            </div>
+            <button type="button" (click)="selectedEvent = null"
+                    class="rounded border px-3 py-1.5 text-sm hover:bg-slate-50">Close</button>
           </div>
-          <button type="button" (click)="selectedEvent = null" class="rounded border px-3 py-1.5 text-sm hover:bg-slate-50">Close</button>
-        </div>
-        <p *ngIf="fieldLabelError" class="mb-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{{ fieldLabelError }}</p>
-        <p *ngIf="fieldChanges.length === 0" class="rounded bg-slate-50 p-4 text-sm text-slate-500">
-          Snapshot values are unavailable for this event.
-        </p>
-        <div *ngIf="fieldChanges.length > 0" class="overflow-x-auto">
-          <table class="w-full min-w-[600px] text-left text-sm">
-            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr><th class="px-3 py-2">Field</th><th class="px-3 py-2">Before</th><th class="px-3 py-2">After</th></tr>
-            </thead>
-            <tbody class="divide-y">
-              <tr *ngFor="let change of fieldChanges">
-                <th class="px-3 py-2 align-top font-medium text-slate-700">{{ change.name }}</th>
-                <td class="max-w-md whitespace-pre-wrap break-words px-3 py-2 align-top text-slate-600">{{ displayValue(change.before) }}</td>
-                <td class="max-w-md whitespace-pre-wrap break-words px-3 py-2 align-top text-slate-600">{{ displayValue(change.after) }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+          <div class="max-h-[calc(90vh-5rem)] overflow-y-auto p-5">
+            <p *ngIf="fieldLabelError" class="mb-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{{ fieldLabelError }}</p>
+            <p *ngIf="fieldChanges.length === 0" class="rounded bg-slate-50 p-4 text-sm text-slate-500">
+              Snapshot values are unavailable for this event.
+            </p>
+            <div *ngIf="fieldChanges.length > 0" class="overflow-x-auto">
+              <table class="w-full min-w-[600px] text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                  <tr><th class="px-3 py-2">Field</th><th class="px-3 py-2">Before</th><th class="px-3 py-2">After</th></tr>
+                </thead>
+                <tbody class="divide-y">
+                  <tr *ngFor="let change of fieldChanges">
+                    <th class="px-3 py-2 align-top font-medium text-slate-700">{{ change.name }}</th>
+                    <td class="max-w-md whitespace-pre-wrap break-words px-3 py-2 align-top text-slate-600">{{ displayValue(change.before) }}</td>
+                    <td class="max-w-md whitespace-pre-wrap break-words px-3 py-2 align-top text-slate-600">{{ displayValue(change.after) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
   `
 })

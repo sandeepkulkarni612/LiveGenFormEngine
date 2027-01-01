@@ -56,6 +56,52 @@ describe('Whiteboard pointer input', () => {
     expect(canvas.classList.contains('pen-cursor')).toBe(false);
   });
 
+  it('asks to save unsaved changes before creating a new board', async () => {
+    const { component } = await setup();
+    component.boardTitle = 'Changed board';
+    (component as any).savedBoardSnapshot = (component as any).getBoardSnapshot();
+    component.boardTitle = 'Unsaved board';
+    vi.spyOn(component as any, 'openSaveChoicePopup').mockResolvedValue('cancel');
+    vi.spyOn(component, 'saveBoard').mockResolvedValue();
+
+    await component.createNewBoard();
+
+    expect((component as any).openSaveChoicePopup).toHaveBeenCalledOnce();
+    expect(component.saveBoard).not.toHaveBeenCalled();
+    expect(component.boardTitle).toBe('Unsaved board');
+  });
+
+  it('renders the save-choice popup when New is clicked with unsaved changes', async () => {
+    const { component, fixture } = await setup();
+    component.boardTitle = 'Changed board';
+    (component as any).savedBoardSnapshot = (component as any).getBoardSnapshot();
+    component.boardTitle = 'Unsaved board';
+
+    const createBoard = component.createNewBoard();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Unsaved whiteboard changes');
+
+    component.resolveSaveChoice('cancel');
+    await createBoard;
+  });
+
+  it('saves unsaved changes before creating a new board', async () => {
+    const { component } = await setup();
+    component.boardTitle = 'Changed board';
+    (component as any).savedBoardSnapshot = (component as any).getBoardSnapshot();
+    component.boardTitle = 'Unsaved board';
+    vi.spyOn(component as any, 'openSaveChoicePopup').mockResolvedValue('save');
+    vi.spyOn(component, 'saveBoard').mockImplementation(async () => {
+      (component as any).savedBoardSnapshot = (component as any).getBoardSnapshot();
+    });
+
+    await component.createNewBoard();
+
+    expect(component.saveBoard).toHaveBeenCalledOnce();
+    expect(component.boardTitle).toBe('Untitled Whiteboard');
+  });
+
   it.each(['pen', 'mouse'])('draws a %s stroke and ignores other pointers', async (pointerType) => {
     const { component, canvas } = await setup();
     canvas.dispatchEvent(pointer('pointerdown', 1, 10, 20, pointerType));

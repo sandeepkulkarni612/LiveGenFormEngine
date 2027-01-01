@@ -1,4 +1,4 @@
-﻿using DocumentFormat.OpenXml.Spreadsheet;
+using DocumentFormat.OpenXml.Spreadsheet;
 using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -13,16 +13,18 @@ namespace LiveGenFormEngineServer.Controllers
     {
       
         private readonly LoginService _loginService;
+        private readonly ILogger<LoginController> _logger;
 
-        public LoginController(LoginService loginService)
+        public LoginController(LoginService loginService, ILogger<LoginController> logger)
         {
             _loginService = loginService;
+            _logger = logger;
             //_serverService = serverService;
         }
 
         [Route("UserLogin")]
         [HttpPost]
-        public async Task<IActionResult> UserLogin(Login login)
+        public async Task<IActionResult> UserLogin(Login login, CancellationToken cancellationToken)
         {
             try
             {
@@ -31,7 +33,7 @@ namespace LiveGenFormEngineServer.Controllers
                     return BadRequest(new { apiData = "Please enter valid user details." });
                 }
 
-                var rows = await _loginService.LoginAsyncService(login);
+                var rows = await _loginService.LoginAsyncService(login, cancellationToken);
 
                 var result = new
                 {
@@ -46,9 +48,15 @@ namespace LiveGenFormEngineServer.Controllers
                     return Unauthorized(new { apiData = "Invalid credentials." });
                 }
             }
+            catch (AuthenticatorRateLimitException)
+            {
+                return StatusCode(StatusCodes.Status429TooManyRequests,
+                    new { apiData = "Too many sign-in requests. Try again later." });
+            }
             catch (Exception ex)
             {
-                return StatusCode(500, new { apiData = "An unexpected error occurred.", error = ex.Message });
+                _logger.LogError(ex, "User login failed due to a server error.");
+                return StatusCode(500, new { apiData = "An unexpected error occurred." });
             }
         }
 

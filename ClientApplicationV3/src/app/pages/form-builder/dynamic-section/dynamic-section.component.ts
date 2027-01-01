@@ -4,6 +4,7 @@ import { FormGroup, ReactiveFormsModule, AbstractControl, FormArray, FormControl
 import { CommonModule } from '@angular/common';
 import { DynamicFieldComponent } from '../dynamic-field/dynamic-field.component';
 import { MatIconModule } from '@angular/material/icon';
+import { LanguageService } from '../../../services/Language.service';
 
 @Component({
   selector: 'app-dynamic-section',
@@ -18,15 +19,31 @@ import { MatIconModule } from '@angular/material/icon';
   templateUrl: './dynamic-section.component.html'
 })
 export class DynamicSectionComponent {
+  constructor(readonly languageService: LanguageService) {}
+
+  translatedText(value: any, property: 'label' | 'title'): string {
+    const translations = value?.[`${property}Translations`];
+    return translations?.[this.languageService.currentLanguage()] || value?.[property] || '';
+  }
   @Input() section!: any;
   @Input() group!: AbstractControl;
   @Input() formCode!: string;
   @Input() operationRecordId: string = '';
   @Input() depth: number = 0;
+  @Input() isRepeaterRow: boolean = false;
 
   get isRepeaterSection(): boolean {
-    const t = String(this.section?.type || '').toLowerCase();
+    const t = this.normalizedContainerType(this.section?.type);
     return t === 'repeater' || t === 'repeatable-section';
+  }
+
+  isContainerField(field: any): boolean {
+    const type = this.normalizedContainerType(field?.type);
+    return type === 'section' || type === 'repeater' || type === 'repeatable-section';
+  }
+
+  private normalizedContainerType(type: any): string {
+    return String(type || '').replace(/\s+/g, '').toLowerCase();
   }
 
   get formGroupContext(): FormGroup {

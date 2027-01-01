@@ -1,5 +1,5 @@
 
-import { Component, Input, OnInit, OnChanges, OnDestroy, SimpleChanges, ChangeDetectorRef, inject } from '@angular/core';
+import { Component, Input, OnInit, OnChanges, OnDestroy, SimpleChanges, ChangeDetectorRef, inject, effect } from '@angular/core';
 import { FormGroup, ReactiveFormsModule, FormControl } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -12,6 +12,7 @@ import { EnvService } from '../../../services/EnvService';
 import { DatePipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { DragDropModule } from '@angular/cdk/drag-drop';
+import { LanguageService } from '../../../services/Language.service';
 
 @Component({
   selector: 'app-dynamic-field',
@@ -29,6 +30,50 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   @Input() operationRecordId: string = 'New';
   @Input() recordGuid: string = 'New';
   @Input() controlNo: number = 0;
+  @Input() isRepeaterRow: boolean = false;
+
+  private static nextInstanceId = 0;
+  private readonly instanceId = 'df_' + (++DynamicFieldComponent.nextInstanceId);
+  private readonly uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  private readonly placeholderGuid = '00000000-0000-0000-0000-000000000001';
+  hasPersistedSignature = false;
+
+  /**
+   * Keeps DOM IDs unique across repeater rows while preserving the original
+   * field.name-based IDs outside repeaters (e.g. canvas#field_sig_canvas).
+   */
+  get domFieldKey(): string {
+    const base = String(this.field?.name ?? '');
+    return this.isRepeaterRow && base ? `${this.instanceId}_${base}` : base;
+  }
+
+  /**
+   * In edit mode, existing persisted signatures remain read-only, while newly
+   * added blank repeater rows can still be signed and cleared.
+   */
+  get isSignatureReadOnly(): boolean {
+    return this.operationRecordId !== 'New' && !(this.isRepeaterRow && !this.hasPersistedSignature);
+  }
+
+  private isValidRecordUuid(value: any): value is string {
+    return typeof value === 'string' && this.uuidPattern.test(value) && value !== this.placeholderGuid;
+  }
+
+  /**
+   * Returns the UUID belonging strictly to THIS repeater row's field instance.
+   * Never falls back to the parent form's operationRecordId.
+   */
+  private getRowExistingUuid(fieldName?: string): string | null {
+    const name = fieldName || this.field?.name;
+    const fromControl = name ? this.group?.get(name)?.value : '';
+    if (this.isValidRecordUuid(fromControl)) {
+      return fromControl;
+    }
+    if (this.isValidRecordUuid(this.operationRecordIdOnEdit)) {
+      return this.operationRecordIdOnEdit;
+    }
+    return null;
+  }
 
   dragActive: { [key: string]: boolean } = {};
   uploadedFiles: { [key: string]: File[] } = {};
@@ -128,8 +173,28 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     private envService: EnvService,
     private toastrNotificationService: ToastrNotificationService,
     private datePipe: DatePipe,
-    private cdr: ChangeDetectorRef) {
+    private cdr: ChangeDetectorRef,
+    private readonly languageService: LanguageService) {
+    effect(() => {
+      this.languageService.currentLanguage();
+      this.languageService.dynamicTranslations();
+      this.cdr.markForCheck();
+    });
+  }
 
+  translatedText(field: any, property: 'label' | 'placeholder' | 'errorMessage'): string {
+    const translations = field?.[`${property}Translations`];
+    const stored = translations?.[this.languageService.currentLanguage()];
+    if (stored) return stored;
+    const original = field?.[property] || '';
+    if (!original || this.languageService.currentLanguage() === 'en') return original;
+    const translated = this.languageService.getDynamicTranslation(original);
+    if (!translated) this.languageService.ensureDynamicTranslation(original);
+    return translated || original;
+  }
+
+  translatedOptionText(option: any): string {
+    return option?.textTranslations?.[this.languageService.currentLanguage()] || option?.text || '';
   }
 
   ngOnInit() {
@@ -142,25 +207,41 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const fileTypes = ['file', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote', 'webcamphoto', 'imageannotation'];
 
-    // Load files if record is being edited (not 'New')
+    // Load files if record is being edited (not 'New').
+    // Inside a repeater row, only fetch files when THIS row already owns its own UUID.
     if (this.operationRecordId && this.operationRecordId !== 'New' && this.formCode) {
-      setTimeout(() => {
-        this.refreshFileList();
-      }, 100);
+      const canLoadOnInit = !this.isRepeaterRow || !!this.getRowExistingUuid(this.field?.name);
+      if (canLoadOnInit) {
+        setTimeout(() => {
+          this.refreshFileList();
+        }, 100);
+      } else {
+        this.allFileList = [];
+        this.filteredFileList = {};
+      }
     }
 
-    // If operationRecordId is not a UUID (e.g. integer primary key), the field control
-    // gets patched with the real UUID by patchFormValues(). Subscribe to that patch
-    // and trigger a file list refresh when the UUID arrives.
+    // If operationRecordId is not a UUID (e.g. integer primary key), or when a repeater row
+    // is patched with its own saved UUID (or reset to empty), keep the file list synced.
     if (this.field && fileTypes.includes(this.field.type) && this.group) {
       const ctrl = this.group.get(this.field.name);
       if (ctrl) {
         ctrl.valueChanges.pipe(
-          filter((v: string) => !!v && uuidRegex.test(v) && this.allFileList.length === 0),
-          take(1),
           takeUntil(this.destroy$)
-        ).subscribe(() => {
-          this.refreshFileList();
+        ).subscribe((v: string) => {
+          if (v && uuidRegex.test(v) && v !== this.placeholderGuid) {
+            if (this.allFileList.length === 0 || (this.isRepeaterRow && v !== this.operationRecordIdOnEdit)) {
+              if (this.isRepeaterRow) {
+                this.operationRecordIdOnEdit = v;
+              }
+              this.refreshFileList();
+            }
+          } else if (this.isRepeaterRow && !v) {
+            this.operationRecordIdOnEdit = '';
+            this.allFileList = [];
+            this.filteredFileList = {};
+            this.cdr.markForCheck();
+          }
         });
       }
     }
@@ -172,12 +253,32 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.destroy$.complete();
   }
 
-  ngOnChanges(changes: SimpleChanges): void {    // Check if field or group changed
+  ngOnChanges(changes: SimpleChanges): void {
+    // If a repeater row is rebound to a different FormGroup, reset per-instance file/signature state
+    if (changes['group'] && !changes['group'].firstChange && this.isRepeaterRow) {
+      this.operationRecordIdOnEdit = '';
+      this.allFileList = [];
+      this.filteredFileList = {};
+      this.hasPersistedSignature = false;
+    }
+    // Check if field or group changed
     if ((changes['field'] || changes['group']) && this.field && this.group) {
       this.initializeSubControls();
     }
     // When operationRecordId changes, refresh file list and pre-populate _guid controls
-    if (changes['operationRecordId']) {      setTimeout(async () => {
+    if (changes['operationRecordId']) {
+      setTimeout(async () => {
+        if (this.isRepeaterRow) {
+          // Never stamp parent operationRecordId into repeater rows; only load this row's own UUID.
+          if (this.formCode && this.getRowExistingUuid(this.field?.name)) {
+            await this.refreshFileList();
+          } else {
+            this.allFileList = [];
+            this.filteredFileList = {};
+            this.cdr.markForCheck();
+          }
+          return;
+        }
         if (this.operationRecordId && this.operationRecordId !== 'New' && this.formCode) {
           // Pre-populate _guid sub-controls so the file list API uses the correct container GUID
           this.populateGuidControls(this.operationRecordId);
@@ -196,6 +297,8 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
    * Called when opening a record in edit mode so uploaded files resolve correctly.
    */
   private populateGuidControls(recordId: string): void {
+    // Repeater rows must keep their own independent UUIDs generated on first upload.
+    if (this.isRepeaterRow) return;
     const fileTypes = ['file', 'photowithcomment', 'documentwithexpiration', 'documentwithexpirationandremarknote'];
     if (!this.field || !fileTypes.includes(this.field.type)) return;
 
@@ -301,12 +404,22 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
         // If the control already has a value (patched before this runs), draw it
         const existing = ctrl.value;
         if (existing && typeof existing === 'string' && existing.startsWith('data:image')) {
+          if (this.operationRecordId !== 'New') {
+            this.hasPersistedSignature = true;
+          }
           setTimeout(() => this.restoreSignatureCanvas(fieldName, existing), 150);
         }
-        // Subscribe so future external patches (patchValue in edit mode) also redraw
+        // Subscribe so future external patches (patchValue in edit mode) redraw or clear
         ctrl.valueChanges.pipe(takeUntil(this.destroy$)).subscribe((v: string) => {
           if (v && typeof v === 'string' && v.startsWith('data:image')) {
             setTimeout(() => this.restoreSignatureCanvas(fieldName, v), 50);
+          } else if (!v) {
+            this.signatureEmpty[fieldName] = true;
+            const canvas = document.getElementById(this.domFieldKey + '_sig_canvas') as HTMLCanvasElement;
+            const ctx = canvas ? (this.signatureCtx[fieldName] || canvas.getContext('2d')) : null;
+            if (canvas && ctx) {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
           }
         });
       }
@@ -409,10 +522,10 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     if (!control || !control.errors || !control.touched) return '';
 
     // Use the field's own error message if set
-    if (this.field.errorMessage) return this.field.errorMessage;
+    if (this.translatedText(this.field, 'errorMessage')) return this.translatedText(this.field, 'errorMessage');
 
     const errors = control.errors;
-    if (errors['required']) return this.field.label + ' is required';
+    if (errors['required']) return this.translatedText(this.field, 'label') + ' is required';
     if (errors['email']) return 'Invalid email format';
     if (errors['minlength']) return 'Minimum length not met';
     if (errors['maxlength']) return 'Maximum length exceeded';
@@ -511,14 +624,20 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     // Get required parameters from @Input properties or field object
     const formCode = this.formCode;
     const userEmail = localStorage.getItem('userEmail') || this.userEmail || '';
-    const operationRecordIdOnEdit = this.operationRecordIdOnEdit || this.operationRecordId || 'New';
+    const rowUuid = this.isRepeaterRow ? this.getRowExistingUuid(fieldName) : null;
+    const operationRecordIdOnEdit = this.isRepeaterRow
+      ? (rowUuid || 'New')
+      : (this.operationRecordIdOnEdit || this.operationRecordId || 'New');
     const columnName = fieldName;
     const controlNo = this.controlNo || this.field.controlNo || 0;
     // In edit mode use the actual record ID as the container GUID so uploaded
-    // files are linked directly to the existing record in form_document_details
-    const recordGuid = (this.operationRecordId && this.operationRecordId !== 'New')
-      ? this.operationRecordId
-      : (this.recordGuid || this.field.recordGuid || 'New');
+    // files are linked directly to the existing record in form_document_details.
+    // For repeater rows, send 'New' until this row receives its own recordIdForTableJoin.
+    const recordGuid = this.isRepeaterRow
+      ? (rowUuid || 'New')
+      : ((this.operationRecordId && this.operationRecordId !== 'New')
+          ? this.operationRecordId
+          : (this.recordGuid || this.field.recordGuid || 'New'));
 
     // Create file object for progress tracking
     const fileObject = {
@@ -737,17 +856,25 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     // Priority 3: operationRecordIdOnEdit - set after the first upload on a new record
     const fromControl = this.group?.get(this.field?.name)?.value ?? '';
 
-    const effectiveRecordId =
-      (this.operationRecordId && uuidRegex.test(this.operationRecordId))
-        ? this.operationRecordId
-        : (fromControl && uuidRegex.test(fromControl))
-          ? fromControl
-          : (this.operationRecordIdOnEdit && uuidRegex.test(this.operationRecordIdOnEdit))
-            ? this.operationRecordIdOnEdit
-            : null;
+    // Repeater rows must NEVER fall back to the parent record's operationRecordId
+    const effectiveRecordId = this.isRepeaterRow
+      ? this.getRowExistingUuid(this.field?.name)
+      : ((this.operationRecordId && uuidRegex.test(this.operationRecordId))
+          ? this.operationRecordId
+          : (fromControl && uuidRegex.test(fromControl))
+            ? fromControl
+            : (this.operationRecordIdOnEdit && uuidRegex.test(this.operationRecordIdOnEdit))
+              ? this.operationRecordIdOnEdit
+              : null);
 
     if (!effectiveRecordId) {
-      console.warn('[DynamicField] Cannot refresh file list - no valid UUID available');
+      if (this.isRepeaterRow) {
+        this.allFileList = [];
+        this.filteredFileList = {};
+        this.cdr.markForCheck();
+      } else {
+        console.warn('[DynamicField] Cannot refresh file list - no valid UUID available');
+      }
       return;
     }
     if (!this.formCode) {
@@ -1778,7 +1905,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     this.otpValues[fieldName] = [...digits];
     this.group.get(fieldName)?.setValue(this.otpValues[fieldName].join(''));
     if (val && index < length - 1) {
-      const nextEl = document.getElementById(`${fieldName}_otp_${index + 1}`) as HTMLInputElement;
+      const nextEl = document.getElementById(`${this.domFieldKey}_otp_${index + 1}`) as HTMLInputElement;
       if (nextEl) { nextEl.focus(); nextEl.select(); }
     }
   }
@@ -1787,7 +1914,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     if (event.key === 'Backspace') {
       const cur = event.target as HTMLInputElement;
       if (!cur.value && index > 0) {
-        const prevEl = document.getElementById(`${fieldName}_otp_${index - 1}`) as HTMLInputElement;
+        const prevEl = document.getElementById(`${this.domFieldKey}_otp_${index - 1}`) as HTMLInputElement;
         if (prevEl) { prevEl.focus(); prevEl.select(); }
       } else {
         // Clear current box on backspace even when it has a value
@@ -2380,7 +2507,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   //                                                               
 
   async startWebcam(fieldName: string): Promise<void> {
-    const videoEl = document.getElementById(`${fieldName}_webcam`) as HTMLVideoElement;
+    const videoEl = document.getElementById(`${this.domFieldKey}_webcam`) as HTMLVideoElement;
     if (!videoEl) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -2394,7 +2521,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   captureWebcam(fieldName: string): void {
-    const videoEl = document.getElementById(`${fieldName}_webcam`) as HTMLVideoElement;
+    const videoEl = document.getElementById(`${this.domFieldKey}_webcam`) as HTMLVideoElement;
     if (!videoEl) return;
     const canvas = document.createElement('canvas');
     canvas.width = videoEl.videoWidth || 320;
@@ -2483,7 +2610,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   initAnnotationCanvas(fieldName: string, src: string): void {
-    const canvasEl = document.getElementById(`${fieldName}_canvas`) as HTMLCanvasElement;
+    const canvasEl = document.getElementById(`${this.domFieldKey}_canvas`) as HTMLCanvasElement;
     if (!canvasEl) return;
     const img = new Image();
     img.onload = () => {
@@ -2631,7 +2758,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   saveAnnotation(fieldName: string): void {
-    const canvasEl = document.getElementById(`${fieldName}_canvas`) as HTMLCanvasElement;
+    const canvasEl = document.getElementById(`${this.domFieldKey}_canvas`) as HTMLCanvasElement;
     if (!canvasEl) return;
     canvasEl.toBlob(blob => {
       if (!blob) return;
@@ -2655,7 +2782,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   //     Signature                                                             
 
   private restoreSignatureCanvas(fieldName: string, dataUrl: string): void {
-    const canvas = document.getElementById(fieldName + '_sig_canvas') as HTMLCanvasElement;
+    const canvas = document.getElementById(this.domFieldKey + '_sig_canvas') as HTMLCanvasElement;
     if (!canvas) return;
     const ctx = this.signatureCtx[fieldName] || this.initSignatureCanvas(fieldName);
     if (!ctx) return;
@@ -2669,7 +2796,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private initSignatureCanvas(fieldName: string): CanvasRenderingContext2D | null {
-    const canvas = document.getElementById(fieldName + '_sig_canvas') as HTMLCanvasElement;
+    const canvas = document.getElementById(this.domFieldKey + '_sig_canvas') as HTMLCanvasElement;
     if (!canvas) return null;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
@@ -2690,7 +2817,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private saveSignatureValue(fieldName: string): void {
-    const canvas = document.getElementById(fieldName + '_sig_canvas') as HTMLCanvasElement;
+    const canvas = document.getElementById(this.domFieldKey + '_sig_canvas') as HTMLCanvasElement;
     if (canvas) {
       this.group.get(fieldName)?.setValue(canvas.toDataURL('image/png'));
       this.group.get(fieldName)?.markAsTouched();
@@ -2757,7 +2884,7 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   clearSignature(fieldName: string): void {
-    const canvas = document.getElementById(fieldName + '_sig_canvas') as HTMLCanvasElement;
+    const canvas = document.getElementById(this.domFieldKey + '_sig_canvas') as HTMLCanvasElement;
     if (!canvas) return;
     const ctx = this.signatureCtx[fieldName] || this.initSignatureCanvas(fieldName);
     if (ctx) {

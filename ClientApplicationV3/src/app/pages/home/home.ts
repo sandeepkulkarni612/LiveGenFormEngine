@@ -19,58 +19,55 @@ interface ProductCard {
   imports: [CommonModule, RouterLink, MatIconModule],
   template: `
     <header class="fixed top-0 w-full bg-white/90 backdrop-blur border-b z-50">
-      <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+      <div class="max-w-7xl mx-auto px-3 py-3 flex flex-col items-center gap-3 md:flex-row md:justify-between md:gap-4 md:px-6 md:py-4">
         <div class="flex items-center gap-3">
-          <div class="w-25 h-10 bg-linear-to-r from-orange-500 to-amber-500 flex items-center justify-center text-white font-bold text-xl">
-            <img src="/Site.png" alt="Logo" class="w-30 h-25 object-cover" />
-          </div>
+          <img src="/Site.png" alt="LiveGen logo" class="h-10 w-10 object-contain" />
           <!-- <div class="w-12 h-12 rounded-xl  from-orange-500 to-amber-500 flex items-center justify-center shadow-md">
             <span class="text-orange-500 font-extrabold text-xl tracking-wide">LG</span>
           </div> -->
           <div>
-            <h1 class="font-bold text-3xl">LiveGen</h1>
+            <h1 class="font-bold text-2xl md:text-3xl">LiveGen</h1>
             <!-- <p class="text-md text-gray-500">Technologies Pvt. Ltd.</p> -->
              <!-- <p class="text-md text-gray-500 text-center">Technologies</p> -->
           </div>
-           <span class="h-5 w-px bg-gray-300"></span>
-           <span class="text-sm font-semibold text-orange-500 uppercase tracking-wide">AI-Powered No-Code Business Automation Platform</span>
+           <span class="hidden h-5 w-px bg-gray-300 lg:inline"></span>
+           <span class="hidden text-sm font-semibold uppercase tracking-wide text-orange-500 lg:inline">AI-Powered No-Code Business Automation Platform</span>
         </div>  
 
-      <div class="flex items-center gap-4">
-           <!-- Right Buttons -->
-          <div class="flex items-center gap-3">      
-            <a href="/Watch_Demo.mp4"
-              class="px-5 py-2.5 rounded-lg border border-orange-500 text-orange-500 font-semibold hover:bg-orange-50 transition flex items-center gap-2">
-              <mat-icon class="text-orange-500" style="font-size:18px;width:18px;height:18px;line-height:18px;">play_circle</mat-icon> Watch Demo
-            </a>
+      <div class="grid w-full max-w-lg grid-cols-2 gap-2 md:flex md:w-auto md:max-w-none md:items-center md:gap-3">
+        <a href="/Watch_Demo.mp4"
+          class="flex items-center justify-center gap-1 rounded-lg border border-orange-500 px-2 py-2 text-center text-sm font-semibold text-orange-500 transition hover:bg-orange-50 md:gap-2 md:px-5 md:py-2.5">
+          <mat-icon class="shrink-0 text-orange-500" style="font-size:18px;width:18px;height:18px;line-height:18px;">play_circle</mat-icon>
+          <span>Watch Demo</span>
+        </a>
 
-            <button
-              type="button"
-              (click)="startFreeTrial()"
-              class="px-5 py-2.5 rounded-lg border border-gray-300 hover:bg-gray-100 font-semibold">
-              <span class="inline-flex items-center gap-1"><mat-icon class="text-indigo-600" style="font-size:18px;width:18px;height:18px;line-height:18px;">rocket_launch</mat-icon> Start Free Trial</span>
-            </button>
-          </div>
-        
+        <button
+          type="button"
+          (click)="startFreeTrial()"
+          class="flex items-center justify-center gap-1 rounded-lg border border-gray-300 px-2 py-2 text-center text-sm font-semibold hover:bg-gray-100 md:gap-2 md:px-5 md:py-2.5">
+          <mat-icon class="shrink-0 text-indigo-600" style="font-size:18px;width:18px;height:18px;line-height:18px;">rocket_launch</mat-icon>
+          <span>Start Free Trial</span>
+        </button>
+
         <button
           routerLink="/login"
           type="button"
-          class="px-5 py-2.5 rounded-lg border border-gray-300 hover:bg-gray-100 font-semibold">
-          Sign In 
+          class="rounded-lg border border-gray-300 px-2 py-2 text-sm font-semibold hover:bg-gray-100 md:px-5 md:py-2.5">
+          Sign In
         </button>
         <button
           routerLink="/register"
           type="button"
-          class="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded-lg font-semibold">
+          class="rounded-lg bg-orange-500 px-2 py-2 text-sm font-semibold text-white hover:bg-orange-600 md:px-5 md:py-2.5">
           Sign Up
         </button>
-        </div>
+      </div>
       </div>
     </header>
 
     
 
-    <section id="products" class="pt-28 pb-24 bg-gray-50">
+    <section id="products" class="bg-gray-50 pt-44 pb-24 md:pt-28">
       <div class="max-w-7xl mx-auto px-6">
         <div class="text-center mb-16">
           <span class="bg-orange-100 text-orange-700 px-4 py-2 rounded-full text-sm font-semibold">

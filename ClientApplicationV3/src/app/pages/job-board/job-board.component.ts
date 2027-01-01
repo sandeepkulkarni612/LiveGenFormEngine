@@ -71,6 +71,10 @@ interface Job {
       </div>
 
       <div class="flex items-center gap-2 md:ml-auto">
+        <button type="button" (click)="loadMobileJobsList()"
+          class="bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs px-3 py-2 rounded border border-blue-200 transition">
+          Refresh
+        </button>
         <button type="button" (click)="applyDatePreset('today')"
           class="bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs px-3 py-2 rounded border border-blue-200 transition">
           Today
@@ -182,9 +186,6 @@ interface Job {
         <h2 class="font-semibold text-gray-700">Unassigned</h2>
         <p class="text-xs text-gray-500">{{ getUnassignedJobs().length }} jobs</p>
       </div>
-      <button class="bg-blue-500 text-white text-xs px-3 py-2 rounded-lg hover:bg-blue-600 transition shadow-sm" (click)="loadMobileJobsList()">
-        Refresh
-      </button>
     </div>
 
     <!-- Drop Zone -->

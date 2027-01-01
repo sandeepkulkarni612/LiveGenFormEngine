@@ -40,15 +40,18 @@ jobs:
     secrets: inherit
 
   qa_tests:
-    name: QA post-deployment smoke tests
+    name: QA post-deployment regression tests
     needs: deploy
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     outputs:
       smoke_result: ${{ steps.run_qa_smoke.outcome }}
     env:
       PLAYWRIGHT_BASE_URL: https://qa.livegentechnologies.com
+      QA_E2E_EMAIL: ${{ secrets.QA_E2E_EMAIL }}
+      QA_E2E_PASSWORD: ${{ secrets.QA_E2E_PASSWORD }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -65,9 +68,18 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Check authenticated form regression configuration
+        run: |
+          if [[ -z "$QA_E2E_EMAIL" || -z "$QA_E2E_PASSWORD" ]]; then
+            echo "::warning::Authenticated all-form regression is skipped. Configure QA_E2E_EMAIL and QA_E2E_PASSWORD repository secrets."
+          fi
+
       - name: Run QA smoke tests
         id: run_qa_smoke
         run: npx playwright test
+        env:
+          QA_E2E_EMAIL: ${{ secrets.QA_E2E_EMAIL }}
+          QA_E2E_PASSWORD: ${{ secrets.QA_E2E_PASSWORD }}
 
       - name: Upload QA test artifacts
         if: always()
@@ -103,14 +115,14 @@ jobs:
               !issue.pull_request && issue.title === title
             );
             const body = [
-              'Automated post-deployment QA smoke tests failed.',
+              'Automated post-deployment QA browser regression tests failed.',
               '',
               `- Environment: QA (${process.env.QA_URL})`,
               `- Commit: \`${context.sha}\``,
               `- Workflow run: ${process.env.RUN_URL}`,
-              '- Download the `qa-playwright-results` artifact from the workflow run for failure traces.',
+              '- Download the `qa-playwright-results` artifact from the workflow run for traces and the per-form regression report.',
               '',
-              'Review the failed Playwright test and workflow logs, fix the issue, and rerun QA deployment tests.'
+              'Review the failed Playwright test and per-form report, fix the issue in a reviewed change, and rerun QA deployment tests.'
             ].join('\n');
 
             if (existing) {
