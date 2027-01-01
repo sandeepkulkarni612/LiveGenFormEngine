@@ -412,6 +412,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   selectedDocumentRecordId: any = null;
   selectedDocumentRecordGuid = '';
   uploadedDocumentList: any[] = [];
+  private selectedDocumentRow: any = null;
+  private documentListRequestId = 0;
+  private documentRepeaterLevels = new WeakMap<object, Set<string>>();
 
   // Document preview popup state
   showDocumentPreviewPopup = false;
@@ -442,6 +445,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   private statusFieldMap = new Map<string, any>();
   private matrixFieldMap = new Map<string, any>();
   private optionLabelFieldMap = new Map<string, any>();
+  private selectFieldMap = new Map<string, any>();
   private currencyFieldMap = new Map<string, any>();
   private signatureColumns = new Set<string>();
   private gpsColumns = new Set<string>();
@@ -455,6 +459,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   signaturePopupData = '';
   signaturePopupColumnLabel = '';
   signaturePopupRecordId: any = null;
+  signatureRepeaterEntries: Array<{ label: string; value: string }> = [];
+  signatureRepeaterSelectedIndex = 0;
+  private signaturePopupRequestId = 0;
 
   // GPS map popup state
   showGpsPopup = false;
@@ -488,6 +495,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   matrixPopupSelectedCols = new Set<number>();
   matrixPopupField: any = null;
   private matrixPopupRowRef: any = null;
+  matrixRepeaterEntries: Array<{ label: string; path: (string | number)[]; value: string }> = [];
+  matrixRepeaterSelectedIndex = 0;
+  private matrixRepeaterOriginalJson = '';
+  private matrixPopupRequestId = 0;
 
   // Option-select popup (buttongroup / cardselect)
   showOptionSelectPopup = false;
@@ -967,13 +978,14 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   buildGroup(section: any): FormGroup {
     const group: any = {};
     section.fields?.forEach((field: any) => {
-      if (field.type === 'section') {
+      const fieldType = this.normalizeControlType(field?.type);
+      if (fieldType === 'section') {
         if (field.fields?.length) {
           group[field.name || field.id] = this.buildGroup({ fields: field.fields });
         }
         return;
       }
-      if (field.type === 'repeater' || field.type === 'repeatable-section') {
+      if (fieldType === 'repeater' || fieldType === 'repeatable-section') {
         const key = field.name || field.id;
         if (key && field.fields?.length) {
           group[key] = this.fb.array([this.buildGroup({ fields: field.fields })]);
@@ -1738,6 +1750,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.statusFieldMap.clear();
     this.matrixFieldMap.clear();
     this.optionLabelFieldMap.clear();
+    this.selectFieldMap.clear();
     this.currencyFieldMap.clear();
     this.signatureColumns.clear();
     this.gpsColumns.clear();
@@ -1758,6 +1771,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       if (t === 'statusbadge') this.statusFieldMap.set(key, field);
       if (t === 'matrix') this.matrixFieldMap.set(key, field);
       if (t === 'buttongroup' || t === 'cardselect') this.optionLabelFieldMap.set(key, field);
+      if (t === 'select') this.selectFieldMap.set(key, field);
       if (t === 'currency') this.currencyFieldMap.set(key, field);
       if (t === 'signature') this.signatureColumns.add(key);
       if (t === 'gps') this.gpsColumns.add(key);
@@ -1942,18 +1956,85 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     window.open(`https://www.google.com/maps?q=${lat},${lng}`, '_blank');
   }
 
-  openSignaturePopup(value: string, columnName: string, recordId: any): void {
+  async openSignaturePopup(value: string, columnName: string, recordId: any, row?: any): Promise<void> {
+    const requestId = ++this.signaturePopupRequestId;
+    this.signatureRepeaterEntries = [];
+    this.signatureRepeaterSelectedIndex = 0;
     this.signaturePopupData = value || '';
     this.signaturePopupColumnLabel = this.getColumnLabel(columnName);
     this.signaturePopupRecordId = recordId;
+
+    if (row && this.isRepeaterColumn(columnName)) {
+      try {
+        let nested = this.getNestedJsonDataFromRow(row);
+        if (!nested) nested = await this.loadRowNestedJsonData(row);
+        if (requestId !== this.signaturePopupRequestId) return;
+        if (nested) {
+          this.collectSignatureRepeaterEntries(this.schema, nested, columnName, [], this.signatureRepeaterEntries);
+        }
+        if (this.signatureRepeaterEntries.length) {
+          this.signaturePopupData = this.signatureRepeaterEntries[0].value;
+        }
+      } catch (error) {
+        if (requestId !== this.signaturePopupRequestId) return;
+        console.error('Error loading repeater signatures:', error);
+        this.toastr.showError('Failed to load repeater signatures.');
+        return;
+      }
+    }
+
     this.showSignaturePopup = true;
   }
 
+  private collectSignatureRepeaterEntries(section: any, source: any, columnName: string,
+    rows: number[], entries: Array<{ label: string; value: string }>): void {
+    if (!section || !source || typeof source !== 'object') return;
+    section.fields?.forEach((field: any) => {
+      const key = field?.name || field?.id;
+      if (!key) return;
+      const type = this.normalizeControlType(field.type);
+      const value = this.getValueForColumnFromNode(source, key);
+      if (type === 'repeater' || type === 'repeatable-section') {
+        if (Array.isArray(value)) {
+          value.forEach((row, index) => this.collectSignatureRepeaterEntries(
+            { fields: field.fields }, row, columnName, [...rows, index + 1], entries));
+        }
+        return;
+      }
+      if (type === 'section') {
+        this.collectSignatureRepeaterEntries({ fields: field.fields },
+          value && typeof value === 'object' ? value : source, columnName, rows, entries);
+        return;
+      }
+      if (rows.length && String(key).toLowerCase() === columnName.toLowerCase()
+        && typeof value === 'string' && value.trim()) {
+        entries.push({
+          label: rows.map((index, depth) => `Level ${depth + 1}: Row ${index}`).join(' / '),
+          value
+        });
+      }
+    });
+    section.children?.forEach((child: any) => {
+      const value = this.getValueForColumnFromNode(source, child.id || child.name);
+      this.collectSignatureRepeaterEntries(child, value && typeof value === 'object' ? value : source,
+        columnName, rows, entries);
+    });
+  }
+
+  selectSignatureRepeaterRow(index: number): void {
+    if (!Number.isInteger(index) || index < 0 || index >= this.signatureRepeaterEntries.length) return;
+    this.signatureRepeaterSelectedIndex = index;
+    this.signaturePopupData = this.signatureRepeaterEntries[index].value;
+  }
+
   closeSignaturePopup(): void {
+    this.signaturePopupRequestId++;
     this.showSignaturePopup = false;
     this.signaturePopupData = '';
     this.signaturePopupColumnLabel = '';
     this.signaturePopupRecordId = null;
+    this.signatureRepeaterEntries = [];
+    this.signatureRepeaterSelectedIndex = 0;
   }
 
   getOptionDisplayText(columnName: string, value: any): string {
@@ -2104,35 +2185,95 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   }
 
   //     Matrix popup                                                             
-  openMatrixPopup(row: any, columnName: string, event?: MouseEvent): void {
+  async openMatrixPopup(row: any, columnName: string, event?: MouseEvent): Promise<void> {
     event?.stopPropagation();
     const recordId = this.getRowRecordId(row);
     if (!recordId) { this.toastr.showInfo('Record ID not found.'); return; }
+    const requestId = ++this.matrixPopupRequestId;
     const field = this.matrixFieldMap.get(String(columnName).toLowerCase());
-    const rows = field?.matrixRows || 3;
-    const cols = field?.matrixCols || 3;
-    let data: string[][];
-    let savedColHeaders: string[] | null = null;
-    try {
-      const stored = JSON.parse(row?.[columnName] || 'null');
-      if (stored && !Array.isArray(stored) && Array.isArray(stored.data)) {
-        data = stored.data;
-        savedColHeaders = Array.isArray(stored.colHeaders) ? stored.colHeaders : null;
-      } else {
-        data = Array.isArray(stored) ? stored : Array.from({ length: rows }, () => Array(cols).fill(''));
+    this.matrixRepeaterEntries = [];
+    this.matrixRepeaterOriginalJson = '';
+    if (this.isRepeaterColumn(columnName)) {
+      try {
+        const record = await this.fetchRecord(recordId);
+        if (requestId !== this.matrixPopupRequestId) return;
+        const nested = this.parseNestedJsonValue(this.getNestedRawFromObject(record));
+        if (!nested || Array.isArray(nested)) {
+          this.toastr.showError('Repeater data is unavailable for this record.');
+          return;
+        }
+        this.matrixRepeaterOriginalJson = JSON.stringify(nested);
+        this.collectRepeaterMatrixEntries(nested, columnName, [], [], this.matrixRepeaterEntries);
+        if (!this.matrixRepeaterEntries.length) {
+          this.toastr.showError('No saved repeater matrix rows were found.');
+          return;
+        }
+      } catch (error) {
+        if (requestId !== this.matrixPopupRequestId) return;
+        console.error('Error loading repeater matrix:', error);
+        this.toastr.showError('Failed to load repeater matrix data.');
+        return;
       }
-    } catch {
-      data = Array.from({ length: rows }, () => Array(cols).fill(''));
     }
-    // Pad to declared dimensions
-    while (data.length < rows) data.push(Array(cols).fill(''));
-    data.forEach(r => { while (r.length < cols) r.push(''); });
 
     this.matrixPopupRecordId = recordId;
     this.matrixPopupColumn = columnName;
     this.matrixPopupColumnLabel = this.getColumnLabel(columnName);
     this.matrixPopupRowRef = row;
     this.matrixPopupField = field;
+    this.matrixRepeaterSelectedIndex = 0;
+    const value = this.matrixRepeaterEntries.length ? this.matrixRepeaterEntries[0].value : row?.[columnName];
+    if (!this.loadMatrixPopupValue(value, this.matrixRepeaterEntries.length > 0)) return;
+    this.showMatrixPopup = true;
+    this.cdr.detectChanges();
+  }
+
+  private collectRepeaterMatrixEntries(node: any, columnName: string, path: (string | number)[], rows: number[],
+    entries: Array<{ label: string; path: (string | number)[]; value: string }>): void {
+    if (Array.isArray(node)) {
+      node.forEach((value, index) => this.collectRepeaterMatrixEntries(value, columnName, [...path, index], [...rows, index + 1], entries));
+    } else if (node && typeof node === 'object') {
+      Object.entries(node).forEach(([key, value]) => {
+        const childPath = [...path, key];
+        if (rows.length && key.toLowerCase() === columnName.toLowerCase()) {
+          entries.push({ label: `Matrix Table ${rows.join(' / ')}`, path: childPath,
+            value: typeof value === 'string' ? value : value == null ? '' : JSON.stringify(value) });
+        } else {
+          this.collectRepeaterMatrixEntries(value, columnName, childPath, rows, entries);
+        }
+      });
+    }
+  }
+
+  private loadMatrixPopupValue(value: any, strict: boolean): boolean {
+    const field = this.matrixPopupField;
+    const rows = field?.matrixRows || 3;
+    const cols = field?.matrixCols || 3;
+    let data: string[][];
+    let savedColHeaders: string[] | null = null;
+    try {
+      const stored = typeof value === 'string' ? JSON.parse(value || 'null') : value;
+      if (stored && !Array.isArray(stored) && Array.isArray(stored.data)) {
+        data = stored.data;
+        savedColHeaders = Array.isArray(stored.colHeaders) ? stored.colHeaders : null;
+      } else {
+        data = Array.isArray(stored) ? stored : Array.from({ length: rows }, () => Array(cols).fill(''));
+      }
+      if (!data.every(Array.isArray) || (strict && stored !== null && stored !== undefined
+        && !Array.isArray(stored) && (typeof stored !== 'object' || !Array.isArray(stored.data)))) {
+        throw new Error('Invalid matrix data.');
+      }
+    } catch {
+      if (strict) {
+        this.toastr.showError('The saved repeater matrix data is invalid.');
+        return false;
+      }
+      data = Array.from({ length: rows }, () => Array(cols).fill(''));
+    }
+    // Pad to declared dimensions
+    while (data.length < rows) data.push(Array(cols).fill(''));
+    data.forEach(r => { while (r.length < cols) r.push(''); });
+
     this.matrixPopupData = data.map(r => [...r]);
     const actualCols = this.matrixPopupData[0]?.length || cols;
     const actualRows = this.matrixPopupData.length || rows;
@@ -2140,11 +2281,20 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.matrixPopupRowHeaders = Array.from({ length: actualRows }, (_, i) => field?.matrixRowHeaders?.[i] ?? `Row ${i + 1}`);
     this.matrixPopupSelectedRows.clear();
     this.matrixPopupSelectedCols.clear();
-    this.showMatrixPopup = true;
-    this.cdr.detectChanges();
+    return true;
+  }
+
+  selectMatrixRepeaterRow(index: number): void {
+    if (!Number.isInteger(index) || index < 0 || index >= this.matrixRepeaterEntries.length || index === this.matrixRepeaterSelectedIndex) return;
+    const previousValue = JSON.stringify({ colHeaders: this.matrixPopupColHeaders, data: this.matrixPopupData });
+    if (!this.loadMatrixPopupValue(this.matrixRepeaterEntries[index].value, true)) return;
+    this.matrixRepeaterEntries[this.matrixRepeaterSelectedIndex].value = previousValue;
+    this.matrixRepeaterSelectedIndex = index;
   }
 
   closeMatrixPopup(): void {
+    if (this.isMatrixPopupSaving) return;
+    this.matrixPopupRequestId++;
     this.showMatrixPopup = false;
     this.matrixPopupRecordId = null;
     this.matrixPopupColumn = '';
@@ -2156,6 +2306,8 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.matrixPopupSelectedCols.clear();
     this.matrixPopupField = null;
     this.matrixPopupRowRef = null;
+    this.matrixRepeaterEntries = [];
+    this.matrixRepeaterOriginalJson = '';
   }
 
   hasMatrixPopupSelection(): boolean {
@@ -2240,11 +2392,26 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     if (!this.matrixPopupRecordId || !this.matrixPopupColumn) return;
     this.isMatrixPopupSaving = true;
     const json = JSON.stringify({ colHeaders: this.matrixPopupColHeaders, data: this.matrixPopupData });
+    let fullJsonData: string | undefined;
+    let flatValue: string | null = json;
+    if (this.matrixRepeaterEntries.length) {
+      this.matrixRepeaterEntries[this.matrixRepeaterSelectedIndex].value = json;
+      const nested = JSON.parse(this.matrixRepeaterOriginalJson);
+      for (const entry of this.matrixRepeaterEntries) {
+        let target = nested;
+        for (const key of entry.path.slice(0, -1)) target = target[key];
+        target[entry.path[entry.path.length - 1]] = entry.value;
+      }
+      fullJsonData = JSON.stringify(nested);
+      flatValue = this.getTypedNestedValue(this.matrixPopupField, this.matrixRepeaterEntries.map(entry => entry.value));
+    }
     const payload = {
       TableName: this.dataSaveTableName || this.formCode,
       Action: 'UPDATE',
       RecordId: String(this.matrixPopupRecordId),
-      JsonData: JSON.stringify([{ key: this.matrixPopupColumn, value: json }]),
+      JsonData: JSON.stringify([{ key: this.matrixPopupColumn, value: flatValue }]),
+      FullJsonData: fullJsonData,
+      ExpectedFullJsonData: fullJsonData ? this.matrixRepeaterOriginalJson : undefined,
       ClientCode: null,
       FormCode: this.formCode,
       UserEmail: localStorage.getItem('userEmail') || ''
@@ -2255,15 +2422,33 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       const data = await firstValueFrom(this.http.post<any>(url, payload, { headers }));
       const result = data?.[0]?.apiData?.Result || '';
       if (result.includes('Success')) {
-        if (this.matrixPopupRowRef) this.matrixPopupRowRef[this.matrixPopupColumn] = json;
-        this.toastr.showSuccess('Matrix saved.');
+        const approvalPending = data?.[0]?.apiData?.ApprovalPending === true;
+        if (!approvalPending && this.matrixPopupRowRef) this.matrixPopupRowRef[this.matrixPopupColumn] = flatValue;
+        if (!approvalPending && fullJsonData) {
+          const cacheKey = String(this.matrixPopupRecordId);
+          const nested = JSON.parse(fullJsonData);
+          this.rowNestedJsonCache.set(cacheKey, nested);
+          this.repeaterCellValueCache.delete(cacheKey);
+          this.repeaterCellCountCache.delete(cacheKey);
+          if (this.matrixPopupRowRef) {
+            for (const key of Object.keys(this.matrixPopupRowRef)) {
+              if (['fulljsondata', 'jsondata'].includes(this.normalizeJsonLikeKey(key))) {
+                this.matrixPopupRowRef[key] = nested;
+              }
+            }
+            this.matrixPopupRowRef.json_data = nested;
+          }
+        }
+        if (approvalPending) this.toastr.showInfo('Matrix update submitted for approval.');
+        else this.toastr.showSuccess('Matrix saved.');
       } else {
         this.toastr.showError('Failed to save matrix.');
         this.isMatrixPopupSaving = false;
         return;
       }
-    } catch {
-      this.toastr.showError('Failed to save matrix.');
+    } catch (error) {
+      console.error('Error saving matrix:', error);
+      this.toastr.showError('Failed to save matrix. The record may have changed; reload it and try again.');
       this.isMatrixPopupSaving = false;
       return;
     }
@@ -2540,6 +2725,10 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     if (value === null || value === undefined) return false;
     const text = String(value).trim();
     return text.length > 0 && text.toLowerCase() !== 'null' && text.toLowerCase() !== 'undefined';
+  }
+
+  hasRepeaterFileReference(row: any, columnName: string): boolean {
+    return this.hasFileReference(this.resolveRepeaterGridValue(row, columnName));
   }
 
   private isEmptyGridValue(value: any): boolean {
@@ -2972,6 +3161,12 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     const trimmed = rawText.trim();
     if (!trimmed) return rawText;
 
+    if (pipeFormat === 'Yes / No') {
+      const normalized = trimmed.toLowerCase();
+      if (['true', '1', 'yes', 'on'].includes(normalized)) return 'Yes';
+      if (['false', '0', 'no', 'off'].includes(normalized)) return 'No';
+    }
+
     if (trimmed.includes(',') && !pipeFormat.includes('@') && pipeFormat !== '*' && pipeFormat !== '#') {
       const parts = trimmed.split(',').map((p) => p.trim()).filter((p) => !!p);
       if (parts.length > 1) {
@@ -3008,6 +3203,19 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
       .join(', ');
   }
 
+  private formatSelectGridValue(value: any, columnName: string): string {
+    const field = this.selectFieldMap.get(String(columnName || '').toLowerCase());
+    if (!field?.optionItems?.length) return String(value ?? '');
+
+    const raw = String(value ?? '');
+    const values = raw.includes(',') ? raw.split(',').map(item => item.trim()) : [raw.trim()];
+    return values.map(item => {
+      const match = field.optionItems.find((option: any) =>
+        String(option?.value ?? '').trim() === item);
+      return match?.text ?? item;
+    }).join(', ');
+  }
+
   getGridDefaultCellDisplayValue(row: any, columnName: string): string {
     const raw = row?.[columnName];
     const colKey = String(columnName || '').toLowerCase();
@@ -3021,6 +3229,13 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         if (this.isCurrencyColumn(columnName)) {
           return this.formatRepeaterCurrencyList(repeaterValue, columnName);
         }
+
+        if (this.selectFieldMap.has(colKey)) {
+          const selectedText = this.formatSelectGridValue(repeaterValue, columnName);
+          if (!this.isEmptyGridValue(selectedText)) {
+            return this.formatValueUsingGridPipe(selectedText, columnName);
+          }
+        }
         return this.formatValueUsingGridPipe(repeaterValue, columnName);
       }
     }
@@ -3031,6 +3246,12 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     }
 
     if (!this.isEmptyGridValue(raw)) {
+      if (this.selectFieldMap.has(colKey)) {
+        const selectedText = this.formatSelectGridValue(raw, columnName);
+        if (!this.isEmptyGridValue(selectedText)) {
+          return this.formatValueUsingGridPipe(selectedText, columnName);
+        }
+      }
       if (this.nestedTextOverflowColumns.has(colKey)) {
         const rawPreview = this.getRawColumnPreview(row, columnName);
         const previewValue = rawPreview || String(raw);
@@ -3040,6 +3261,12 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     }
 
     const repeaterValue = this.resolveRepeaterGridValue(row, columnName);
+    if (this.selectFieldMap.has(colKey)) {
+      const selectedText = this.formatSelectGridValue(repeaterValue, columnName);
+      if (!this.isEmptyGridValue(selectedText)) {
+        return this.formatValueUsingGridPipe(selectedText, columnName);
+      }
+    }
     if (this.isCurrencyColumn(columnName)) {
       return this.isEmptyGridValue(repeaterValue)
         ? '-'
@@ -3128,41 +3355,124 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     this.selectedDocumentColumnLabel = this.getColumnLabel(columnName);
     this.selectedDocumentRecordId = recordId;
     this.selectedDocumentRecordGuid = String(row?.[columnName] ?? '').trim();
+    this.selectedDocumentRow = row;
     this.uploadedDocumentList = [];
     this.showDocumentsPopup = true;
-    this.loadUploadedDocumentList();
+    void this.loadUploadedDocumentList();
   }
 
-  private loadUploadedDocumentList(showEmptyMessage = true): void {
+  private collectDocumentRepeaterLevels(section: any, source: any, columnName: string, rows: number[],
+    levels: Map<string, Set<string>>): void {
+    if (!section || !source || typeof source !== 'object') return;
+    section.fields?.forEach((field: any) => {
+      const key = field?.name || field?.id;
+      if (!key) return;
+      const type = this.normalizeControlType(field.type);
+      const value = this.getValueForColumnFromNode(source, key);
+      if (type === 'repeater' || type === 'repeatable-section') {
+        if (Array.isArray(value)) {
+          value.forEach((row, index) => this.collectDocumentRepeaterLevels(
+            { fields: field.fields }, row, columnName, [...rows, index + 1], levels));
+        }
+        return;
+      }
+      if (type === 'section') {
+        this.collectDocumentRepeaterLevels({ fields: field.fields },
+          value && typeof value === 'object' ? value : source, columnName, rows, levels);
+        return;
+      }
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      if (rows.length && String(key).toLowerCase() === columnName.toLowerCase()
+        && typeof value === 'string' && uuidPattern.test(value.trim())) {
+        const id = value.trim().toLowerCase();
+        const labels = levels.get(id) || new Set<string>();
+        labels.add(rows.map((index, depth) => `Level ${depth + 1}: Row ${index}`).join(' / '));
+        levels.set(id, labels);
+      }
+    });
+    section.children?.forEach((child: any) => {
+      const value = this.getValueForColumnFromNode(source, child.id || child.name);
+      this.collectDocumentRepeaterLevels(child, value && typeof value === 'object' ? value : source, columnName, rows, levels);
+    });
+  }
+
+  private async loadUploadedDocumentList(showEmptyMessage = true): Promise<void> {
     if (!this.selectedDocumentRecordId || !this.selectedDocumentColumn) {
       this.uploadedDocumentList = [];
       return;
     }
 
+    const requestId = ++this.documentListRequestId;
+    const recordId = String(this.selectedDocumentRecordId);
+    const columnName = this.selectedDocumentColumn;
+    const row = this.selectedDocumentRow;
     this.isDocumentsLoading = true;
 
-    const headers = this.authService.getJwtToken();
-    const formName = this.dataSaveTableName || this.formCode;
-    const url = `${this.envService.siteUrl}/api/FileUpload/GetUploadedFileListUsingRecordIdAndColumnName/${encodeURIComponent(this.formCode)}/${encodeURIComponent(formName)}/${encodeURIComponent(String(this.selectedDocumentRecordId))}/${encodeURIComponent(this.selectedDocumentColumn)}`;
-
-    this.http.get<any>(url, { headers }).subscribe({
-      next: (data: any) => {
-        const apiData = data?.apiData;
-        this.uploadedDocumentList = Array.isArray(apiData) ? apiData : [];
-        if (showEmptyMessage && !this.uploadedDocumentList.length) {
-          this.toastr.showInfo('No uploaded documents found for this field.');
+    try {
+      const recordIds = new Set<string>([recordId.toLowerCase()]);
+      const levelsByRecordId = new Map<string, Set<string>>();
+      if (this.isRepeaterColumn(columnName)) {
+        let nested = this.parseNestedJsonValue(this.getNestedRawFromObject(row))
+          || this.rowNestedJsonCache.get(recordId);
+        if (!nested) {
+          const fullRecord = await this.fetchRecord(recordId);
+          nested = this.parseNestedJsonValue(this.getNestedRawFromObject(fullRecord));
         }
-        this.isDocumentsLoading = false;
-        setTimeout(() => this.cdr.detectChanges());
-      },
-      error: (err) => {
-        console.error('Error loading uploaded documents:', err);
-        this.uploadedDocumentList = [];
-        this.isDocumentsLoading = false;
-        this.toastr.showError('Failed to load uploaded documents.');
-        setTimeout(() => this.cdr.detectChanges());
+        if (requestId !== this.documentListRequestId) return;
+        const values: string[] = [];
+        if (nested) this.collectRepeaterFieldValuesOrdered(nested, columnName, values);
+        if (nested) this.collectDocumentRepeaterLevels(this.schema, nested, columnName, [], levelsByRecordId);
+        const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        values.filter(value => uuidPattern.test(value)).forEach(value => recordIds.add(value.toLowerCase()));
       }
-    });
+
+      const headers = this.authService.getJwtToken();
+      const formName = this.dataSaveTableName || this.formCode;
+      const requestedIds = Array.from(recordIds);
+      const responses = await Promise.all(requestedIds.map(id => {
+        const url = `${this.envService.siteUrl}/api/FileUpload/GetUploadedFileListUsingRecordIdAndColumnName/${encodeURIComponent(this.formCode)}/${encodeURIComponent(formName)}/${encodeURIComponent(id)}/${encodeURIComponent(columnName)}`;
+        return firstValueFrom(this.http.get<any>(url, { headers }));
+      }));
+      if (requestId !== this.documentListRequestId) return;
+
+      const seen = new Map<string, any>();
+      const documentLevels = new WeakMap<object, Set<string>>();
+      const documents: any[] = [];
+      responses.forEach((data, index) => {
+        const sourceId = requestedIds[index];
+        const sourceLevels = sourceId === recordId.toLowerCase() ? undefined : levelsByRecordId.get(sourceId);
+        const items = Array.isArray(data?.apiData) ? data.apiData : [];
+        items.forEach((doc: any) => {
+          const id = String(this.getDocumentValue(doc, 'recordId', 'RecordId') ?? '').toLowerCase();
+          let displayed = id ? seen.get(id) : undefined;
+          if (!displayed) {
+            displayed = doc;
+            documents.push(displayed);
+            if (id) seen.set(id, displayed);
+          }
+          if (displayed && typeof displayed === 'object' && sourceLevels) {
+            const labels = documentLevels.get(displayed) || new Set<string>();
+            sourceLevels.forEach(label => labels.add(label));
+            documentLevels.set(displayed, labels);
+          }
+        });
+      });
+      this.uploadedDocumentList = documents;
+      this.documentRepeaterLevels = documentLevels;
+      if (showEmptyMessage && !this.uploadedDocumentList.length) {
+        this.toastr.showInfo('No uploaded documents found for this field.');
+      }
+    } catch (err) {
+      if (requestId !== this.documentListRequestId) return;
+      console.error('Error loading uploaded documents:', err);
+      this.uploadedDocumentList = [];
+      this.toastr.showError('Failed to load uploaded documents.');
+    } finally {
+      if (requestId === this.documentListRequestId) {
+        this.isDocumentsLoading = false;
+        this.cdr.detectChanges();
+      }
+    }
   }
 
   triggerDocumentUpload(input: HTMLInputElement, event?: MouseEvent): void {
@@ -3274,18 +3584,38 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   }
 
   closeDocumentsPopup(): void {
+    this.documentListRequestId++;
     this.showDocumentsPopup = false;
     this.isDocumentsLoading = false;
     this.isDocumentsUploading = false;
     this.selectedDocumentColumn = '';
     this.selectedDocumentRecordId = null;
     this.selectedDocumentRecordGuid = '';
+    this.selectedDocumentRow = null;
     this.uploadedDocumentList = [];
+    this.documentRepeaterLevels = new WeakMap<object, Set<string>>();
     this.closeDocumentPreview();
   }
 
   getDocumentValue(doc: any, camelKey: string, pascalKey: string): any {
     return doc?.[camelKey] ?? doc?.[pascalKey];
+  }
+
+  getDocumentRepeaterLevel(doc: any): string {
+    if (!doc || typeof doc !== 'object') return 'Not available';
+    const labels = this.documentRepeaterLevels.get(doc);
+    return labels?.size ? Array.from(labels).join(', ') : 'Not available';
+  }
+
+  get selectedDocumentType(): string {
+    return this.fileUploadTypeMap[this.selectedDocumentColumn.toLowerCase()] || '';
+  }
+
+  getDocumentDate(doc: any, camelKey: string, pascalKey: string): string {
+    const value = this.getDocumentValue(doc, camelKey, pascalKey);
+    if (!value) return '-';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : this.datePipe.transform(value, 'MM/dd/yyyy') || String(value);
   }
 
   getDocumentName(doc: any): string {
@@ -3946,8 +4276,9 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
     section.fields?.forEach((field: any) => {
       const key = field.name || field.id;
       if (!key) return;
+      const fieldType = this.normalizeControlType(field?.type);
 
-      if (field.type === 'section' && field.fields?.length) {
+      if (fieldType === 'section' && field.fields?.length) {
         const childCtrl = group.get(key);
         const childPatch = patchData[key];
         if (childCtrl instanceof FormGroup && childPatch && typeof childPatch === 'object') {
@@ -3956,7 +4287,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         return;
       }
 
-      if ((field.type === 'repeater' || field.type === 'repeatable-section') && field.fields?.length) {
+      if ((fieldType === 'repeater' || fieldType === 'repeatable-section') && field.fields?.length) {
         const rowsPatch = patchData[key];
         const arrayCtrl = group.get(key);
 
@@ -3995,7 +4326,8 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
   buildPatchObject(section: any, data: any): any {
     const patch: any = {};
     section.fields?.forEach((field: any) => {
-      if (field.type === 'section') {
+      const fieldType = this.normalizeControlType(field?.type);
+      if (fieldType === 'section') {
         const key = field.name || field.id;
         if (key) {
           if (data[key] && typeof data[key] === 'object') {
@@ -4013,7 +4345,7 @@ export class DynamicGridComponent implements OnInit, OnDestroy {
         return;
       }
 
-      if (field.type === 'repeater' || field.type === 'repeatable-section') {
+      if (fieldType === 'repeater' || fieldType === 'repeatable-section') {
         const key = field.name || field.id;
         if (!key) return;
 

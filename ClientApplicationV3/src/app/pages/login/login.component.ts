@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
@@ -11,6 +11,7 @@ import { finalize } from 'rxjs/operators';
 import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { CompanyBranding, CompanySettingsService } from '../../services/company-settings.service';
+import { AuthenticatorService } from '../../services/authenticator.service';
 
 
 @Component({
@@ -32,7 +33,7 @@ import { CompanyBranding, CompanySettingsService } from '../../services/company-
     <!-- Logo Card -->
     <div class="mb-10">
       <div class="inline-flex items-center gap-4 bg-white/10 border border-white/10 rounded-2xl px-6 py-4 backdrop-blur-sm">
-        <div class="w-14 h-14 rounded-xl from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg">
+        <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg">
           <img *ngIf="branding?.logoDataUrl; else defaultDesktopLogo" [src]="branding!.logoDataUrl" alt="Company logo" class="w-full h-full object-contain">
           <ng-template #defaultDesktopLogo><span class="text-white font-bold text-xl">LG</span></ng-template>
         </div>
@@ -200,11 +201,17 @@ import { CompanyBranding, CompanySettingsService } from '../../services/company-
   <div class="flex-1 flex flex-col items-center justify-center p-6 lg:p-16">
 
     <!-- Mobile Brand Header -->
-    <div class="lg:hidden text-center mb-8">
-      <div class="w-14 h-14 rounded-xl flex items-center justify-center mx-auto mb-3 shadow-lg overflow-hidden border border-slate-200">
-        <img [src]="branding?.logoDataUrl || 'logo.jpg'" alt="Company logo" class="w-full h-full object-contain">
+    <div class="lg:hidden mb-8 flex justify-center">
+      <div class="inline-flex max-w-full items-center gap-4">
+        <img *ngIf="branding?.logoDataUrl" [src]="branding!.logoDataUrl" alt="Company logo" class="h-14 w-14 shrink-0 object-contain">
+        <div class="min-w-0 text-left">
+          <h1 class="truncate text-xl font-bold tracking-tight text-slate-800">
+            <ng-container *ngIf="branding?.organizationName; else defaultMobileName">{{ branding!.organizationName }}</ng-container>
+            <ng-template #defaultMobileName><span class="text-cyan-600">LiveGen</span> <span class="text-amber-600"> Form Engine</span></ng-template>
+          </h1>
+          <p class="mt-1 text-xs text-slate-500">Enterprise Form Management Platform</p>
+        </div>
       </div>
-      <h1 class="text-2xl font-bold text-slate-800">{{ branding?.organizationName || 'LiveGen Form Engine' }}</h1>
     </div>
 
     <div class="w-full max-w-md">
@@ -227,8 +234,23 @@ import { CompanyBranding, CompanySettingsService } from '../../services/company-
         </div>
       </div>
 
+      <section *ngIf="authenticatorChallenge as challenge"
+        class="mb-7 rounded-2xl border border-cyan-200 bg-cyan-50 p-5 text-center">
+        <h3 class="text-lg font-semibold text-slate-900">Approve sign-in on your phone</h3>
+        <p class="mt-2 text-sm text-slate-600">
+          Open the LiveGen Authenticator notification and enter this matching code:
+        </p>
+        <p class="mt-4 font-mono text-4xl font-bold tracking-[0.3em] text-cyan-800">{{ challenge.confirmationCode }}</p>
+        <p class="mt-3 text-sm text-slate-600">Request expires in {{ authenticatorCountdownSeconds }} seconds.</p>
+        <p class="mt-1 text-xs text-slate-500">{{ authenticatorStatusMessage }}</p>
+        <button type="button" (click)="cancelAuthenticatorWait()"
+          class="mt-4 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700">
+          Cancel sign-in
+        </button>
+      </section>
+
       <!-- Login Mode Tabs -->
-      <div class="flex bg-slate-100 rounded-xl p-1 mb-7">
+      <div *ngIf="!authenticatorChallenge" class="flex bg-slate-100 rounded-xl p-1 mb-7">
         <button type="button" (click)="setLoginMode('password')"
           class="flex-1 py-2.5 text-sm rounded-lg transition-all duration-200 font-medium"
           [ngClass]="{ 'bg-white shadow-sm text-slate-800': !isOTPLogin, 'text-slate-500 hover:text-slate-700': isOTPLogin }">
@@ -241,7 +263,7 @@ import { CompanyBranding, CompanySettingsService } from '../../services/company-
         </button>
       </div>
 
-      <form [formGroup]="loginForm" autocomplete="off" class="space-y-5">
+      <form *ngIf="!authenticatorChallenge" [formGroup]="loginForm" autocomplete="off" class="space-y-5">
 
         <!-- Email Field -->
         <div>
@@ -399,7 +421,7 @@ import { CompanyBranding, CompanySettingsService } from '../../services/company-
   `,
   styles: []
 })
-export class LoginComponent implements OnInit {
+export class LoginComponent implements OnInit, OnDestroy {
   branding: CompanyBranding | null = null;
   get supportMail(): string { return this.branding?.supportMail?.trim() || ''; }
   readonly currentYear = new Date().getFullYear();
@@ -412,6 +434,12 @@ export class LoginComponent implements OnInit {
   totalRecords: string = '--';
   totalUsers: string = '--';
   private returnUrl: string = '/dashboard';
+  authenticatorChallenge: { challengeId: string; confirmationCode: string; expiresAt: string } | null = null;
+  authenticatorCountdownSeconds = 0;
+  authenticatorStatusMessage = 'Waiting for an approval…';
+  private authenticatorTimer: ReturnType<typeof setInterval> | null = null;
+  private authenticatorPollTimer: ReturnType<typeof setInterval> | null = null;
+  private authenticatorPollInProgress = false;
 
   constructor(
     private fb: FormBuilder,
@@ -423,7 +451,8 @@ export class LoginComponent implements OnInit {
     private toastrNotificationService: ToastrNotificationService,
     private profileState: UserProfileStateService,
     private cdr: ChangeDetectorRef,
-    private company: CompanySettingsService
+    private company: CompanySettingsService,
+    private authenticator: AuthenticatorService
   ) {
     this.loginForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
@@ -455,12 +484,17 @@ export class LoginComponent implements OnInit {
           this.loginForm.markAsUntouched();
           this.cdr.detectChanges();
         }
+
       } catch {
         // ignore malformed demo credentials
       } finally {
         sessionStorage.removeItem('demo_login_credentials');
       }
     }
+  }
+
+  ngOnDestroy(): void {
+    this.stopAuthenticatorTimers();
   }
 
   private loadPublicStats(): void {
@@ -539,35 +573,13 @@ export class LoginComponent implements OnInit {
       .subscribe({
         next: (res: any) => {
           try {
+            if (res?.apiData?.requiresAuthenticator === true) {
+              this.beginAuthenticatorWait(res.apiData);
+              return;
+            }
+
             if (res?.apiData?.refreshToken != null) {
-              this.stopEmailChecker = false;
-              localStorage.setItem('authGuard', res.apiData.refreshToken);
-              localStorage.setItem('userEmail', res.apiData.userEmail);
-              localStorage.setItem('loginTime', Date.now().toString());
-              // Store role info for RBAC
-              localStorage.setItem('userRoleId', res.apiData.roleId ?? '');
-              localStorage.setItem('userRoleName', res.apiData.roleName ?? '');
-              localStorage.setItem('userSchemaName', res.apiData.userSchemaName ?? '');
-              localStorage.setItem('tenantCode', res.apiData.tenantCode ?? '');
-              localStorage.setItem('loginTimeZone', Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
-              // Clear stale profile state from any previous session
-              this.profileState.setPhoto(null);
-              this.profileState.setName('');
-              // Fetch profile to populate photo/name in navbar immediately after login
-              const email = res.apiData.userEmail;
-              const profileUrl = `${this.envService.siteUrl}/api/UserRegistration/GetUserByEmail/${encodeURIComponent(email)}`;
-              this.http.get<any>(profileUrl, { headers: this.envService.getJwtToken() }).subscribe({
-                next: (profileRes) => {
-                  const user = profileRes?.apiData;
-                  if (user) {
-                    this.profileState.setPhoto(user.ProfilePhoto || null);
-                    this.profileState.setName(`${user.FirstName || ''} ${user.LastName || ''}`.trim());
-                  }
-                },
-                error: () => { /* non-critical, navbar will show email fallback */ }
-              });
-              this.router.navigateByUrl(this.returnUrl);
-              this.toastr.success('User logged in successfully', 'Success!');
+              this.completePortalLogin(res.apiData);
             } else {
               this.processProgressBar = false;
               const apiMessage = res?.apiData?.message ?? res?.apiData?.Message;
@@ -595,6 +607,151 @@ export class LoginComponent implements OnInit {
           }
         }
       });
+  }
+
+  private beginAuthenticatorWait(data: { challengeId?: string; confirmationCode?: string; expiresAt?: string }): void {
+    if (!data.challengeId || !data.confirmationCode || !data.expiresAt) {
+      this.toastr.error('The authenticator request was incomplete. Try signing in again.');
+      return;
+    }
+
+    this.authenticatorChallenge = {
+      challengeId: data.challengeId,
+      confirmationCode: data.confirmationCode,
+      expiresAt: data.expiresAt
+    };
+    this.authenticatorStatusMessage = 'Waiting for an approval…';
+    this.updateAuthenticatorCountdown();
+    this.authenticatorTimer = setInterval(() => this.updateAuthenticatorCountdown(), 1000);
+    this.authenticatorPollTimer = setInterval(() => this.pollAuthenticatorRequest(), 2000);
+  }
+
+  private updateAuthenticatorCountdown(): void {
+    if (!this.authenticatorChallenge) {
+      return;
+    }
+
+    this.authenticatorCountdownSeconds = Math.max(
+      0,
+      Math.ceil((Date.parse(this.authenticatorChallenge.expiresAt) - Date.now()) / 1000)
+    );
+    if (this.authenticatorCountdownSeconds === 0) {
+      this.stopAuthenticatorTimers();
+      const challengeId = this.authenticatorChallenge.challengeId;
+      this.authenticatorChallenge = null;
+      this.authenticatorStatusMessage = '';
+      this.authenticator.cancelLoginRequest(challengeId).subscribe({
+        error: error => console.error('Unable to expire authenticator request:', error)
+      });
+      this.toastr.error('The authenticator request expired. Sign in again.');
+    }
+    this.cdr.markForCheck();
+  }
+
+  private pollAuthenticatorRequest(): void {
+    const challenge = this.authenticatorChallenge;
+    if (!challenge || this.authenticatorPollInProgress) {
+      return;
+    }
+
+    this.authenticatorPollInProgress = true;
+    this.authenticator.getLoginRequestStatus(challenge.challengeId).subscribe({
+      next: response => {
+        this.authenticatorPollInProgress = false;
+        if (response.status === 'approved') {
+          this.stopAuthenticatorTimers();
+          this.authenticatorStatusMessage = 'Approval received. Completing sign-in…';
+          this.authenticator.completeLogin(challenge.challengeId).subscribe({
+            next: loginResponse => {
+              const loginData = loginResponse?.apiData;
+              if (loginData && typeof loginData['refreshToken'] === 'string') {
+                this.authenticatorChallenge = null;
+                this.completePortalLogin(loginData);
+              } else {
+                this.authenticatorChallenge = null;
+                this.toastr.error('The approved sign-in could not be completed. Please sign in again.');
+              }
+              this.cdr.markForCheck();
+            },
+            error: error => {
+              console.error('Unable to complete authenticator login:', error);
+              this.authenticatorChallenge = null;
+              this.toastr.error('The approved sign-in could not be completed. Please sign in again.');
+              this.cdr.markForCheck();
+            }
+          });
+        } else if (response.status !== 'pending') {
+          this.stopAuthenticatorTimers();
+          this.authenticatorChallenge = null;
+          this.toastr.error(response.status === 'denied'
+            ? 'The sign-in request was denied.'
+            : 'The authenticator request expired or was cancelled.');
+        }
+        this.cdr.markForCheck();
+      },
+      error: error => {
+        this.authenticatorPollInProgress = false;
+        console.error('Unable to check authenticator request status:', error);
+      }
+    });
+  }
+
+  cancelAuthenticatorWait(): void {
+    const challengeId = this.authenticatorChallenge?.challengeId;
+    this.stopAuthenticatorTimers();
+    this.authenticatorChallenge = null;
+    if (challengeId) {
+      this.authenticator.cancelLoginRequest(challengeId).subscribe({
+        error: error => console.error('Unable to cancel authenticator request:', error)
+      });
+    }
+    this.toastr.info('Sign-in cancelled.');
+  }
+
+  private stopAuthenticatorTimers(): void {
+    if (this.authenticatorTimer) {
+      clearInterval(this.authenticatorTimer);
+      this.authenticatorTimer = null;
+    }
+    if (this.authenticatorPollTimer) {
+      clearInterval(this.authenticatorPollTimer);
+      this.authenticatorPollTimer = null;
+    }
+  }
+
+  private completePortalLogin(data: Record<string, unknown>): void {
+    const refreshToken = data['refreshToken'];
+    const userEmail = data['userEmail'];
+    if (typeof refreshToken !== 'string' || typeof userEmail !== 'string') {
+      this.toastr.error('The sign-in response was incomplete. Please try again.');
+      return;
+    }
+
+    this.stopEmailChecker = false;
+    localStorage.setItem('authGuard', refreshToken);
+    localStorage.setItem('userEmail', userEmail);
+    localStorage.setItem('loginTime', Date.now().toString());
+    localStorage.setItem('userRoleId', String(data['roleId'] ?? ''));
+    localStorage.setItem('userRoleName', String(data['roleName'] ?? ''));
+    localStorage.setItem('userSchemaName', String(data['userSchemaName'] ?? ''));
+    localStorage.setItem('tenantCode', String(data['tenantCode'] ?? ''));
+    localStorage.setItem('loginTimeZone', Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+    this.profileState.setPhoto(null);
+    this.profileState.setName('');
+
+    const profileUrl = `${this.envService.siteUrl}/api/UserRegistration/GetUserByEmail/${encodeURIComponent(userEmail)}`;
+    this.http.get<any>(profileUrl, { headers: this.envService.getJwtToken() }).subscribe({
+      next: profileRes => {
+        const user = profileRes?.apiData;
+        if (user) {
+          this.profileState.setPhoto(user.ProfilePhoto || null);
+          this.profileState.setName(`${user.FirstName || ''} ${user.LastName || ''}`.trim());
+        }
+      },
+      error: () => { /* Navbar falls back to the email address. */ }
+    });
+    this.router.navigateByUrl(this.returnUrl);
+    this.toastr.success('User logged in successfully', 'Success!');
   }
 
   resendOption = false;

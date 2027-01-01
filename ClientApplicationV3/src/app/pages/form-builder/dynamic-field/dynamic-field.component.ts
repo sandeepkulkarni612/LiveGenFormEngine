@@ -1,5 +1,5 @@
 
-import { Component, Input, OnInit, OnChanges, OnDestroy, SimpleChanges, ChangeDetectorRef, inject } from '@angular/core';
+import { Component, Input, OnInit, OnChanges, OnDestroy, SimpleChanges, ChangeDetectorRef, inject, effect } from '@angular/core';
 import { FormGroup, ReactiveFormsModule, FormControl } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -12,6 +12,7 @@ import { EnvService } from '../../../services/EnvService';
 import { DatePipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { DragDropModule } from '@angular/cdk/drag-drop';
+import { LanguageService } from '../../../services/Language.service';
 
 @Component({
   selector: 'app-dynamic-field',
@@ -172,8 +173,28 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     private envService: EnvService,
     private toastrNotificationService: ToastrNotificationService,
     private datePipe: DatePipe,
-    private cdr: ChangeDetectorRef) {
+    private cdr: ChangeDetectorRef,
+    private readonly languageService: LanguageService) {
+    effect(() => {
+      this.languageService.currentLanguage();
+      this.languageService.dynamicTranslations();
+      this.cdr.markForCheck();
+    });
+  }
 
+  translatedText(field: any, property: 'label' | 'placeholder' | 'errorMessage'): string {
+    const translations = field?.[`${property}Translations`];
+    const stored = translations?.[this.languageService.currentLanguage()];
+    if (stored) return stored;
+    const original = field?.[property] || '';
+    if (!original || this.languageService.currentLanguage() === 'en') return original;
+    const translated = this.languageService.getDynamicTranslation(original);
+    if (!translated) this.languageService.ensureDynamicTranslation(original);
+    return translated || original;
+  }
+
+  translatedOptionText(option: any): string {
+    return option?.textTranslations?.[this.languageService.currentLanguage()] || option?.text || '';
   }
 
   ngOnInit() {
@@ -501,10 +522,10 @@ export class DynamicFieldComponent implements OnInit, OnChanges, OnDestroy {
     if (!control || !control.errors || !control.touched) return '';
 
     // Use the field's own error message if set
-    if (this.field.errorMessage) return this.field.errorMessage;
+    if (this.translatedText(this.field, 'errorMessage')) return this.translatedText(this.field, 'errorMessage');
 
     const errors = control.errors;
-    if (errors['required']) return this.field.label + ' is required';
+    if (errors['required']) return this.translatedText(this.field, 'label') + ' is required';
     if (errors['email']) return 'Invalid email format';
     if (errors['minlength']) return 'Minimum length not met';
     if (errors['maxlength']) return 'Maximum length exceeded';

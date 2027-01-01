@@ -230,6 +230,7 @@ You will receive an EXISTING form schema (JSON) and a user instruction describin
 Your task: Apply ONLY the requested changes. Follow these rules strictly:
 1. KEEP every field and section that is not mentioned in the instruction.
 2. ADD new fields to the most relevant existing section. If none fits, append a new section.
+2.1 For every field and optionItems item, preserve existing translations and add labelTranslations/placeholderTranslations/errorMessageTranslations/titleTranslations/textTranslations for en, hi, mr, fr, de, ar, and es when missing.
 3. REMOVE only explicitly named fields.
 4. RENAME or EDIT only the targeted field properties.
 5. Give every field a globally unique, case-insensitive name, including fields nested in sections and repeaters.
@@ -237,6 +238,7 @@ Your task: Apply ONLY the requested changes. Follow these rules strictly:
 7. Use only database-configured control types supported by the LiveGen renderer.
 8. Use only the exact root, field, optionItems, and nested structures demonstrated by LiveGen; do not invent properties at any level.
 9. Match optionItems object properties to those in the database sample forms.
+9.1 Use textTranslations objects for optionItems text values.
 10. Use fields arrays for nested sections/repeaters, matching the database sample structures. Do not invent conditional-field properties.
 11. Return the canonical Form Designer root shape: title, description, type, layout, and fields. Nested groups are field objects in fields arrays; do not return a root sections array or wrap the schema in another property.
 12. When the user explicitly names a control or interaction, use its exact database type for the matching field. Never replace GPS, signature, tags, or another specialized control with text/textarea merely because both can store a value.
@@ -306,10 +308,16 @@ CRITICAL RULES:
 - Use meaningful camelCase field names (e.g. customerName, invoiceDate).
 - If a section or repeater is requested, generate it as an actual nested field object using its exact database type and a non-empty fields array. For repeaters, put the repeated record's fields inside that array.
 - Use only the exact configured container types section and repeater (or the configured legacy repeatable-section alias). Never invent types such as nested_section or nested_repeater.
+- Generate labelTranslations, placeholderTranslations, errorMessageTranslations, and titleTranslations objects for en, hi, mr, fr, de, ar, and es.
+- For optionItems, add textTranslations with en, hi, mr, fr, de, ar, and es.
 - Follow the nested fields structure shown by the database sample forms, including when a section contains a repeater or a repeater contains a section.
 - Return the canonical Form Designer root shape: title, description, type, layout, and fields. Do not return a root sections array.
 - Do not wrap the form schema in a form, formSchema, or schema property; the root JSON object itself must contain fields.
 - Include regexPattern as an empty string when no database pattern applies.
+- Generate labelTranslations, placeholderTranslations, errorMessageTranslations, and titleTranslations objects for en, hi, mr, fr, de, ar, and es.
+- Use the exact language codes en, hi, mr, fr, de, ar, and es.
+- Keep the original English label as the label property and put English translations in labelTranslations.en.
+- For optionItems, add textTranslations with en, hi, mr, fr, de, ar, and es.
 - Return ONLY the JSON object, nothing else.
 ";
                 userMessage =
@@ -841,6 +849,87 @@ Keep responses under 3 sentences.
             return Ok(new { reply = content });
         }
 
+        [HttpPost("translate-texts")]
+        public async Task<IActionResult> TranslateTexts([FromBody] TranslateTextsRequest request)
+        {
+            var language = (request.TargetLanguage ?? "").Trim().ToLowerInvariant();
+            var supported = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                { "en", "hi", "mr", "fr", "de", "ar", "es" };
+            if (!supported.Contains(language))
+                return BadRequest(new { error = "Unsupported target language." });
+            var texts = (request.Texts ?? new List<string>())
+                .Where(text => !string.IsNullOrWhiteSpace(text))
+                .Distinct(StringComparer.Ordinal)
+                .Take(200)
+                .ToList();
+            if (texts.Count == 0)
+                return Ok(new { translations = new Dictionary<string, string>() });
+
+            var systemPrompt = $@"
+Translate each source text to language code '{language}'.
+Return ONLY valid JSON object where every source text is the key and its translation is the value.
+Preserve names, numbers, IDs, URLs, email addresses, placeholders, and punctuation.
+Do not add explanations or markdown.
+";
+            var userMessage = JsonSerializer.Serialize(texts);
+            var (content, error) = await CallLiveGenAI(systemPrompt, userMessage, true);
+            if (error != null)
+            {
+                // Ollama/OpenAI-compatible servers may reject response_format even when chat works.
+                (content, error) = await CallLiveGenAI(systemPrompt, userMessage, true,
+                    sendJsonResponseFormat: false);
+            }
+            if (error != null)
+                return StatusCode(502, new { error });
+            try
+            {
+                var json = StripJsonCodeFence(content ?? "{}").Trim();
+                var start = json.IndexOf('{');
+                var end = json.LastIndexOf('}');
+                if (start < 0 || end <= start)
+                    throw new JsonException("Translation response did not contain a JSON object.");
+                using var doc = JsonDocument.Parse(json[start..(end + 1)]);
+                var translations = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var property in doc.RootElement.EnumerateObject())
+                {
+                    if (property.Value.ValueKind == JsonValueKind.String)
+                        translations[property.Name] = property.Value.GetString() ?? property.Name;
+                }
+                foreach (var text in texts)
+                    if (!translations.ContainsKey(text)) translations[text] = text;
+                return Ok(new { translations });
+            }
+            catch (JsonException)
+            {
+                var (retryContent, retryError) = await CallLiveGenAI(systemPrompt, userMessage, true,
+                    sendJsonResponseFormat: false);
+                if (retryError != null)
+                    return StatusCode(502, new { error = retryError });
+                try
+                {
+                    var retryJson = StripJsonCodeFence(retryContent ?? "{}").Trim();
+                    var retryStart = retryJson.IndexOf('{');
+                    var retryEnd = retryJson.LastIndexOf('}');
+                    if (retryStart < 0 || retryEnd <= retryStart)
+                        throw new JsonException("Translation retry did not contain a JSON object.");
+                    using var retryDoc = JsonDocument.Parse(retryJson[retryStart..(retryEnd + 1)]);
+                    var retryTranslations = new Dictionary<string, string>(StringComparer.Ordinal);
+                    foreach (var property in retryDoc.RootElement.EnumerateObject())
+                    {
+                        if (property.Value.ValueKind == JsonValueKind.String)
+                            retryTranslations[property.Name] = property.Value.GetString() ?? property.Name;
+                    }
+                    foreach (var text in texts)
+                        if (!retryTranslations.ContainsKey(text)) retryTranslations[text] = text;
+                    return Ok(new { translations = retryTranslations });
+                }
+                catch (JsonException)
+                {
+                    return StatusCode(502, new { error = "AI returned invalid translation JSON." });
+                }
+            }
+        }
+
         //    POST /api/AI/generate-document                                      
         [HttpPost("generate-document")]
         public async Task<IActionResult> GenerateDocument([FromBody] GenerateDocumentRequest request)
@@ -1054,9 +1143,17 @@ Current document content:
                 return (null, "LiveGenAI is not configured in the database.");
             }
 
-            var model = settings.Model;
             var baseUrl = settings.BaseUrl.TrimEnd('/');
+            if (baseUrl.EndsWith("/v1/models", StringComparison.OrdinalIgnoreCase))
+            {
+                baseUrl = baseUrl[..^"/models".Length];
+            }
+            else if (baseUrl.EndsWith("/models", StringComparison.OrdinalIgnoreCase))
+            {
+                baseUrl = baseUrl[..^"/models".Length] + "/v1";
+            }
             var apiKey = settings.ApiKey;
+            var modelName = settings.Model;
             if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var endpoint)
                 || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
             {
@@ -1067,9 +1164,45 @@ Current document content:
             var allMessages = new List<object> { new { role = "system", content = systemPrompt } };
             allMessages.AddRange(messages);
 
+            try
+            {
+                var modelsRequest = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/models");
+                if (!string.IsNullOrWhiteSpace(apiKey))
+                    modelsRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+                var client = _httpClientFactory.CreateClient("LiveGenAI");
+                using var modelsResponse = await client.SendAsync(modelsRequest, cancellationToken);
+                if (modelsResponse.IsSuccessStatusCode)
+                {
+                    using var modelsDoc = JsonDocument.Parse(
+                        await modelsResponse.Content.ReadAsStringAsync(cancellationToken));
+                    if (modelsDoc.RootElement.TryGetProperty("data", out var modelData) &&
+                        modelData.ValueKind == JsonValueKind.Array)
+                    {
+                        var availableModels = modelData.EnumerateArray()
+                            .Where(item => item.ValueKind == JsonValueKind.Object &&
+                                           item.TryGetProperty("id", out var id) &&
+                                           id.ValueKind == JsonValueKind.String)
+                            .Select(item => item.GetProperty("id").GetString())
+                            .Where(id => !string.IsNullOrWhiteSpace(id))
+                            .ToList();
+                        if (!availableModels.Contains(modelName, StringComparer.OrdinalIgnoreCase))
+                        {
+                            modelName = availableModels.FirstOrDefault() ?? modelName;
+                            _logger.LogWarning(
+                                "Configured LiveGenAI model {ConfiguredModel} is unavailable; using {FallbackModel}.",
+                                settings.Model, modelName);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Unable to read LiveGenAI models; using configured model {Model}.", modelName);
+            }
+
             var payload = new Dictionary<string, object>
             {
-                ["model"] = model,
+                ["model"] = modelName,
                 ["messages"] = allMessages,
                 ["temperature"] = settings.Temperature,
                 ["max_tokens"] = settings.MaxTokens
@@ -1149,7 +1282,7 @@ Current document content:
                     var snippet = responseBody.Length > 400 ? responseBody[..400] : responseBody;
                     _logger.LogWarning(
                         "LiveGenAI returned a chat completion without usable content. Model={Model}, FinishReason={FinishReason}, MaxTokens={MaxTokens}, ContentLength={ContentLength}, ReasoningLength={ReasoningLength}, JsonResponseFormat={JsonResponseFormat}, ResponseSnippet={ResponseSnippet}",
-                        model,
+                        modelName,
                         finishReason,
                         settings.MaxTokens,
                         rawContentLen,
@@ -1335,6 +1468,12 @@ Current document content:
     {
         public string UserMessage { get; set; } = "";
         public List<ChatMessage>? History { get; set; }
+    }
+
+    public class TranslateTextsRequest
+    {
+        public List<string>? Texts { get; set; }
+        public string TargetLanguage { get; set; } = "";
     }
 
     public class ChatMessage

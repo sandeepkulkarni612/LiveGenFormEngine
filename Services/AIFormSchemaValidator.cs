@@ -27,7 +27,8 @@ public static class AIFormSchemaValidator
     {
         "id", "type", "name", "label", "title", "placeholder", "value",
         "isRequired", "isEnable", "isVisible", "fieldLock", "readonly",
-        "regexPattern", "controlCss", "errorMessage", "dataType", "validations"
+        "regexPattern", "controlCss", "errorMessage", "dataType", "validations",
+        "labelTranslations", "placeholderTranslations", "errorMessageTranslations", "titleTranslations"
     };
 
     private static readonly HashSet<string> ContainerTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -146,7 +147,7 @@ public static class AIFormSchemaValidator
 
     private static readonly HashSet<string> OptionItemProperties = new(StringComparer.OrdinalIgnoreCase)
     {
-        "text", "value", "icon"
+        "text", "value", "icon", "textTranslations"
     };
 
     private static readonly HashSet<string> ValidationProperties = new(StringComparer.OrdinalIgnoreCase)
@@ -879,6 +880,10 @@ public static class AIFormSchemaValidator
 
         RequireString(field, "label", path, errors);
         ValidateBooleanProperties(field, path, errors);
+        ValidateTranslationObject(field, "labelTranslations", path, errors);
+        ValidateTranslationObject(field, "placeholderTranslations", path, errors);
+        ValidateTranslationObject(field, "errorMessageTranslations", path, errors);
+        ValidateTranslationObject(field, "titleTranslations", path, errors);
         ValidatePropertyValue(field, "regexPattern", JsonValueKind.String, path, errors);
         ValidatePropertyValue(field, "controlCss", JsonValueKind.String, path, errors);
         ValidatePropertyValue(field, "errorMessage", JsonValueKind.String, path, errors);
@@ -1088,6 +1093,7 @@ public static class AIFormSchemaValidator
                 }
             }
             ValidatePropertyValue(item, "icon", JsonValueKind.String, itemPath, errors);
+            ValidateTranslationObject(item, "textTranslations", itemPath, errors);
         }
     }
 
@@ -1230,6 +1236,26 @@ public static class AIFormSchemaValidator
     {
         if (TryGetProperty(element, propertyName, out var value) && value.ValueKind != expectedKind)
             AddError(errors, $"{path}.{propertyName} must be a {expectedKind.ToString().ToLowerInvariant()}.");
+    }
+
+    private static void ValidateTranslationObject(
+        JsonElement element,
+        string propertyName,
+        string path,
+        List<string> errors)
+    {
+        if (!TryGetProperty(element, propertyName, out var translations))
+            return;
+        if (translations.ValueKind != JsonValueKind.Object)
+        {
+            AddError(errors, $"{path}.{propertyName} must be an object.");
+            return;
+        }
+        foreach (var property in translations.EnumerateObject())
+        {
+            if (property.Value.ValueKind != JsonValueKind.String)
+                AddError(errors, $"{path}.{propertyName}.{property.Name} must be a string.");
+        }
     }
 
     private static void RequireString(

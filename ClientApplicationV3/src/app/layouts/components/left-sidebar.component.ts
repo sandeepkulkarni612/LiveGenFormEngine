@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, ChangeDetectorRef, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, ActivatedRoute, NavigationEnd } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -22,6 +22,7 @@ import { FormCSSService } from '../../services/FormCSS.service';
 import { CommonDataUpdateService } from '../../services/CommonDataUpdate.service';
 import { RoleService } from '../../services/Role.service';
 import { normalizeRoleFormCode } from '../../pages/settings/role-management/role-management.models';
+import { LanguageService } from '../../services/Language.service';
 
 
 
@@ -69,7 +70,7 @@ interface MenuGroup {
       <div class="flex items-center border-b border-gray-700 px-4 py-3 shrink-0">
         <h2 class="text-base font-bold flex items-center gap-2 whitespace-nowrap overflow-hidden">
           <mat-icon class="text-indigo-400" style="font-size:20px;width:20px;height:20px;">description</mat-icon>
-          <span *ngIf="!isCollapsed">Your Forms</span>
+          <span *ngIf="!isCollapsed">{{ languageService.translate('menu.yourForms') }}</span>
         </h2>
       </div>
 
@@ -77,7 +78,7 @@ interface MenuGroup {
       <div *ngIf="!isCollapsed" class="px-3 py-3">
         <input
           type="text"
-          placeholder="Search forms..."
+          [placeholder]="languageService.translate('menu.searchForms')"
           [(ngModel)]="searchQuery"
           (ngModelChange)="filterForms()"
           class="w-full px-3 py-2 bg-gray-800 text-white rounded border border-gray-700 focus:border-blue-500 focus:outline-none text-sm"
@@ -98,7 +99,7 @@ interface MenuGroup {
       <!-- Forms List (Grouped) -->
       <nav class="flex-1 overflow-hidden flex flex-col" [ngClass]="isCollapsed ? 'px-1 py-2' : 'px-3 py-4'">
         <div *ngIf="!isLoading && filteredForms.length === 0 && !isCollapsed" class="px-3 py-4 text-gray-400 text-sm">
-          No forms found
+          {{ languageService.translate('menu.noFormsFound') }}
         </div>
 
         <div class="overflow-y-auto flex-1 forms-scroll" [ngClass]="isCollapsed ? '' : 'pr-2'">
@@ -113,7 +114,7 @@ interface MenuGroup {
                 [class.bg-blue-600]="selectedFormId === form.recordId"
                 [class.opacity-50]="form.isActive === false"
                 [attr.aria-disabled]="form.isActive === false"
-                [title]="form.isActive === false ? form.name + ' (inactive)' : form.name"
+                [title]="form.isActive === false ? menuName(form) + ' (inactive)' : menuName(form)"
                 class="w-full flex justify-center items-center py-2 rounded hover:bg-gray-700 transition cursor-pointer disabled:cursor-not-allowed disabled:hover:bg-transparent">
                 <mat-icon [ngClass]="getFormIconColor(form)">{{ resolveMaterialIcon(form.icon, form) }}</mat-icon>
               </button>
@@ -131,7 +132,7 @@ interface MenuGroup {
                 class="w-full flex items-center justify-between px-2 py-1.5 rounded hover:bg-gray-800 transition cursor-pointer group-header">
                 <div class="flex items-center gap-2">
                   <mat-icon style="font-size:15px;width:15px;height:15px;line-height:15px;" class="text-gray-500">{{ group.icon }}</mat-icon>
-                  <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider text-start">{{ group.name }}</span>
+                  <span class="text-xs font-semibold text-gray-400 uppercase tracking-wider text-start">{{ menuName({ name: group.name }) }}</span>
                   <span class="bg-gray-700 text-gray-400 text-xs rounded-full px-1.5 leading-5">{{ group.items.length }}</span>
                 </div>
                 <mat-icon
@@ -152,11 +153,11 @@ interface MenuGroup {
                   [class.bg-blue-600]="selectedFormId === form.recordId"
                   [class.opacity-50]="form.isActive === false"
                   [attr.aria-disabled]="form.isActive === false"
-                  [title]="form.isActive === false ? form.name + ' (inactive)' : form.name"
+                  [title]="form.isActive === false ? menuName(form) + ' (inactive)' : menuName(form)"
                   class="w-full text-left pl-6 pr-3 py-2 rounded hover:bg-gray-800 transition flex items-center gap-3 text-sm cursor-pointer disabled:cursor-not-allowed disabled:hover:bg-transparent">
                   <mat-icon class="pointer-events-none shrink-0" [ngClass]="form.isActive === false ? 'text-gray-500' : getFormIconColor(form)">{{ resolveMaterialIcon(form.icon, form) }}</mat-icon>
                   <div class="flex-1 pointer-events-none overflow-hidden">
-                    <div class="font-medium truncate">{{ form.name }}</div>
+                    <div class="font-medium truncate">{{ menuName(form) }}</div>
                     <!-- <div class="text-xs text-gray-400 truncate">{{ form.code }}</div> -->
                   </div>
                   <mat-icon *ngIf="selectedFormId === form.recordId" class="text-blue-400 pointer-events-none shrink-0" style="font-size:18px;width:18px;height:18px;line-height:18px;">check</mat-icon>
@@ -583,8 +584,20 @@ private defaultForms: FormItem[] = [
     private roleService: RoleService,
     private commonDataUpdateService: CommonDataUpdateService,
     private cdr: ChangeDetectorRef,
-    private sidebarState: SidebarStateService
+    private sidebarState: SidebarStateService,
+    readonly languageService: LanguageService
   ) {}
+
+  private readonly languageEffect = effect(() => {
+    this.languageService.currentLanguage();
+    this.languageService.dynamicTranslations();
+    this.cdr.markForCheck();
+  });
+
+  menuName(form: any): string {
+    const original = String(form?.name ?? '').trim();
+    return this.languageService.translateDynamicText(original);
+  }
 
   ngOnInit() {
     // Track collapse state
@@ -775,6 +788,12 @@ private defaultForms: FormItem[] = [
 
       // Apply role-based access so users only see permitted static pages and dynamic forms.
       this.forms = await this.applyRoleAccessFilter(mergedForms);
+
+      // Queue every API form name for automatic translation when the active
+      // language is not English. Static menu names use menuNames JSON first.
+      this.forms
+        .filter(form => !defaultCodes.has(form.code.toLowerCase()))
+        .forEach(form => this.languageService.ensureDynamicTranslation(form.name));
 
       this.filterForms();
       this.updateSelectedFormFromUrl(this.router.url);

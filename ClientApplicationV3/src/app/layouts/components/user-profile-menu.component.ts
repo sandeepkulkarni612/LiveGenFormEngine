@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { Subscription } from 'rxjs';
 import { UserProfileStateService } from '../../services/UserProfileState.service';
+import { LanguageService } from '../../services/Language.service';
 
 @Component({
   selector: 'app-user-profile-menu',
@@ -14,7 +15,7 @@ import { UserProfileStateService } from '../../services/UserProfileState.service
       <button 
         (click)="toggleMenu()"
         class="flex items-center gap-2 text-gray-600 hover:text-gray-800 transition" 
-        title="Profile">
+        [title]="languageService.translate('menu.profile')">
         <!-- Profile photo if available -->
         <img
           *ngIf="userPhotoUrl"
@@ -40,25 +41,25 @@ import { UserProfileStateService } from '../../services/UserProfileState.service
           href="#" 
           class="block px-4 py-2 text-gray-700 hover:bg-gray-100 text-sm" 
           (click)="navigateTo('/profile'); $event.preventDefault()">
-          My Profile
+          {{ languageService.translate('profile.myProfile') }}
         </a>
         <a 
           href="#" 
           class="block px-4 py-2 text-gray-700 hover:bg-gray-100 text-sm" 
           (click)="navigateTo('/account-settings'); $event.preventDefault()">
-          Account Settings
+          {{ languageService.translate('profile.accountSettings') }}
         </a>
         <a
           href="#"
           class="block px-4 py-2 text-gray-700 hover:bg-gray-100 text-sm"
           (click)="navigateTo('/company-settings'); $event.preventDefault()">
-          Company Details
+          {{ languageService.translate('profile.companyDetails') }}
         </a>
         <hr class="my-2">
         <button 
           (click)="onLogout()" 
           class="w-full text-left px-4 py-2 text-red-600 hover:bg-red-50 text-sm">
-          Logout
+          {{ languageService.translate('profile.logout') }}
         </button>
       </div>
     </div>
@@ -77,6 +78,7 @@ export class UserProfileMenuComponent implements OnInit, OnDestroy {
     private router: Router,
     private elementRef: ElementRef,
     private profileState: UserProfileStateService,
+    readonly languageService: LanguageService,
     private cdr: ChangeDetectorRef
   ) {}
 

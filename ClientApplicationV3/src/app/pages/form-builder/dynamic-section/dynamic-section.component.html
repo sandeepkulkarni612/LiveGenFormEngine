@@ -4,7 +4,7 @@
       <h3 class="text-base font-semibold flex items-center gap-2" [ngClass]="depthHeadingClass">
         <span class="inline-block w-2 h-2 rounded-full shrink-0"
           [ngClass]="depthHeadingClass.replace('text-','bg-')"></span>
-        {{ section.title || section.label || section.name || 'Repeater' }}
+        {{ translatedText(section, 'title') || translatedText(section, 'label') || section.name || 'Repeater' }}
       </h3>
 
       <button type="button" class="px-2.5 py-1.5 rounded-md border text-sm font-semibold bg-white hover:bg-gray-50"
@@ -41,11 +41,11 @@
 <ng-template #standardSection>
   <div class="section-box p-4 border-2 rounded-lg mb-4" [ngClass]="depthClasses" [formGroup]="formGroupContext">
 
-    @if(section.title || section.label){
+    @if(translatedText(section, 'title') || translatedText(section, 'label')){
     <h3 class="text-base font-semibold mb-4 flex items-center gap-2" [ngClass]="depthHeadingClass">
       <span class="inline-block w-2 h-2 rounded-full shrink-0"
         [ngClass]="depthHeadingClass.replace('text-','bg-')"></span>
-      {{ section.title || section.label }}
+      {{ translatedText(section, 'title') || translatedText(section, 'label') }}
     </h3>
     }
 

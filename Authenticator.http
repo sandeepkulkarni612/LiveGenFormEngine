@@ -1,0 +1,82 @@
+@baseUrl = https://localhost:7257
+@challengeId = <challenge-id-from-login>
+@approvalToken = <token-from-push-link-fragment>
+@bearerToken = <existing-user-jwt>
+
+### Get the VAPID public key
+GET {{baseUrl}}/api/Authenticator/vapid-public-key
+Authorization: Bearer {{bearerToken}}
+
+### Set this client's VAPID settings (Admin only; send over HTTPS)
+PUT {{baseUrl}}/api/Authenticator/settings
+Authorization: Bearer {{bearerToken}}
+Content-Type: application/json
+
+{
+  "vapidPublicKey": "<client-vapid-public-key>",
+  "vapidPrivateKey": "<client-vapid-private-key>",
+  "vapidSubject": "mailto:security@example.com"
+}
+
+### Register a push subscription (normally sent by the PWA)
+POST {{baseUrl}}/api/Authenticator/devices
+Authorization: Bearer {{bearerToken}}
+Content-Type: application/json
+
+{
+  "deviceName": "My phone",
+  "subscription": {
+    "endpoint": "https://fcm.googleapis.com/fcm/send/<subscription>",
+    "p256dh": "<subscription-p256dh>",
+    "auth": "<subscription-auth>"
+  }
+}
+
+### List registered devices
+GET {{baseUrl}}/api/Authenticator/devices
+Authorization: Bearer {{bearerToken}}
+
+### Get pending login status (portal polling)
+GET {{baseUrl}}/api/Authenticator/login-requests/{{challengeId}}/status
+
+### Load request details on the device
+POST {{baseUrl}}/api/Authenticator/login-requests/details
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}",
+  "approvalToken": "{{approvalToken}}"
+}
+
+### Approve with the code shown in the portal
+POST {{baseUrl}}/api/Authenticator/login-requests/decision
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}",
+  "approvalToken": "{{approvalToken}}",
+  "approve": true,
+  "confirmationCode": "<six-digit-code>"
+}
+
+### Deny the request
+POST {{baseUrl}}/api/Authenticator/login-requests/decision
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}",
+  "approvalToken": "{{approvalToken}}",
+  "approve": false
+}
+
+### Complete the approved portal login
+POST {{baseUrl}}/api/Authenticator/login-requests/complete
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}"
+}
+
+### Revoke a registered device
+DELETE {{baseUrl}}/api/Authenticator/devices/<device-id>
+Authorization: Bearer {{bearerToken}}

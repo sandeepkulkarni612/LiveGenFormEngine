@@ -1,5 +1,6 @@
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, NgZone, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, AsyncPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { interval, Observable, Subscription, Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -12,6 +13,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { FormCSSService } from '../../services/FormCSS.service';
 import { SessionStateService } from '../../services/SessionState.service';
 import { ThemeService } from '../../services/Theme.service';
+import { LanguageService } from '../../services/Language.service';
+import { TranslatePipe } from '../../services/Translate.pipe';
 
 @Component({
   selector: 'app-top-navbar',
@@ -19,10 +22,12 @@ import { ThemeService } from '../../services/Theme.service';
   imports: [
     CommonModule,
     AsyncPipe,
+    FormsModule,
     MatIconModule,
     UserProfileMenuComponent,
     SettingsMenuComponent,
-    NotificationsMenuComponent
+    NotificationsMenuComponent,
+    TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -48,11 +53,18 @@ import { ThemeService } from '../../services/Theme.service';
 
         <!-- Right: Actions -->
         <div class="flex items-center gap-6">
+          <select *ngIf="false" [ngModel]="languageService.currentLanguage()" (ngModelChange)="languageService.setLanguage($event)"
+            class="rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-700"
+            aria-label="Site language">
+            <option *ngFor="let language of languageService.languages" [value]="language.code">
+              {{ language.nativeName }}
+            </option>
+          </select>
           <button type="button" (click)="applyLeave()"
             class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
             title="Apply for leave">
             <mat-icon aria-hidden="true" class="!h-5 !w-5 !text-[20px]">event_available</mat-icon>
-            Apply Leave
+            {{ 'session.applyLeave' | translate }}
           </button>
 
           <!-- Session Countdown -->
@@ -65,7 +77,7 @@ import { ThemeService } from '../../services/Theme.service';
             (click)="extendSession()"
             class="px-3 py-1.5 rounded-lg border border-blue-300 bg-blue-50 text-blue-700 text-sm font-semibold hover:bg-blue-100 transition"
             title="Extend Session">
-            Extend Session
+            {{ 'session.extendSession' | translate }}
           </button>
 
           <!-- Light / dark mode -->
@@ -166,7 +178,8 @@ export class TopNavbarComponent implements OnInit, OnDestroy {
     private sidebarState: SidebarStateService,
     private formCSSService: FormCSSService,
     private sessionState: SessionStateService,
-    private themeService: ThemeService
+    private themeService: ThemeService,
+    readonly languageService: LanguageService
   ) {
     this.formTitle$ = this.pageTitleService.title;
   }

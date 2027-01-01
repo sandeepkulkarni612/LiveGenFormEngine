@@ -12,7 +12,7 @@ fields are `BaseUrl`, `Model`, numeric `Temperature`, and integer `MaxTokens`;
 `LiveGenAI` HTTP client has a 60-minute timeout.
 
 The existing [`LiveGenAI/README.md`](../LiveGenAI/README.md) documents a
-local Ollama-compatible default (`http://127.0.0.1:11434/v1`) and
+local Ollama-compatible default (`http://127.0.0.1:11434/v1/models`) and
 `qwen3-coder:30b`. Treat those as documented defaults/examples, not as proof
 that every database or production instance uses that model. The checked-in SQL
 client-record template also includes the JSON setting field, but uses

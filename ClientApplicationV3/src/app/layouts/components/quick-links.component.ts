@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
+import { LanguageService } from '../../services/Language.service';
 
 interface QuickActionItem {
   label: string;
@@ -34,7 +35,7 @@ interface QuickActionGroup {
 
                 <div class="flex items-center gap-2">
                     <mat-icon>{{ group.icon }}</mat-icon>
-                    <span>{{ group.name }}</span>
+                    <span>{{ languageService.translateDynamicText(group.name) }}</span>
 
                     <span
                         class="rounded-full bg-slate-700 px-2 text-xs">
@@ -58,9 +59,9 @@ interface QuickActionGroup {
                     <mat-icon style="font-size:18px;width:18px;height:18px;line-height:18px;">{{ item.icon }}</mat-icon>
                     </span>
                     <div>
-                        <div class="font-semibold">{{ item.label }}</div>
+                        <div class="font-semibold">{{ languageService.translateDynamicText(item.label) }}</div>
                         <div class="text-xs text-slate-400">
-                            {{ item.description }}
+                            {{ languageService.translateDynamicText(item.description) }}
                         </div>
                     </div>
                 </a>
@@ -72,6 +73,8 @@ interface QuickActionGroup {
   styles: []
 })
 export class QuickLinksComponent {
+  constructor(readonly languageService: LanguageService) {}
+
   actionGroups: QuickActionGroup[] = [
     {
       name: 'Core',

@@ -53,11 +53,11 @@ BEGIN
                 jsonb_set(
                     current_settings,
                     '{BaseUrl}',
-                    to_jsonb('http://127.0.0.1:11434/v1'::text),
+                    to_jsonb('http://127.0.0.1:11434/v1/models'::text),
                     true
                 ),
                 '{Model}',
-                to_jsonb('qwen3:8b'::text),
+                to_jsonb('qwen2.5-coder:7b'::text),
                 true
             ),
         updated_date = CURRENT_TIMESTAMP
