@@ -30,7 +30,7 @@ test('all active QA forms open and render without submitting records', async ({ 
   await page.goto('/login');
   await page.locator('input[formControlName="email"]').fill(email!);
   await page.locator('input[formControlName="password"]').fill(password!);
-  await page.getByRole('button', { name: 'Sign In' }).click();
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard(?:\/|$)/, { timeout: 30_000 });
 
   const token = await page.evaluate(() => localStorage.getItem('authGuard'));
