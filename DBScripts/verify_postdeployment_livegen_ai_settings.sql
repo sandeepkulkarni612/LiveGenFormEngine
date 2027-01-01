@@ -25,8 +25,8 @@ BEGIN
     FROM livegen.client
     WHERE client_id = 1001
       AND is_delete = FALSE
-      AND livegen_ai_settings->>'BaseUrl' = 'http://127.0.0.1:11434/v1'
-      AND livegen_ai_settings->>'Model' = 'qwen3:8b'
+      AND livegen_ai_settings->>'BaseUrl' = 'http://192.168.0.99:11434/v1/models'
+      AND livegen_ai_settings->>'Model' = 'qwen2.5-coder:7b'
       AND (is_demo_environment OR client_code = expected_client_code);
 
     IF active_rows <> 1 THEN

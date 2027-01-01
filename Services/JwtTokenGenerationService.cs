@@ -29,7 +29,13 @@ namespace LiveGenFormEngineServer.Services
             _configuration = configuration;
         }
 
-        public string GenerateToken(string email, string userId, string? userSchemaName = null, string? tenantCode = null, string? roleName = null)
+        public string GenerateToken(
+            string email,
+            string userId,
+            string? userSchemaName = null,
+            string? tenantCode = null,
+            string? roleName = null,
+            int? clientId = null)
         {
             try
             {
@@ -69,6 +75,9 @@ namespace LiveGenFormEngineServer.Services
 
                 if (!string.IsNullOrWhiteSpace(roleName))
                     claims.Add(new Claim("RoleName", roleName));
+
+                if (clientId.HasValue)
+                    claims.Add(new Claim("ClientId", clientId.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
 
                 //JwtSecurityTokenHandler.DefaultInboundClaimTypeMap.Clear();
@@ -156,6 +165,7 @@ namespace LiveGenFormEngineServer.Services
                 var claims = new[]
                 {
                     new Claim(ClaimTypes.Name, userName),
+                    new Claim("UserEmail", userName ?? string.Empty),
                     new Claim("LicenseCode", licenseCode),
                     new Claim("RegisterDate", registerDate.ToString("yyyy-MM-dd")),
                     new Claim("ExpiryDate", expiryDate.ToString("yyyy-MM-dd"))

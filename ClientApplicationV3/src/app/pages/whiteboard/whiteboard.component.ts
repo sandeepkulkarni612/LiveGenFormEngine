@@ -323,6 +323,24 @@ type AttachmentPreviewType = 'image' | 'pdf' | 'other';
         </div>
       </div>
 
+      <div *ngIf="showSaveChoicePopup" class="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
+        (click)="resolveSaveChoice('cancel')">
+        <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" (click)="$event.stopPropagation()">
+          <h4 class="mb-2 text-base font-semibold tracking-tight text-slate-900">Unsaved whiteboard changes</h4>
+          <p class="mb-5 text-sm leading-6 text-slate-600">
+            Save this whiteboard before creating a new one?
+          </p>
+          <div class="flex justify-end gap-2">
+            <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              (click)="resolveSaveChoice('cancel')">Cancel</button>
+            <button type="button" class="rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50"
+              (click)="resolveSaveChoice('discard')">Discard</button>
+            <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+              (click)="resolveSaveChoice('save')">Save</button>
+            </div>
+          </div>
+        </div>
+
       <div *ngIf="showDeleteBoardConfirmPopup" class="fixed inset-0 z-70 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
         <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" (click)="$event.stopPropagation()">
           <h4 class="mb-2 text-base font-semibold tracking-tight text-slate-900">Delete saved board?</h4>
@@ -475,6 +493,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
   canvasPanelWidth = 980;
   isDesktopLayout = false;
   showInputPopup = false;
+  showSaveChoicePopup = false;
   showSavedBoardsPopup = false;
   inputPopupTitle = '';
   inputPopupPlaceholder = '';
@@ -483,6 +502,8 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
   pendingDeleteBoardId = '';
   pendingDeleteBoardTitle = '';
   isDeletingBoard = false;
+  private savedBoardSnapshot = '';
+  private isNewBoardPromptOpen = false;
 
   private previewPopupDragging = false;
   private previewPopupResizing = false;
@@ -495,6 +516,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
   private canvasResizeInitial = { width: 980, height: 620 };
   private activePointerId: number | null = null;
   private inputPopupResolver: ((value: string | null) => void) | null = null;
+  private saveChoiceResolver: ((choice: 'save' | 'discard' | 'cancel') => void) | null = null;
 
   private resizeObserver: ResizeObserver | null = null;
 
@@ -517,7 +539,8 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
   async ngAfterViewInit(): Promise<void> {
     this.setupCanvas();
     await this.refreshBoards();
-    this.createNewBoard();
+    await this.createNewBoard(true);
+    this.savedBoardSnapshot = this.getBoardSnapshot();
   }
 
   ngOnDestroy(): void {
@@ -625,7 +648,19 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  createNewBoard(): void {
+  async createNewBoard(skipPrompt = false): Promise<void> {
+    if (this.isNewBoardPromptOpen) return;
+    const hasUnsavedChanges = this.getBoardSnapshot() !== this.savedBoardSnapshot;
+    if (hasUnsavedChanges && !skipPrompt) {
+      this.isNewBoardPromptOpen = true;
+      const choice = await this.openSaveChoicePopup();
+      this.isNewBoardPromptOpen = false;
+      if (choice === 'cancel') return;
+      if (choice === 'save') {
+        await this.saveBoard();
+        if (this.getBoardSnapshot() !== this.savedBoardSnapshot) return;
+      }
+    }
     this.selectedBoardId = '';
     this.boardTitle = 'Untitled Whiteboard';
     this.backgroundColor = '#ffffff';
@@ -638,6 +673,32 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.draggingImageId = null;
     this.redraw();
     this.connectCollaboration();
+    this.savedBoardSnapshot = this.getBoardSnapshot();
+  }
+
+  private getBoardSnapshot(): string {
+    return JSON.stringify({
+      selectedBoardId: this.selectedBoardId,
+      boardTitle: this.boardTitle,
+      backgroundColor: this.backgroundColor,
+      state: this.getCurrentState()
+    });
+  }
+
+  private async openSaveChoicePopup(): Promise<'save' | 'discard' | 'cancel'> {
+    this.showSaveChoicePopup = true;
+    this.cdr.detectChanges();
+    return new Promise<'save' | 'discard' | 'cancel'>((resolve) => {
+      this.saveChoiceResolver = resolve;
+    });
+  }
+
+  resolveSaveChoice(choice: 'save' | 'discard' | 'cancel'): void {
+    const resolve = this.saveChoiceResolver;
+    this.saveChoiceResolver = null;
+    this.showSaveChoicePopup = false;
+    this.cdr.detectChanges();
+    resolve?.(choice);
   }
 
   private getCanvasPoint(event: MouseEvent): Point {
@@ -1013,6 +1074,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
       await this.loadComments();
       await this.loadAttachments();
       this.connectCollaboration();
+      this.savedBoardSnapshot = this.getBoardSnapshot();
       this.toastr.showSuccess('Whiteboard saved', 'Whiteboard');
     } catch {
       this.toastr.showError('Unable to save whiteboard', 'Whiteboard');
@@ -1050,6 +1112,7 @@ export class WhiteboardComponent implements OnInit, AfterViewInit, OnDestroy {
       await this.loadComments();
       await this.loadAttachments();
       this.connectCollaboration();
+      this.savedBoardSnapshot = this.getBoardSnapshot();
       this.cdr.detectChanges();
     } catch {
       this.toastr.showError('Failed to load whiteboard', 'Whiteboard');

@@ -118,6 +118,7 @@ public class RegisterServices
 
         services.AddScoped<LoginService>();
         services.AddScoped<LoginRepository>();
+        services.AddScoped<IAuthenticatorService, AuthenticatorService>();
 
         services.AddScoped<UserRegistrationService>();
         services.AddScoped<UserRegistrationRepository>();

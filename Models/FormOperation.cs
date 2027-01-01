@@ -9,6 +9,7 @@ namespace LiveGenFormEngineServer.Models
         public string? RecordId { get; set; }
         public string? JsonData { get; set; }
         public string? FullJsonData { get; set; }
+        public string? ExpectedFullJsonData { get; set; }
         public string? WorkflowReviewData { get; set; }
         public Dictionary<string, List<string>>? WorkflowMultiselectValues { get; set; }
         public string? ClientCode { get; set; }

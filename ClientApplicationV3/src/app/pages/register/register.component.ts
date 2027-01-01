@@ -37,7 +37,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
     <!-- Logo Card -->
     <div class="mb-10">
       <div class="inline-flex items-center gap-4 bg-white/10 border border-white/10 rounded-2xl px-6 py-4 backdrop-blur-sm">
-        <div class="w-14 h-14 rounded-xl from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg">
+        <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg">
           <img *ngIf="branding?.logoDataUrl; else defaultDesktopLogo" [src]="branding!.logoDataUrl" alt="Company logo" class="w-full h-full object-contain">
           <ng-template #defaultDesktopLogo><span class="text-white font-bold text-xl">LG</span></ng-template>
         </div>
@@ -197,11 +197,17 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
     <div class="w-full max-w-md">
 
       <!-- Mobile Logo -->
-      <div class="flex items-center gap-3 mb-8 lg:hidden">
-        <div class="w-10 h-10 rounded-xl overflow-hidden shadow-lg border border-slate-200">
-          <img [src]="branding?.logoDataUrl || 'logo.jpg'" alt="Company logo" class="w-full h-full object-contain">
+      <div class="mb-8 flex justify-center lg:hidden">
+        <div class="inline-flex max-w-full items-center gap-4">
+          <img *ngIf="branding?.logoDataUrl" [src]="branding!.logoDataUrl" alt="Company logo" class="h-14 w-14 shrink-0 object-contain">
+          <div class="min-w-0 text-left">
+            <h1 class="truncate text-xl font-bold tracking-tight text-slate-800">
+              <ng-container *ngIf="branding?.organizationName; else defaultMobileName">{{ branding!.organizationName }}</ng-container>
+              <ng-template #defaultMobileName><span class="text-cyan-600">LiveGen</span> <span class="text-amber-600">Form Engine</span></ng-template>
+            </h1>
+            <p class="mt-1 text-xs text-slate-500">Enterprise Form Management Platform</p>
+          </div>
         </div>
-        <span class="text-slate-800 font-bold text-xl">{{ branding?.organizationName || 'LiveGen Form Engine' }}</span>
       </div>
 
       <h2 class="text-3xl font-bold text-slate-800 mb-1">Register with OTP</h2>

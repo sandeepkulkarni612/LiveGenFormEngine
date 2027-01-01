@@ -1,13 +1,12 @@
 import { ChangeDetectorRef, Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { Subscription } from 'rxjs';
 import { CompanyBranding, CompanySettingsService } from '../../services/company-settings.service';
 
 @Component({
   selector: 'app-company-info',
   standalone: true,
-  imports: [CommonModule, MatIconModule],
+  imports: [CommonModule],
   template: `
     <div
       class="h-20 flex items-center border-b border-slate-700/50 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 shadow-lg"
@@ -15,11 +14,7 @@ import { CompanyBranding, CompanySettingsService } from '../../services/company-
       <img *ngIf="branding?.logoDataUrl" [src]="branding!.logoDataUrl" [alt]="branding!.organizationName || 'Company logo'"
         class="h-14 w-14 object-contain">
 
-      <div *ngIf="!branding?.logoDataUrl" class="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-500 to-violet-600 flex items-center justify-center shadow-lg">
-        <mat-icon class="text-white !text-[24px] !w-6 !h-6">
-          dynamic_form
-        </mat-icon>
-      </div>
+      <span *ngIf="isCollapsed && !branding?.logoDataUrl" class="text-xl font-extrabold tracking-wide text-cyan-400">LG</span>
 
       <div *ngIf="!isCollapsed && !branding?.logoDataUrl" class="overflow-hidden">
         <h2 class="text-lg font-bold text-white truncate">
