@@ -51,6 +51,37 @@ namespace LiveGenFormEngineServer.Repository
             _jwtTokenGenerationService = jwtTokenGenerationService;
         }
 
+        public static bool IsRepeaterFileReference(string? fullJsonData, string columnName, Guid recordId)
+        {
+            if (string.IsNullOrWhiteSpace(fullJsonData))
+                return false;
+
+            using var document = JsonDocument.Parse(fullJsonData);
+            return ContainsRepeaterFileReference(document.RootElement, columnName, recordId, false);
+        }
+
+        private static bool ContainsRepeaterFileReference(JsonElement element, string columnName, Guid recordId, bool insideArray)
+        {
+            if (element.ValueKind == JsonValueKind.Array)
+                return element.EnumerateArray().Any(item => ContainsRepeaterFileReference(item, columnName, recordId, true));
+
+            if (element.ValueKind != JsonValueKind.Object)
+                return false;
+
+            foreach (var property in element.EnumerateObject())
+            {
+                if (insideArray && string.Equals(property.Name, columnName, StringComparison.OrdinalIgnoreCase)
+                    && property.Value.ValueKind == JsonValueKind.String
+                    && Guid.TryParse(property.Value.GetString(), out var value) && value == recordId)
+                    return true;
+
+                if (ContainsRepeaterFileReference(property.Value, columnName, recordId, insideArray))
+                    return true;
+            }
+
+            return false;
+        }
+
         public async Task<List<Dictionary<string, object>>> ExecuteOperation(FormOperation formOperation)
         {
             if (formOperation == null)
@@ -832,6 +863,8 @@ namespace LiveGenFormEngineServer.Repository
                                         string joinRecordId = getUploadTimeRecordId[0]["DataText"].ToString();
                                         if (!Guid.TryParse(joinRecordId, out var joinRecordGuid))
                                             continue;
+                                        if (IsRepeaterFileReference(formOperation.FullJsonData, column, joinRecordGuid))
+                                            continue;
 
                                         var updatedRecordIdInFormDocumentTable = await _pgSqlQueryExecutor.ExecuteAsync(updateInsertedRecordIdInDocumentsTable,
                                                                                                                    new NpgsqlParameter("@form_code", formOperation.FormCode),
@@ -1044,6 +1077,13 @@ namespace LiveGenFormEngineServer.Repository
                         cmd.Parameters.Add("@fullJsonData", NpgsqlDbType.Jsonb).Value = formOperation.FullJsonData;
                     }
 
+                    if (!string.IsNullOrWhiteSpace(formOperation.ExpectedFullJsonData))
+                    {
+                        if (!hasJsonDataColumn)
+                            throw new InvalidOperationException("The record does not support nested data updates.");
+                        cmd.Parameters.Add("@expectedFullJsonData", NpgsqlDbType.Jsonb).Value = formOperation.ExpectedFullJsonData;
+                    }
+
                     cmd.Parameters.AddWithValue("@updatedBy", formOperation.UserEmail);
 
                     // ---------- WHERE ----------
@@ -1057,11 +1097,15 @@ namespace LiveGenFormEngineServer.Repository
                                             WHERE record_id = @recordId
                                               AND form_code = @formCode
                                               AND is_active = TRUE
+                                              {(string.IsNullOrWhiteSpace(formOperation.ExpectedFullJsonData) ? "" : "AND json_data = @expectedFullJsonData")}
                                             RETURNING record_id;
                                         ";
 
                     // ---------- EXECUTE ----------
-                    Guid updatedRecordId = (Guid)await cmd.ExecuteScalarAsync();
+                    var updateResult = await cmd.ExecuteScalarAsync();
+                    if (updateResult == null && !string.IsNullOrWhiteSpace(formOperation.ExpectedFullJsonData))
+                        throw new InvalidOperationException("The record has changed. Reload it before saving.");
+                    Guid updatedRecordId = (Guid)updateResult;
 
                     //---- Update File column Guid ----
                     Guid insertedRecordId = updatedRecordId;
@@ -1129,6 +1173,8 @@ namespace LiveGenFormEngineServer.Repository
 
                                         string joinRecordId = getUploadTimeRecordId[0]["DataText"].ToString();
                                         if (!Guid.TryParse(joinRecordId, out var joinRecordGuid))
+                                            continue;
+                                        if (IsRepeaterFileReference(formOperation.FullJsonData, column, joinRecordGuid))
                                             continue;
 
                                         var updatedRecordIdInFormDocumentTable = await _pgSqlQueryExecutor.ExecuteAsync(updateInsertedRecordIdInDocumentsTable,

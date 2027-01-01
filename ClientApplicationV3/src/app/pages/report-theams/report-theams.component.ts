@@ -122,10 +122,10 @@ interface ReportTheme {
             <div>
               <div class="mb-2 flex items-center justify-between gap-2">
                 <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Report templates</h3>
-                <span class="text-xs text-slate-400">{{ themes.length }} templates</span>
+                <span class="text-xs text-slate-400">{{ reportTemplates.length }} templates</span>
               </div>
               <div class="flex gap-3 overflow-x-auto pb-2">
-                <button *ngFor="let theme of themes" type="button" (click)="applyTheme(theme)"
+                <button *ngFor="let theme of reportTemplates" type="button" (click)="applyTheme(theme)"
                   [attr.aria-pressed]="isThemeActive(theme)"
                   class="group w-40 shrink-0 overflow-hidden rounded-xl border p-2 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:w-44"
                   [class.border-indigo-500]="isThemeActive(theme)" [class.border-slate-200]="!isThemeActive(theme)"
@@ -492,6 +492,25 @@ export class ReportTheamsComponent implements OnInit {
       }
     }
   ];
+
+  get reportTemplates(): ReportTheme[] {
+    const savedTheme = this.savedStyleTheme;
+    return savedTheme ? [...this.themes, savedTheme] : [...this.themes];
+  }
+
+  private get savedStyleTheme(): ReportTheme | null {
+    const matchesTheme = this.themes.some(theme => this.isSameStyles(theme.styles, this.savedStyles));
+    if (matchesTheme) return null;
+    return {
+      name: 'Saved Style',
+      accent: 'bg-slate-600',
+      styles: { ...this.savedStyles }
+    };
+  }
+
+  private isSameStyles(left: ReportStyles, right: ReportStyles): boolean {
+    return REPORT_STYLE_KEYS.every(key => left[key] === right[key]);
+  }
 
   constructor(
     private readonly formCssService: FormCSSService,

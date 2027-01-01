@@ -5,6 +5,7 @@ import { CommonModule } from '@angular/common';
 import { PrivacyPolicyComponent } from './privacy-policy.component';
 import { TermsOfServiceComponent } from './terms-of-service.component';
 import { CookiePolicyComponent } from './cookie-policy.component';
+import { LanguageService } from '../../services/Language.service';
 
 @Component({
   selector: 'app-social-links',
@@ -37,12 +38,12 @@ import { CookiePolicyComponent } from './cookie-policy.component';
               <!-- 104, Aryanandi Nagar, Vasant Vihar Street, Puna Naka,   Solapur, India -->
                   
             <p>&copy; {{ currentYear }} <strong>{{ organizationName }} </strong>
-          All Rights Reserved under <span class="font-semibold text-white"> {{ websiteDomain }} </span> </p>
+          {{ languageService.translate('footer.allRightsReserved') }} <span class="font-semibold text-white"> {{ websiteDomain }} </span> </p>
 
           <div class="flex gap-3 mt-1 md:mt-0">
-            <button (click)="showPrivacy = true" class="hover:text-gray-200 transition cursor-pointer">Privacy Policy</button>
-            <button (click)="showTerms = true" class="hover:text-gray-200 transition cursor-pointer">Terms of Service</button>
-            <button (click)="showCookies = true" class="hover:text-gray-200 transition cursor-pointer">Cookie Policy</button>
+            <button (click)="showPrivacy = true" class="hover:text-gray-200 transition cursor-pointer">{{ languageService.translate('footer.privacyPolicy') }}</button>
+            <button (click)="showTerms = true" class="hover:text-gray-200 transition cursor-pointer">{{ languageService.translate('footer.termsOfService') }}</button>
+            <button (click)="showCookies = true" class="hover:text-gray-200 transition cursor-pointer">{{ languageService.translate('footer.cookiePolicy') }}</button>
           </div>
           <!-- Social Icons - right side -->
           <div class="flex items-center gap-2">
@@ -122,7 +123,11 @@ export class SocialLinksComponent implements OnInit, OnDestroy {
   readonly websiteDomain = `https://${window.location.hostname}`;
   private subscription?: Subscription;
 
-  constructor(private readonly company: CompanySettingsService, private readonly changeDetector: ChangeDetectorRef) {}
+  constructor(
+    private readonly company: CompanySettingsService,
+    private readonly changeDetector: ChangeDetectorRef,
+    readonly languageService: LanguageService
+  ) {}
 
   get supportContactHref(): string {
     return this.supportContact.replace(/[^\d+]/g, '');

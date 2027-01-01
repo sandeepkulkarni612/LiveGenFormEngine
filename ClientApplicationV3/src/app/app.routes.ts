@@ -14,6 +14,11 @@ export const routes: Routes = [
       import('./pages/login/login.component').then(m => m.LoginComponent)
   },
   {
+    path: 'authenticator/approve/:challengeId',
+    loadComponent: () =>
+      import('./pages/authenticator/authenticator-approval.component').then(m => m.AuthenticatorApprovalComponent)
+  },
+  {
     path: 'register',
     loadComponent: () =>
       import('./pages/register/register.component').then(m => m.RegisterComponent)
@@ -80,6 +85,12 @@ export const routes: Routes = [
         path: 'account-settings',
         loadComponent: () =>
           import('./pages/account-settings/account-settings.component').then(m => m.AccountSettingsComponent)
+      },
+      {
+        path: 'authenticator',
+        canActivate: [AuthGuard],
+        loadComponent: () =>
+          import('./pages/authenticator/authenticator.component').then(m => m.AuthenticatorComponent)
       },
       {
         path: 'company-settings',

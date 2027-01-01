@@ -95,6 +95,18 @@ database when either change script is supplied, optionally applies
 SQL after both changes, restores the database on failure and removes the backup
 on success.
 
+After the QA deployment succeeds, `deploy_livegen_demo_qa.yml` runs the
+repository's Playwright browser suite against `https://qa.livegentechnologies.com`.
+This includes a regression pass over the active forms visible to the QA user:
+it opens each form's add dialog and verifies that dynamic fields render, without
+submitting records. Configure the repository secrets `QA_E2E_EMAIL` and
+`QA_E2E_PASSWORD` with a dedicated QA account that can insert records for every
+form in the tenant. Without both secrets, this authenticated test is skipped and
+the workflow emits a warning; the unauthenticated status and application smoke
+checks still run. Playwright traces and the per-form JSON report are uploaded as
+the `qa-playwright-results` artifact, and failures create or update a GitHub
+issue. This checks form loading/rendering, not persisted submission behavior.
+
 Client and demo API instances use systemd units named
 `livegen-<client-code>-<port>.service` (for example,
 `livegen-dnya-7301.service` or `livegen-dev-7261.service`). Deployments check

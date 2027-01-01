@@ -120,8 +120,8 @@ EnvironmentFile=${ENV_FILE}
 Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=ASPNETCORE_URLS=http://127.0.0.1:${port}
 Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
-Environment="LiveGenAI__BaseUrl=http://127.0.0.1:11434/v1"
-Environment="LiveGenAI__Model=qwen3-coder:30b"
+Environment="LiveGenAI__BaseUrl=http://192.168.0.99:11434/v1/models"
+Environment="LiveGenAI__Model=qwen2.5-coder:7b"
 Environment=CLOUD_STORAGE_PATH=${CLOUD_STORAGE_PATH}
 Environment=TMPDIR=/tmp
 Environment=TEMP=/tmp

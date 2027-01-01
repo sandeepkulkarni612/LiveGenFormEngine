@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, HostListener, ElementRef, ChangeDetectionStrategy, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, ElementRef, ChangeDetectionStrategy, ChangeDetectorRef, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -6,6 +6,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Subscription } from 'rxjs';
 import { NotificationService, NotificationItem } from '../../services/Notification.service';
 import { FormCSSService } from '../../services/FormCSS.service';
+import { LanguageService } from '../../services/Language.service';
 
 interface DocMeta { docName: string; formName: string; expiryDate: string; daysThreshold: number; }
 interface EmailMeta { emailType: string; toEmail: string; subject: string; }
@@ -21,7 +22,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
       <!-- Bell button -->
       <button (click)="toggleMenu()"
               class="relative text-gray-600 hover:text-gray-800 transition"
-              title="Notifications">
+              [title]="languageService.translate('menu.notifications')">
         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
             d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002
@@ -45,7 +46,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
         <!-- Header -->
         <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 shrink-0">
           <span class="font-semibold text-gray-800">
-            Notifications
+            {{ languageService.translate('menu.notifications') }}
             <span *ngIf="unreadCount > 0"
               class="ml-1.5 px-1.5 py-0.5 text-xs bg-red-100 text-red-600 rounded-full">
               {{ unreadCount }}
@@ -53,7 +54,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
           </span>
           <button *ngIf="unreadCount > 0" (click)="markAllAsRead()"
             class="text-xs text-indigo-600 hover:underline">
-            Mark all read
+            {{ languageService.translate('notifications.markAllRead') }}
           </button>
         </div>
 
@@ -72,7 +73,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
                  11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0
                  11-6 0v-1m6 0H9"/>
           </svg>
-          No notifications
+          {{ languageService.translate('notifications.noNotifications') }}
         </div>
 
         <!-- List -->
@@ -100,7 +101,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
                   <span *ngIf="isDocExpiry(n)"
                     class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
                     [class]="urgencyBadgeClass(n)">
-                    {{ n.notification_type === 'document_expiry_expired' ? 'Expired' : (getThresholdDays(n) + 'd') }}
+                    {{ n.notification_type === 'document_expiry_expired' ? languageService.translate('notifications.expired') : (getThresholdDays(n) + 'd') }}
                   </span>
                   <!-- Email status badge -->
                   <span *ngIf="isEmail(n)"
@@ -108,7 +109,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
                     [class]="n.notification_type === 'email_failed'
                               ? 'bg-red-100 text-red-700'
                               : 'bg-green-100 text-green-700'">
-                    {{ n.notification_type === 'email_failed' ? 'Failed' : 'Delivered' }}
+                    {{ n.notification_type === 'email_failed' ? languageService.translate('notifications.failed') : languageService.translate('notifications.delivered') }}
                   </span>
                 </div>
 
@@ -123,9 +124,9 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
                     </p>
                     <p class="text-xs text-gray-500 mt-0.5"
                        [class]="n.notification_type === 'document_expiry_expired' ? 'text-red-600 font-semibold' : 'text-gray-500'">
-                      &#x1F4C5; {{ n.notification_type === 'document_expiry_expired' ? 'Expired on:' : 'Expires:' }} <span class="font-semibold">{{ m.expiryDate }}</span>
+                      &#x1F4C5; {{ n.notification_type === 'document_expiry_expired' ? languageService.translate('notifications.expiredOn') : languageService.translate('notifications.expires') }} <span class="font-semibold">{{ m.expiryDate }}</span>
                     </p>
-                    <p class="text-[10px] text-indigo-500 mt-0.5">Click to open record &#x2192;</p>
+                    <p class="text-[10px] text-indigo-500 mt-0.5">{{ languageService.translate('notifications.clickToOpen') }} &#x2192;</p>
                   </ng-container>
                 </ng-container>
 
@@ -184,7 +185,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
 
         <!-- Popup header -->
         <div class="flex items-center justify-between px-6 py-4 border-b shrink-0">
-          <h2 class="font-semibold text-gray-800 text-base">Email Details</h2>
+          <h2 class="font-semibold text-gray-800 text-base">{{ languageService.translate('notifications.emailDetails') }}</h2>
           <button (click)="closeEmailPopup()"
             class="text-gray-400 hover:text-gray-700 text-2xl font-light leading-none">&times;</button>
         </div>
@@ -212,30 +213,30 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
           <!-- Header fields -->
           <div class="bg-gray-50 rounded-lg p-4 space-y-2 text-sm">
             <div class="flex gap-3">
-              <span class="text-gray-500 shrink-0 w-14">From</span>
+              <span class="text-gray-500 shrink-0 w-14">{{ languageService.translate('notifications.from') }}</span>
               <span class="text-gray-800 break-all">{{ emailPopupData.from_email || '&mdash;' }}</span>
             </div>
             <div class="flex gap-3">
-              <span class="text-gray-500 shrink-0 w-14">To</span>
+              <span class="text-gray-500 shrink-0 w-14">{{ languageService.translate('notifications.to') }}</span>
               <span class="text-gray-800 break-all">{{ emailPopupData.to_email || '&mdash;' }}</span>
             </div>
             <div *ngIf="emailPopupData.email_cc" class="flex gap-3">
-              <span class="text-gray-500 shrink-0 w-14">CC</span>
+              <span class="text-gray-500 shrink-0 w-14">{{ languageService.translate('notifications.cc') }}</span>
               <span class="text-gray-800 break-all">{{ emailPopupData.email_cc }}</span>
             </div>
             <div *ngIf="emailPopupData.email_bcc" class="flex gap-3">
-              <span class="text-gray-500 shrink-0 w-14">BCC</span>
+              <span class="text-gray-500 shrink-0 w-14">{{ languageService.translate('notifications.bcc') }}</span>
               <span class="text-gray-800 break-all">{{ emailPopupData.email_bcc }}</span>
             </div>
             <div class="flex gap-3">
-              <span class="text-gray-500 shrink-0 w-14">Subject</span>
+              <span class="text-gray-500 shrink-0 w-14">{{ languageService.translate('notifications.subject') }}</span>
               <span class="text-gray-800 font-medium">{{ emailPopupData.email_subject || '&mdash;' }}</span>
             </div>
           </div>
 
           <!-- Email body -->
           <div>
-            <p class="text-xs text-gray-500 mb-1.5 font-medium uppercase tracking-wide">Email Body</p>
+            <p class="text-xs text-gray-500 mb-1.5 font-medium uppercase tracking-wide">{{ languageService.translate('notifications.emailBody') }}</p>
             <div class="border border-gray-200 rounded-lg p-4 bg-white text-sm text-gray-700
                         overflow-auto max-h-120"
                  [innerHTML]="sanitizeHtml(emailPopupData.email_body)">
@@ -259,7 +260,7 @@ interface EmailMeta { emailType: string; toEmail: string; subject: string; }
       (click)="remindTarget = null">
       <div class="bg-white rounded-xl shadow-2xl p-6 w-72 flex flex-col gap-4"
            (click)="$event.stopPropagation()">
-        <h3 class="font-semibold text-gray-800">Remind me at&hellip;</h3>
+        <h3 class="font-semibold text-gray-800">{{ languageService.translate('notifications.remindMeAt') }}</h3>
         <input type="datetime-local" [(ngModel)]="remindAtValue"
           class="border border-gray-300 rounded-lg px-3 py-2 text-sm w-full
                  focus:outline-none focus:ring-2 focus:ring-indigo-400"/>
@@ -300,8 +301,15 @@ export class NotificationsMenuComponent implements OnInit, OnDestroy {
     private router: Router,
     private sanitizer: DomSanitizer,
     private notifService: NotificationService,
-    private formCSSService: FormCSSService
+    private formCSSService: FormCSSService,
+    readonly languageService: LanguageService
   ) {}
+
+  private readonly languageEffect = effect(() => {
+    this.languageService.currentLanguage();
+    this.languageService.translations();
+    this.cdr.markForCheck();
+  });
 
   ngOnInit(): void {
     this.notifService.init();

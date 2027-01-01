@@ -1,4 +1,4 @@
-﻿using LiveGenFormEngineServer.Models;
+using LiveGenFormEngineServer.Models;
 using LiveGenFormEngineServer.Repositories;
 
 namespace LiveGenFormEngineServer.Services
@@ -13,19 +13,13 @@ namespace LiveGenFormEngineServer.Services
             _loginRepository = loginRepository;
         }
 
-        public async Task<object> LoginAsyncService(Login login)
-        {
-            try
-            {
-                var result = await _loginRepository.LoginAsyncRepository(login);
-                return result;
-            }
-            catch (Exception ex)
-            {
-                return new { apiData = $"Internal server error: {ex.Message}" };
-            }
+        public Task<object> LoginAsyncService(Login login, CancellationToken cancellationToken = default) =>
+            _loginRepository.LoginAsyncRepository(login, cancellationToken);
 
-        }
+        public Task<object?> CompleteAuthenticatorLoginAsync(
+            string challengeId,
+            CancellationToken cancellationToken = default) =>
+            _loginRepository.CompleteAuthenticatorLoginAsync(challengeId, cancellationToken);
 
 
         public async Task<object> IsPasswordSetOrNotService(Login login)
