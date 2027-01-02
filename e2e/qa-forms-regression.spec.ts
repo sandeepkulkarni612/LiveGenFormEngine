@@ -69,7 +69,12 @@ test('all active QA forms open and render without submitting records', async ({ 
 
       const formElement = page.locator('#gridModalForm');
       await expect(formElement).toBeVisible();
-      await expect(formElement.locator('app-dynamic-section')).toBeVisible();
+      const sections = formElement.locator('app-dynamic-section');
+      const sectionCount = await sections.count();
+      expect(sectionCount, `No dynamic sections rendered for ${form.formCode}.`).toBeGreaterThan(0);
+      for (let sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++) {
+        await expect(sections.nth(sectionIndex)).toBeVisible();
+      }
       await expect(page.getByText('Form schema not available.')).toHaveCount(0);
 
       const renderedFields = await formElement.locator('app-dynamic-field').count();
