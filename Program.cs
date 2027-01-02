@@ -99,6 +99,22 @@ builder.Services.AddAuthentication(options =>
 {
     options.SaveToken = true;
     options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = context =>
+        {
+            if (context.Request.Path.Equals("/api/CloudDrive/preview", StringComparison.OrdinalIgnoreCase))
+            {
+                var queryToken = context.Request.Query["token"].ToString();
+                if (!string.IsNullOrWhiteSpace(queryToken))
+                {
+                    context.Token = queryToken;
+                }
+            }
+
+            return Task.CompletedTask;
+        }
+    };
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,

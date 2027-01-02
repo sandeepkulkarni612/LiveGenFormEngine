@@ -51,7 +51,7 @@ ALTER TABLE livegen.form_css
 
 DO $qa_form$
 DECLARE
-    qa_email TEXT := 'REPLACE_WITH_QA_E2E_EMAIL';
+    qa_email TEXT := 'testuser@livegentechnologies.com';
     v_form_code TEXT := 'QAALLCTL';
     display_name TEXT := 'QA All Controls Regression';
     table_suffix TEXT := 'qaallcontrolsregression';
@@ -136,11 +136,6 @@ DECLARE
     $form_json$::jsonb;
     leaf_field RECORD;
     user_account RECORD;
-    field_type TEXT;
-    field_label TEXT;
-    field_pattern TEXT;
-    field_lock BOOLEAN;
-    postgres_type TEXT;
     column_definitions TEXT := '';
 BEGIN
     qa_email := lower(trim(qa_email));

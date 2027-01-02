@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpEventType } from '@angular/common/http';
@@ -20,6 +20,27 @@ interface DriveFile {
   trashedId?: string;      // set only for items in the trash
   originalPath?: string;   // original path before trash
 }
+
+interface DriveClipboardItem {
+  path: string;
+  name: string;
+}
+
+type DriveTransferMode = 'copy' | 'move';
+type DriveFileAction =
+  | 'preview'
+  | 'share'
+  | 'download'
+  | 'edit'
+  | 'cut'
+  | 'copy'
+  | 'paste'
+  | 'copyTo'
+  | 'moveTo'
+  | 'rename'
+  | 'delete'
+  | 'restore'
+  | 'remove';
 
 @Component({
   selector: 'app-cloud-drive',
@@ -216,6 +237,46 @@ interface DriveFile {
           </div>
         </div>
 
+        <!-- Transfer actions are kept visible on touch screens, where row hover actions are unavailable. -->
+        <div *ngIf="sidebarSection !== 'trash' && (selectedFiles.length > 0 || clipboardItems.length > 0)"
+          class="mb-3 rounded-xl border border-violet-200 bg-violet-50 p-3 flex flex-wrap items-center gap-2">
+          <span class="mr-1 text-xs font-medium text-violet-800">
+            {{ selectedFiles.length }} selected
+            <span *ngIf="clipboardItems.length > 0" class="ml-1 text-violet-600">
+              · {{ clipboardMode === 'move' ? 'Cut' : 'Copied' }} {{ clipboardItems.length }}
+            </span>
+          </span>
+          <button *ngIf="selectedFiles.length > 0" (click)="cutSelected()" [disabled]="isTransferring"
+            class="rounded-lg border border-violet-300 bg-white px-3 py-2 text-xs font-medium text-violet-700 hover:bg-violet-100 disabled:opacity-50">
+            Cut
+          </button>
+          <button *ngIf="selectedFiles.length > 0" (click)="copySelected()" [disabled]="isTransferring"
+            class="rounded-lg border border-violet-300 bg-white px-3 py-2 text-xs font-medium text-violet-700 hover:bg-violet-100 disabled:opacity-50">
+            Copy
+          </button>
+          <button *ngIf="selectedFiles.length > 0" (click)="openTransferDialog('copy')" [disabled]="isTransferring"
+            class="rounded-lg border border-violet-300 bg-white px-3 py-2 text-xs font-medium text-violet-700 hover:bg-violet-100 disabled:opacity-50">
+            Copy to
+          </button>
+          <button *ngIf="selectedFiles.length > 0" (click)="openTransferDialog('move')" [disabled]="isTransferring"
+            class="rounded-lg border border-violet-300 bg-white px-3 py-2 text-xs font-medium text-violet-700 hover:bg-violet-100 disabled:opacity-50">
+            Move to
+          </button>
+          <button *ngIf="clipboardItems.length > 0" (click)="pasteClipboard()" [disabled]="isTransferring"
+            class="rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50">
+            {{ isTransferring ? 'Working...' : 'Paste here' }}
+          </button>
+          <button *ngIf="clipboardItems.length > 0" (click)="clearClipboard()" [disabled]="isTransferring"
+            class="rounded-lg px-2 py-2 text-xs text-gray-600 hover:bg-white disabled:opacity-50">
+            Clear
+          </button>
+        </div>
+
+        <div *ngIf="transferError" role="alert"
+          class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          {{ transferError }}
+        </div>
+
         <!-- Type filter pills -->
         <!-- <div *ngIf="sidebarSection === 'all'" class="flex items-center gap-2 mb-4 flex-wrap">
           <span *ngFor="let pill of typePills" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium text-white" [style.background-color]="pill.color">
@@ -246,11 +307,11 @@ interface DriveFile {
         <div *ngIf="!isLoading && filteredFiles.length > 0 && listView">
           <!-- Table header -->
           <div class="grid text-xs font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200 pb-2 mb-1"
-            style="grid-template-columns:2.5rem 1fr 10rem 8rem 10rem 7rem">
+            style="grid-template-columns:2.5rem 1fr 10rem 8rem 10rem 1rem">
             <div></div>
             <div>Name</div>
             <div>Owner</div>
-            <div class="text-right">File Size</div>
+            <div class="text-right pr-6">File Size</div>
             <div>Date modified</div>
             <div></div>
           </div>
@@ -258,7 +319,7 @@ interface DriveFile {
           <div *ngFor="let file of filteredFiles"
             (click)="onItemClick(file)"
             class="grid items-center py-2 px-1 rounded-xl hover:bg-gray-100 cursor-pointer group transition"
-            style="grid-template-columns:2.5rem 1fr 10rem 8rem 10rem 7rem">
+            style="grid-template-columns:2.5rem 1fr 10rem 8rem 10rem 1rem">
 
             <!-- Checkbox -->
             <div class="flex items-center justify-center">
@@ -303,42 +364,49 @@ interface DriveFile {
             <!-- Date -->
             <div class="text-sm text-gray-500">{{ file.updatedAt | date:'MMM d, yyyy' }}</div>
 
-            <!-- Actions -->
-            <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition justify-end pr-1">
-              <ng-container *ngIf="sidebarSection !== 'trash'">
-                <button *ngIf="!file.isFolder" (click)="openViewer(file); $event.stopPropagation()" title="Preview"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-indigo-500 hover:bg-indigo-100 transition text-sm">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">visibility</mat-icon>
-                </button>
-                <button *ngIf="!file.isFolder" (click)="shareFile(file); $event.stopPropagation()" title="Share"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-green-500 hover:bg-green-100 transition text-sm">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">share</mat-icon>
-                </button>
-                <button *ngIf="!file.isFolder" (click)="downloadFile(file); $event.stopPropagation()" title="Download"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-blue-500 hover:bg-blue-100 transition text-sm">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">download</mat-icon>
-                </button>
-                <button *ngIf="isAiEditable(file)" (click)="openAiEditModal(file); $event.stopPropagation()" title="Edit with AI"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-blue-600 hover:bg-blue-100 transition text-sm">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">auto_awesome</mat-icon>
-                </button>
-                <button (click)="startRename(file); $event.stopPropagation()" title="Rename"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-yellow-500 hover:bg-yellow-100 transition text-sm">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">edit</mat-icon>
-                </button>
-                <button (click)="deleteFile(file); $event.stopPropagation()" title="Delete"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-100 transition text-sm">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">delete</mat-icon>
-                </button>
-              </ng-container>
-              <button *ngIf="sidebarSection === 'trash'" (click)="restoreFile(file); $event.stopPropagation()" title="Restore"
-                class="w-7 h-7 flex items-center justify-center rounded-lg text-violet-500 hover:bg-violet-100 transition text-sm">
-                <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">restore</mat-icon>
+            <!-- Item action menu -->
+            <div class="relative flex justify-end" (click)="$event.stopPropagation()">
+              <button type="button" (click)="toggleActionMenu(file)"
+                [attr.aria-expanded]="isActionMenuOpen(file)"
+                [attr.aria-label]="'Actions for ' + file.name"
+                class="flex h-6 w-6 items-center justify-center rounded-lg text-gray-500 hover:bg-violet-100 hover:text-violet-700">
+                <mat-icon class="text-violet-600">more_vert</mat-icon>
               </button>
-              <button *ngIf="sidebarSection === 'trash'" (click)="removeFromTrash(file); $event.stopPropagation()" title="Remove from list"
-                class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-200 transition text-sm">
-                <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">close</mat-icon>
-              </button>
+              <div *ngIf="isActionMenuOpen(file)" role="menu"
+                class="absolute right-0 top-full z-50 max-h-80 w-45 overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 text-sm shadow-xl">
+                <ng-container *ngIf="sidebarSection !== 'trash'">
+                  <button *ngIf="!file.isFolder" type="button" role="menuitem" (click)="runFileAction('preview', file)"
+                    class="drive-action-item"><mat-icon class="text-indigo-500">visibility</mat-icon>Preview</button>
+                  <button *ngIf="!file.isFolder" type="button" role="menuitem" (click)="runFileAction('share', file)"
+                    class="drive-action-item"><mat-icon class="text-green-600">share</mat-icon>Share</button>
+                  <button *ngIf="!file.isFolder" type="button" role="menuitem" (click)="runFileAction('download', file)"
+                    class="drive-action-item"><mat-icon class="text-blue-600">download</mat-icon>Download</button>
+                  <button *ngIf="isAiEditable(file)" type="button" role="menuitem" (click)="runFileAction('edit', file)"
+                    class="drive-action-item"><mat-icon class="text-violet-600">auto_awesome</mat-icon>Edit with AI</button>
+                  <div class="my-1 border-t border-gray-100"></div>
+                  <button type="button" role="menuitem" (click)="runFileAction('cut', file)"
+                    class="drive-action-item"><mat-icon class="text-orange-500">content_cut</mat-icon>Cut</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('copy', file)"
+                    class="drive-action-item"><mat-icon class="text-cyan-600">content_copy</mat-icon>Copy</button>
+                  <button *ngIf="clipboardItems.length > 0" type="button" role="menuitem" (click)="runFileAction('paste', file)"
+                    class="drive-action-item"><mat-icon class="text-emerald-600">content_paste</mat-icon>{{ file.isFolder ? 'Paste into folder' : 'Paste here' }}</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('copyTo', file)"
+                    class="drive-action-item"><mat-icon class="text-teal-600">drive_file_move</mat-icon>Copy to</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('moveTo', file)"
+                    class="drive-action-item"><mat-icon class="text-amber-600">drive_file_move</mat-icon>Move to</button>
+                  <div class="my-1 border-t border-gray-100"></div>
+                  <button type="button" role="menuitem" (click)="runFileAction('rename', file)"
+                    class="drive-action-item"><mat-icon class="text-yellow-600">edit</mat-icon>Rename</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('delete', file)"
+                    class="drive-action-item text-red-600"><mat-icon class="text-red-600">delete</mat-icon>Delete</button>
+                </ng-container>
+                <ng-container *ngIf="sidebarSection === 'trash'">
+                  <button type="button" role="menuitem" (click)="runFileAction('restore', file)"
+                    class="drive-action-item"><mat-icon class="text-violet-600">restore</mat-icon>Restore</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('remove', file)"
+                    class="drive-action-item text-red-600"><mat-icon class="text-red-600">delete_forever</mat-icon>Remove from list</button>
+                </ng-container>
+              </div>
             </div>
           </div>
         </div>
@@ -349,6 +417,12 @@ interface DriveFile {
           <div *ngFor="let file of filteredFiles"
             (click)="onItemClick(file)"
             class="relative flex flex-col items-center p-3 rounded-xl border border-gray-200 hover:bg-violet-50 hover:border-violet-300 transition cursor-pointer group bg-white shadow-sm">
+
+            <input type="checkbox" [ngModel]="file.selected === true"
+              (ngModelChange)="file.selected = $event"
+              (click)="$event.stopPropagation()"
+              [attr.aria-label]="'Select ' + file.name"
+              class="absolute top-2 left-2 z-10 h-4 w-4 accent-violet-600">
 
             <!-- Rename overlay -->
             <div *ngIf="renamingFile === file.name" class="absolute inset-0 bg-white rounded-xl border-2 border-violet-400 flex flex-col items-center justify-center p-2 z-10">
@@ -382,42 +456,49 @@ interface DriveFile {
             <p class="text-xs text-gray-700 text-center break-all leading-tight font-medium" style="-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden">{{ file.name }}</p>
             <p *ngIf="file.size" class="text-xs text-gray-400 mt-0.5">{{ file.size }}</p>
 
-            <!-- Action buttons -->
-            <div class="mt-2 hidden group-hover:flex gap-1 flex-wrap justify-center">
-              <ng-container *ngIf="sidebarSection !== 'trash'">
-                <button *ngIf="!file.isFolder" (click)="openViewer(file); $event.stopPropagation()" title="Preview"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-indigo-500 hover:bg-indigo-100 text-xs transition">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">visibility</mat-icon>
-                </button>
-                <button *ngIf="!file.isFolder" (click)="shareFile(file); $event.stopPropagation()" title="Share"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-green-500 hover:bg-green-100 text-xs transition">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">share</mat-icon>
-                </button>
-                <button *ngIf="!file.isFolder" (click)="downloadFile(file); $event.stopPropagation()" title="Download"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-blue-500 hover:bg-blue-100 text-xs transition">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">download</mat-icon>
-                </button>
-                <button *ngIf="isAiEditable(file)" (click)="openAiEditModal(file); $event.stopPropagation()" title="Edit with AI"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-blue-600 hover:bg-blue-100 text-xs transition">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">auto_awesome</mat-icon>
-                </button>
-                <button (click)="startRename(file); $event.stopPropagation()" title="Rename"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-yellow-500 hover:bg-yellow-100 text-xs transition">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">edit</mat-icon>
-                </button>
-                <button (click)="deleteFile(file); $event.stopPropagation()" title="Delete"
-                  class="w-7 h-7 flex items-center justify-center rounded-lg text-red-400 hover:bg-red-100 text-xs transition">
-                  <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">delete</mat-icon>
-                </button>
-              </ng-container>
-              <button *ngIf="sidebarSection === 'trash'" (click)="restoreFile(file); $event.stopPropagation()" title="Restore"
-                class="w-7 h-7 flex items-center justify-center rounded-lg text-violet-500 hover:bg-violet-100 text-xs transition">
-                <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">restore</mat-icon>
+            <!-- Item action menu -->
+            <div class="absolute right-2 top-2 z-20" (click)="$event.stopPropagation()">
+              <button type="button" (click)="toggleActionMenu(file)"
+                [attr.aria-expanded]="isActionMenuOpen(file)"
+                [attr.aria-label]="'Actions for ' + file.name"
+                class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/90 text-gray-500 shadow-sm hover:bg-violet-100 hover:text-violet-700">
+                <mat-icon class="text-violet-600">more_vert</mat-icon>
               </button>
-              <button *ngIf="sidebarSection === 'trash'" (click)="removeFromTrash(file); $event.stopPropagation()" title="Remove from list"
-                class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:bg-gray-200 text-xs transition">
-                <mat-icon style="font-size:16px;width:16px;height:16px;line-height:16px;">close</mat-icon>
-              </button>
+              <div *ngIf="isActionMenuOpen(file)" role="menu"
+                class="absolute right-0 top-full z-50 max-h-80 w-52 overflow-y-auto rounded-xl border border-gray-200 bg-white py-1 text-sm shadow-xl">
+                <ng-container *ngIf="sidebarSection !== 'trash'">
+                  <button *ngIf="!file.isFolder" type="button" role="menuitem" (click)="runFileAction('preview', file)"
+                    class="drive-action-item"><mat-icon class="text-indigo-500">visibility</mat-icon>Preview</button>
+                  <button *ngIf="!file.isFolder" type="button" role="menuitem" (click)="runFileAction('share', file)"
+                    class="drive-action-item"><mat-icon class="text-green-600">share</mat-icon>Share</button>
+                  <button *ngIf="!file.isFolder" type="button" role="menuitem" (click)="runFileAction('download', file)"
+                    class="drive-action-item"><mat-icon class="text-blue-600">download</mat-icon>Download</button>
+                  <button *ngIf="isAiEditable(file)" type="button" role="menuitem" (click)="runFileAction('edit', file)"
+                    class="drive-action-item"><mat-icon class="text-violet-600">auto_awesome</mat-icon>Edit with AI</button>
+                  <div class="my-1 border-t border-gray-100"></div>
+                  <button type="button" role="menuitem" (click)="runFileAction('cut', file)"
+                    class="drive-action-item"><mat-icon class="text-orange-500">content_cut</mat-icon>Cut</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('copy', file)"
+                    class="drive-action-item"><mat-icon class="text-cyan-600">content_copy</mat-icon>Copy</button>
+                  <button *ngIf="clipboardItems.length > 0" type="button" role="menuitem" (click)="runFileAction('paste', file)"
+                    class="drive-action-item"><mat-icon class="text-emerald-600">content_paste</mat-icon>{{ file.isFolder ? 'Paste into folder' : 'Paste here' }}</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('copyTo', file)"
+                    class="drive-action-item"><mat-icon class="text-teal-600">drive_file_move</mat-icon>Copy to</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('moveTo', file)"
+                    class="drive-action-item"><mat-icon class="text-amber-600">drive_file_move</mat-icon>Move to</button>
+                  <div class="my-1 border-t border-gray-100"></div>
+                  <button type="button" role="menuitem" (click)="runFileAction('rename', file)"
+                    class="drive-action-item"><mat-icon class="text-yellow-600">edit</mat-icon>Rename</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('delete', file)"
+                    class="drive-action-item text-red-600"><mat-icon class="text-red-600">delete</mat-icon>Delete</button>
+                </ng-container>
+                <ng-container *ngIf="sidebarSection === 'trash'">
+                  <button type="button" role="menuitem" (click)="runFileAction('restore', file)"
+                    class="drive-action-item"><mat-icon class="text-violet-600">restore</mat-icon>Restore</button>
+                  <button type="button" role="menuitem" (click)="runFileAction('remove', file)"
+                    class="drive-action-item text-red-600"><mat-icon class="text-red-600">delete_forever</mat-icon>Remove from list</button>
+                </ng-container>
+              </div>
             </div>
           </div>
         </div>
@@ -596,8 +677,78 @@ interface DriveFile {
   </div>
 
   <!--                                                       
-       DELETE CONFIRMATION MODAL
+       COPY / MOVE DESTINATION MODAL
                                                           -->
+  <div *ngIf="transferDialogOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50"
+    (click)="closeTransferDialog()">
+    <div class="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl mx-4"
+      role="dialog" aria-modal="true" [attr.aria-label]="transferDialogMode === 'copy' ? 'Copy items' : 'Move items'"
+      (click)="$event.stopPropagation()">
+      <h3 class="mb-3 text-base font-bold text-gray-800">
+        {{ transferDialogMode === 'copy' ? 'Copy to' : 'Move to' }}
+      </h3>
+      <nav aria-label="Destination folder" class="mb-3 flex flex-wrap items-center gap-1 text-sm">
+        <button (click)="navigateDestinationTo('')" class="font-medium text-violet-700 hover:underline">
+          All files
+        </button>
+        <ng-container *ngFor="let crumb of destinationBreadcrumbs">
+          <mat-icon class="text-gray-400" style="font-size:12px;width:12px;height:12px;line-height:12px;">chevron_right</mat-icon>
+          <button (click)="navigateDestinationTo(crumb.path)" class="text-violet-700 hover:underline">
+            {{ crumb.label }}
+          </button>
+        </ng-container>
+      </nav>
+
+      <p class="mb-2 text-xs text-gray-500">
+        Destination: <strong>{{ destinationPath || 'Drive root' }}</strong>
+      </p>
+
+      <div class="max-h-56 overflow-y-auto rounded-xl border border-gray-200">
+        <div *ngIf="isLoadingDestination" class="p-4 text-center text-sm text-gray-500">
+          Loading folders...
+        </div>
+        <div *ngIf="!isLoadingDestination && destinationFolders.length === 0" class="p-4 text-center text-sm text-gray-500">
+          No folders here. You can create one below.
+        </div>
+        <button *ngFor="let folder of destinationFolders"
+          (click)="navigateDestinationInto(folder.name)"
+          [disabled]="isLoadingDestination || isTransferring"
+          class="flex w-full items-center gap-2 border-b border-gray-100 px-3 py-3 text-left text-sm text-gray-700 hover:bg-violet-50 last:border-b-0 disabled:opacity-50">
+          <mat-icon class="text-amber-400" style="font-size:18px;width:18px;height:18px;line-height:18px;">folder</mat-icon>
+          <span class="min-w-0 flex-1 truncate">{{ folder.name }}</span>
+          <mat-icon class="text-gray-400" style="font-size:16px;width:16px;height:16px;line-height:16px;">chevron_right</mat-icon>
+        </button>
+      </div>
+
+      <div class="mt-3 flex gap-2">
+        <input type="text" [(ngModel)]="newDestinationFolderName" (keyup.enter)="createDestinationFolder()"
+          placeholder="New folder name"
+          [disabled]="isLoadingDestination || isTransferring"
+          class="min-w-0 flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200">
+        <button (click)="createDestinationFolder()"
+          [disabled]="isLoadingDestination || isTransferring || !newDestinationFolderName.trim()"
+          class="rounded-xl border border-violet-300 px-3 py-2 text-sm font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-50">
+          Create folder
+        </button>
+      </div>
+      <p *ngIf="destinationError" role="alert" class="mt-2 text-sm text-red-600">
+        {{ destinationError }}
+      </p>
+
+      <div class="mt-4 flex justify-end gap-2">
+        <button (click)="closeTransferDialog()" [disabled]="isTransferring"
+          class="rounded-xl bg-gray-100 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200 disabled:opacity-50">
+          Cancel
+        </button>
+        <button (click)="confirmTransfer()" [disabled]="isTransferring || isLoadingDestination || !!destinationError"
+          class="rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50">
+          {{ isTransferring ? 'Working...' : (transferDialogMode === 'copy' ? 'Copy here' : 'Move here') }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete confirmation modal -->
   <div *ngIf="confirmDeleteOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50" (click)="cancelDelete()">
     <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm mx-4" (click)="$event.stopPropagation()">
       <div class="flex flex-col items-center text-center gap-4">
@@ -776,7 +927,24 @@ interface DriveFile {
 
 </div>
   `,
-  styles: []
+  styles: [`
+    .drive-action-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      color: #374151;
+      text-align: left;
+    }
+    .drive-action-item:hover { background: #f5f3ff; }
+    .drive-action-item mat-icon {
+      width: 1.125rem;
+      height: 1.125rem;
+      font-size: 1.125rem;
+      line-height: 1.125rem;
+    }
+  `]
 })
 export class CloudDriveComponent implements OnInit {
   files: DriveFile[] = [];
@@ -815,6 +983,19 @@ export class CloudDriveComponent implements OnInit {
   renamingFile = '';
   renameValue = '';
   uploadQueue: { name: string; progress: number }[] = [];
+  clipboardItems: DriveClipboardItem[] = [];
+  clipboardMode: DriveTransferMode | null = null;
+  transferDialogOpen = false;
+  transferDialogMode: DriveTransferMode = 'copy';
+  destinationPath = '';
+  destinationFolders: DriveFile[] = [];
+  isLoadingDestination = false;
+  newDestinationFolderName = '';
+  destinationError = '';
+  transferSourcePaths: string[] = [];
+  transferError = '';
+  isTransferring = false;
+  openActionMenuPath: string | null = null;
 
   //    Delete confirmation                         
   confirmDeleteOpen = false;
@@ -864,6 +1045,15 @@ export class CloudDriveComponent implements OnInit {
   get ownerDisplay() { return this.userEmail || '-'; }
   get folderCount()  { return this.files.filter(f => f.isFolder).length; }
   get fileCount()    { return this.files.filter(f => !f.isFolder).length; }
+  get selectedFiles() { return this.files.filter(file => file.selected === true); }
+  get destinationBreadcrumbs() {
+    if (!this.destinationPath) return [];
+    const parts = this.destinationPath.split('/');
+    return parts.map((label, index) => ({
+      label,
+      path: parts.slice(0, index + 1).join('/')
+    }));
+  }
 
   get sectionTitle(): string {
     const map: Record<string, string> = {
@@ -889,6 +1079,52 @@ export class CloudDriveComponent implements OnInit {
     this.loadDeletedFiles();
     this.loadFiles();
     });
+  }
+
+  @HostListener('document:click')
+  closeActionMenuOnOutsideClick() {
+    if (this.openActionMenuPath !== null) {
+      this.openActionMenuPath = null;
+      this.cdr.detectChanges();
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  closeActionMenuOnEscape() {
+    if (this.openActionMenuPath !== null) {
+      this.openActionMenuPath = null;
+      this.cdr.detectChanges();
+    }
+  }
+
+  toggleActionMenu(file: DriveFile) {
+    const path = this.getDriveFilePath(file);
+    this.openActionMenuPath = this.openActionMenuPath === path ? null : path;
+    this.cdr.detectChanges();
+  }
+
+  isActionMenuOpen(file: DriveFile): boolean {
+    return this.openActionMenuPath === this.getDriveFilePath(file);
+  }
+
+  runFileAction(action: DriveFileAction, file: DriveFile) {
+    this.openActionMenuPath = null;
+    switch (action) {
+      case 'preview': this.openViewer(file); break;
+      case 'share': this.shareFile(file); break;
+      case 'download': this.downloadFile(file); break;
+      case 'edit': this.openAiEditModal(file); break;
+      case 'cut': this.captureItems([file], 'move'); break;
+      case 'copy': this.captureItems([file], 'copy'); break;
+      case 'paste': this.pasteClipboard(file.isFolder ? this.getDriveFilePath(file) : this.currentPath); break;
+      case 'copyTo': this.openTransferDialog('copy', file); break;
+      case 'moveTo': this.openTransferDialog('move', file); break;
+      case 'rename': this.startRename(file); break;
+      case 'delete': this.deleteFile(file); break;
+      case 'restore': this.restoreFile(file); break;
+      case 'remove': this.removeFromTrash(file); break;
+    }
+    this.cdr.detectChanges();
   }
 
   setSidebarSection(section: typeof this.sidebarSection) {
@@ -1137,6 +1373,217 @@ export class CloudDriveComponent implements OnInit {
   }
 
   //    CRUD                                        
+  cutSelected() {
+    this.captureSelectedItems('move');
+  }
+
+  copySelected() {
+    this.captureSelectedItems('copy');
+  }
+
+  private captureSelectedItems(mode: DriveTransferMode) {
+    const selected = this.selectedFiles;
+    if (selected.length === 0) return;
+
+    this.captureItems(selected, mode);
+  }
+
+  private captureItems(files: DriveFile[], mode: DriveTransferMode) {
+    if (files.length === 0) return;
+    this.clipboardItems = files.map(file => ({
+      path: this.getDriveFilePath(file),
+      name: file.name
+    }));
+    this.clipboardMode = mode;
+    this.transferError = '';
+    this.toastr.showSuccess(
+      `${files.length} item(s) ${mode === 'move' ? 'cut' : 'copied'}.`,
+      'Cloud Drive'
+    );
+    this.cdr.detectChanges();
+  }
+
+  pasteClipboard(targetFolder = this.currentPath) {
+    if (this.clipboardItems.length === 0 || !this.clipboardMode) return;
+    this.transferItems(
+      this.clipboardItems.map(item => item.path),
+      targetFolder,
+      this.clipboardMode,
+      this.clipboardMode === 'move'
+    );
+  }
+
+  clearClipboard() {
+    this.clipboardItems = [];
+    this.clipboardMode = null;
+    this.transferError = '';
+    this.cdr.detectChanges();
+  }
+
+  openTransferDialog(mode: DriveTransferMode, file?: DriveFile) {
+    const selected = file ? [file] : this.selectedFiles;
+    if (selected.length === 0) return;
+
+    this.transferDialogMode = mode;
+    this.transferSourcePaths = selected.map(file => this.getDriveFilePath(file));
+    this.destinationPath = '';
+    this.destinationFolders = [];
+    this.newDestinationFolderName = '';
+    this.destinationError = '';
+    this.transferError = '';
+    this.transferDialogOpen = true;
+    this.loadDestinationFolders();
+    this.cdr.detectChanges();
+  }
+
+  closeTransferDialog() {
+    if (this.isTransferring) return;
+    this.transferDialogOpen = false;
+    this.transferSourcePaths = [];
+    this.destinationPath = '';
+    this.destinationFolders = [];
+    this.newDestinationFolderName = '';
+    this.destinationError = '';
+    this.transferError = '';
+    this.cdr.detectChanges();
+  }
+
+  confirmTransfer() {
+    if (this.destinationError || this.isLoadingDestination) return;
+    this.transferItems(this.transferSourcePaths, this.destinationPath, this.transferDialogMode, false);
+  }
+
+  navigateDestinationTo(path: string) {
+    this.destinationPath = path;
+    this.loadDestinationFolders();
+  }
+
+  navigateDestinationInto(folderName: string) {
+    this.navigateDestinationTo(this.joinDrivePath(this.destinationPath, folderName));
+  }
+
+  private loadDestinationFolders() {
+    this.isLoadingDestination = true;
+    this.destinationError = '';
+    this.cdr.detectChanges();
+    this.driveService.list(this.destinationPath).subscribe({
+      next: (items: any[]) => {
+        if (!Array.isArray(items)) {
+          this.destinationFolders = [];
+          this.destinationError = 'The server returned an invalid folder list.';
+          return;
+        }
+
+        this.destinationFolders = items
+          .filter(item => item?.isFolder === true && typeof item.name === 'string')
+          .map(item => ({ name: item.name, isFolder: true }));
+      },
+      error: (err: any) => {
+        this.destinationFolders = [];
+        this.destinationError = err?.error?.message || 'Failed to load destination folders.';
+        this.isLoadingDestination = false;
+        this.cdr.detectChanges();
+      },
+      complete: () => {
+        this.isLoadingDestination = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  createDestinationFolder() {
+    const name = this.newDestinationFolderName.trim();
+    if (!name) return;
+    if (name === '.' || name === '..' || /[\/\\\0]/.test(name)) {
+      this.destinationError = 'Enter a folder name without path separators.';
+      return;
+    }
+
+    const folderPath = this.joinDrivePath(this.destinationPath, name);
+    this.destinationError = '';
+    this.isLoadingDestination = true;
+    this.cdr.detectChanges();
+    this.driveService.createFolder(folderPath).subscribe({
+      next: () => {
+        this.destinationPath = folderPath;
+        this.newDestinationFolderName = '';
+        this.loadDestinationFolders();
+      },
+      error: (err: any) => {
+        this.destinationError = err?.error?.message || 'Failed to create destination folder.';
+        this.isLoadingDestination = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  private joinDrivePath(parent: string, child: string): string {
+    return parent ? `${parent}/${child}` : child;
+  }
+
+  private getDriveFilePath(file: DriveFile): string {
+    return this.joinDrivePath(this.currentPath, file.name);
+  }
+
+  private transferItems(
+    sources: string[],
+    targetFolder: string,
+    mode: DriveTransferMode,
+    updateMoveClipboard: boolean
+  ) {
+    if (sources.length === 0) return;
+
+    this.isTransferring = true;
+    this.transferError = '';
+    this.cdr.detectChanges();
+    const request = mode === 'copy'
+      ? this.driveService.copyBatch(sources, targetFolder)
+      : this.driveService.moveBatch(sources, targetFolder);
+
+    request.subscribe({
+      next: response => {
+        this.isTransferring = false;
+        if (!Array.isArray(response?.succeeded) || !Array.isArray(response?.failed)) {
+          this.transferError = 'The server returned an invalid transfer result.';
+          this.cdr.detectChanges();
+          return;
+        }
+
+        const succeeded = response.succeeded;
+        const failed = response.failed;
+        if (mode === 'move' && updateMoveClipboard && succeeded.length > 0) {
+          const movedPaths = new Set(succeeded);
+          this.clipboardItems = this.clipboardItems.filter(item => !movedPaths.has(item.path));
+          if (this.clipboardItems.length === 0) this.clipboardMode = null;
+        }
+
+        if (succeeded.length > 0) {
+          this.toastr.showSuccess(
+            `${mode === 'copy' ? 'Copied' : 'Moved'} ${succeeded.length} item(s).`,
+            'Cloud Drive'
+          );
+          this.transferDialogOpen = false;
+          this.transferSourcePaths = [];
+          this.loadFiles();
+        }
+
+        if (failed.length > 0) {
+          this.transferError = `${failed.length} item(s) could not be ${mode === 'copy' ? 'copied' : 'moved'}.`;
+          this.toastr.showWarning(this.transferError, 'Cloud Drive');
+        } else if (succeeded.length === 0) {
+          this.transferError = 'No items were transferred.';
+        }
+        this.cdr.detectChanges();
+      },
+      error: err => {
+        this.isTransferring = false;
+        this.transferError = err?.error?.message || `Failed to ${mode === 'copy' ? 'copy' : 'move'} items.`;
+        this.toastr.showError(this.transferError, 'Cloud Drive');
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
   deleteFile(file: DriveFile) {
     this.confirmDeleteFile = file;
     this.confirmDeleteOpen = true;

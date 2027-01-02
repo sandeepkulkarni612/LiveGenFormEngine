@@ -3,7 +3,6 @@ using LiveGenFormEngineServer.Services;
 using LiveGenFormEngineServer.UtilityHelper;
 using Microsoft.AspNetCore.Http;
 using System.Collections.Concurrent;
-using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Text.Json;
 
@@ -40,7 +39,6 @@ namespace LiveGenFormEngineServer.Repository
         private readonly PgSqlQueryExecutor _pgSqlQueryExecutor;
         private readonly IHeaderTokenValidationService _tokenService;
         private readonly AppSettingUtilityService _appSettings;
-        private readonly IHttpContextAccessor _httpContextAccessor;
 
         private readonly string _encryptionKey;
         private readonly string _cloudDriveUserName;
@@ -58,18 +56,16 @@ namespace LiveGenFormEngineServer.Repository
             IHeaderTokenValidationService tokenService,
             AppSettingUtilityService appSettings,
             IConfiguration configuration,
-            IHttpContextAccessor httpContextAccessor,
             IHttpClientFactory httpClientFactory)
         {
             _pgSqlQueryExecutor = pgSqlQueryExecutor;
             _tokenService = tokenService;
             _appSettings = appSettings;
-            _httpContextAccessor = httpContextAccessor;
 
             var dbEncryptionKey = _appSettings.GetCloudDriveEncryptionKey();
             _encryptionKey = !string.IsNullOrWhiteSpace(dbEncryptionKey)
                 ? dbEncryptionKey
-                : (configuration["CloudDrive:EncryptionKey"] ?? "LiveGen@CloudDrive#AES256$Key!2026");
+                : configuration["CloudDrive:EncryptionKey"] ?? string.Empty;
 
             var dbCloudUserName = _appSettings.GetCloudDriveUserName();
             _cloudDriveUserName = !string.IsNullOrWhiteSpace(dbCloudUserName)
@@ -160,12 +156,45 @@ namespace LiveGenFormEngineServer.Repository
             return string.Concat(segment.Select(c => Array.IndexOf(invalid, c) >= 0 ? '_' : c));
         }
 
-        //  Get per-user root, creating it if needed 
-        private Task<string> GetUserRootPathAsync(string userSchema)
+        // Get a per-user drive under the tenant/schema directory.
+        private async Task<string> GetUserRootPathAsync(string userSchema)
         {
-            var root = LocalJoin(LocalRootPath, SanitizeSegment(userSchema));
+            var email = _tokenService.GetUserEmail();
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                throw new InvalidOperationException("The authenticated user email is missing.");
+            }
+
+            var userDetails = await _pgSqlQueryExecutor.GetSingleRowValueAsync("UserRegistration", "Email", email);
+            if (userDetails == null || userDetails.Count == 0)
+            {
+                throw new InvalidOperationException("The authenticated user registration was not found.");
+            }
+
+            var user = userDetails[0];
+            var mappedSchema = GetRowValue(user, "UserSchemaName");
+            if (string.IsNullOrWhiteSpace(mappedSchema) ||
+                !string.Equals(mappedSchema, userSchema, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("The authenticated user's storage schema could not be verified.");
+            }
+
+            var recordIdValue = GetRowValue(user, "RecordId");
+            if (!Guid.TryParse(recordIdValue, out var recordId))
+            {
+                throw new InvalidOperationException("The authenticated user's persistent record ID is invalid.");
+            }
+
+            var schemaRoot = Path.GetFullPath(LocalJoin(LocalRootPath, SanitizeSegment(mappedSchema)));
+            var root = Path.GetFullPath(Path.Combine(schemaRoot, recordId.ToString("N")));
+            if (!root.StartsWith(schemaRoot.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("The authenticated user's storage path is invalid.");
+            }
+
             LocalMkdir(root);
-            return Task.FromResult(root);
+            return root;
         }
 
         //  Validate a relative path under a given root (blocks path traversal) 
@@ -229,7 +258,7 @@ namespace LiveGenFormEngineServer.Repository
                 ? Path.GetFileNameWithoutExtension(aesName) : aesName;
             var localPlain = Path.Combine(tempDir, plainName);
 
-            AESFileEncryptionUtilityService.DecryptFile(localAesPath, localPlain, _encryptionKey);
+            CloudDriveEncryptionService.DecryptFile(localAesPath, localPlain, _encryptionKey);
             return localPlain;
         }
 
@@ -262,21 +291,17 @@ namespace LiveGenFormEngineServer.Repository
         }
 
         //  Resolve email from JWT 
-        private string? GetEmailFromRequest()
-        {
-            var email = _tokenService.GetUserEmail();
-            if (!string.IsNullOrEmpty(email)) return email;
+        private string? GetEmailFromRequest() => _tokenService.GetUserEmail();
 
-            var rawToken = _httpContextAccessor.HttpContext?.Request.Query["token"].ToString();
-            if (string.IsNullOrEmpty(rawToken)) return null;
-            try
+        private static string? GetRowValue(Dictionary<string, object> row, string key)
+        {
+            if (!row.TryGetValue(key, out var value))
             {
-                var jwt = new JwtSecurityTokenHandler().ReadJwtToken(rawToken);
-                return jwt.Claims.FirstOrDefault(c =>
-                    c.Type == "email" || c.Type == JwtRegisteredClaimNames.Email ||
-                    c.Type == "UserEmail" || c.Type == "SecretKey")?.Value;
+                value = row.FirstOrDefault(
+                    pair => string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase)).Value;
             }
-            catch { return null; }
+
+            return value?.ToString();
         }
 
         //  Get UserSchemaName from DB 
@@ -432,7 +457,7 @@ namespace LiveGenFormEngineServer.Repository
                 try
                 {
                     using (var fs = new FileStream(localPlain, FileMode.Create)) await file.CopyToAsync(fs);
-                    AESFileEncryptionUtilityService.EncryptFile(localPlain, localAesTmp, _encryptionKey);
+                    CloudDriveEncryptionService.EncryptFile(localPlain, localAesTmp, _encryptionKey);
                     System.IO.File.Move(localAesTmp, localAes, overwrite: true);
                 }
                 finally

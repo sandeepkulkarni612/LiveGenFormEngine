@@ -118,7 +118,7 @@ namespace LiveGenFormEngineServer.Controllers
             => Map(await _service.DownloadAsync(path));
 
         //  PREVIEW 
-        [HttpGet("preview"), AllowAnonymous]
+        [HttpGet("preview"), Authorize]
         public async Task<IActionResult> PreviewFile([FromQuery] string path)
             => Map(await _service.PreviewAsync(path));
 

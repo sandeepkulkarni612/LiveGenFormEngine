@@ -486,6 +486,25 @@ unread counts. `WebSocketService`/`WebSocketConnectionManager` support the
 socket routes. Backup workers and older processor classes are present but their
 registrations are commented out.
 
+## Cloud Drive / Vault
+
+Cloud Drive endpoints are under `/api/CloudDrive`. Authenticated file operations
+resolve the signed-in email to its `UserSchemaName` and persistent registration
+`RecordId`; files are stored under
+`<CloudFileServer>/<UserSchemaName>/<RecordId>`. The record ID is resolved
+server-side and is not accepted from the request. Relative paths are constrained
+to that user's root. The browser preview endpoint validates its query-string JWT
+through the normal JWT bearer middleware; shared-file links remain explicitly
+anonymous and expire.
+
+New Vault uploads use chunked AES-256-GCM with authenticated frames. Existing
+AES-CBC `.aes` files remain readable when the same encryption key is configured.
+Set the key through the database `CloudDrive.EncryptionKey` setting or
+`CloudDrive:EncryptionKey` configuration; there is no source-code fallback key.
+Legacy files still located directly under a schema directory are left untouched
+and are not exposed through the new per-user roots until their ownership is
+mapped and they are migrated.
+
 ## Authentication and authorization overview
 
 The API validates JWT issuer, audience, lifetime and signing key at startup.

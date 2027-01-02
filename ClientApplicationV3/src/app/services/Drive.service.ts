@@ -3,6 +3,12 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../environments/environment';
 
+export interface DriveTransferResponse {
+  message: string;
+  succeeded: string[];
+  failed: { source: string; error: string }[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class DriveService {
   private api = `${environment.siteUrl}/api/CloudDrive`;
@@ -66,6 +72,14 @@ export class DriveService {
       `${this.api}/move?source=${encodeURIComponent(src)}&destination=${encodeURIComponent(dest)}`,
       {}
     );
+  }
+
+  copyBatch(sources: string[], targetFolder: string): Observable<DriveTransferResponse> {
+    return this.http.post<DriveTransferResponse>(`${this.api}/copy-batch`, { sources, targetFolder });
+  }
+
+  moveBatch(sources: string[], targetFolder: string): Observable<DriveTransferResponse> {
+    return this.http.post<DriveTransferResponse>(`${this.api}/move-batch`, { sources, targetFolder });
   }
 
   download(path: string): Observable<Blob> {
